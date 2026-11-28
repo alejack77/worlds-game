@@ -5602,7 +5602,26 @@ function brTex(){ const T={}, mk=fn=>{ const a=new Uint8ClampedArray(16*16*4); f
   let s=7; const r=()=>((s=(s*16807)%2147483647)/2147483647);
   T.y=mk((x,y)=>{ if(y>=14) return [96,74,34]; const st=(x%4===0)?-14:0, ch=((x+y)%4===0)?-8:0, n=r()*8; return [200+st+ch+n,184+st+ch+n,96+st*0.6+n]; });       // mono-yellow wallpaper
   T.p=mk((x,y)=>{ const gr=(x%8===0||y%8===0); const n=r()*6; return gr?[150,168,174]:(y>11?[196,226,236]:[232+n,240+n,242+n]); });                                    // white pool tiles
-  T.X=mk((x,y)=>{ const fr=x<2||x>13||y<1; if(fr) return [90,96,100]; if(y>=3&&y<=5&&x>=4&&x<=11) return [40,220,90]; if(x===11&&y===9) return [220,200,90]; return [178,170,150]; });   // EXIT door with green sign
+  // v36: DIRTY pool WALLS only (floor + water stay clean): yellowed, stained, cracked, missing tiles, moldy grout, grime streaks, water-stain rings
+  T.pv=[0,1,2,3].map(v=>mk((x,y)=>{
+    const gx=x%8===0, gy=y%8===0, grout=gx||gy; const tx=x>>3, ty=y>>3, tid=tx+ty*2+v*3;
+    let n=((x*37+y*91+v*53)%11)/11*10;
+    let c=[222-n*1.2,208-n*1.3,158-n*1.1];                                           // yellowed tile
+    if(tid%3===0){ c[0]-=10; c[1]-=12; c[2]-=14; }                                    // uneven yellowing
+    // grime streaks running down from the top, heavier near the floor
+    const sk=((x*13+v*7)%5===0)?1:0; if(sk&&y<12) c=[c[0]-34-y*1.5,c[1]-34-y*1.6,c[2]-26]; if(y>12){ c=[c[0]-30,c[1]-34,c[2]-34]; }
+    if(grout){ c=[78+n,84+n*0.6,52]; if(((x+y*3+v)%4)<2) c=[44,56,34]; }               // dark green-black mold in the grout
+    // water-stain ring
+    if(v===1||v===3){ const d=Math.hypot(x-(v===1?8:5),y-(v===1?7:9)); if(d>3.6&&d<5.0) c=[150,118,62]; else if(d<=3.6) c=[c[0]-14,c[1]-16,c[2]-24]; }
+    // cracks
+    if(v===2){ const k=Math.abs((x-2)*0.9-(y-1)); if(k<0.6&&x>1&&x<12) c=[40,36,30]; if(Math.abs(x-11-(y-9)*0.4)<0.6&&y>8) c=[40,36,30]; }
+    // missing tile: bare concrete + dark hollow
+    if(v===0&&x>=9&&x<=14&&y>=2&&y<=6){ c=(x===9||y===2)?[40,38,34]:[110,104,92]; if(x>=11&&y>=4) c=[58,54,48]; }
+    if(v===2&&x>=1&&x<=5&&y>=9&&y<=13){ c=(x===1||y===9)?[36,34,30]:[100,96,86]; if(x>=3&&y>=11) c=[52,48,42]; }
+    // dark mold bloom in a corner
+    if((v===3||v===1)&&Math.hypot(x-14,y-1)<3.2&&((x*5+y*7)%3)) c=[48,62,38];
+    return [Math.max(0,c[0]),Math.max(0,c[1]),Math.max(0,c[2])]; }));
+  T.p=T.pv[1];  T.X=mk((x,y)=>{ const fr=x<2||x>13||y<1; if(fr) return [90,96,100]; if(y>=3&&y<=5&&x>=4&&x<=11) return [40,220,90]; if(x===11&&y===9) return [220,200,90]; return [178,170,150]; });   // EXIT door with green sign
   T.c=mk((x,y)=>{ const n=r()*18; return [150+n,124+n*0.8,58]; });                     // damp carpet
   T.ce=mk((x,y)=>{ const g2=(x%8===0||y%8===0); return g2?[150,140,100]:[214,204,160]; });      // ceiling tile
   T.lp=mk((x,y)=>{ const e=x<1||x>14||y<3||y>12; return e?[170,160,120]:[255,255,236]; });        // fluorescent panel
@@ -5722,7 +5741,7 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   for(let x=0;x<W;x++){ const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam; let mx=Math.floor(S.x), my=Math.floor(S.y);
     const ddx=Math.abs(1/rx), ddy=Math.abs(1/ry), stx=rx<0?-1:1, sty=ry<0?-1:1; let sdx=(rx<0?S.x-mx:mx+1-S.x)*ddx, sdy=(ry<0?S.y-my:my+1-S.y)*ddy, side=0, guard=0; BR.z[x]=1e9;
     while(guard++<90){ if(sdx<sdy){ sdx+=ddx; mx+=stx; side=0; } else { sdy+=ddy; my+=sty; side=1; } const c=(M[my]&&M[my][mx])||'#'; if(brFloor(c)) continue;
-      const pd=side===0?sdx-ddx:sdy-ddy; let wx=side===0?S.y+pd*ry:S.x+pd*rx; wx-=Math.floor(wx); const tex=TX[c]||TX.y, lh=H/pd, y0=hz-lh/2, tx=Math.floor(wx*16)&15, dk=side?0.86:1; BR.z[x]=pd;
+      const pd=side===0?sdx-ddx:sdy-ddy; let wx=side===0?S.y+pd*ry:S.x+pd*rx; wx-=Math.floor(wx); let tex=TX[c]||TX.y; if(c==='p'&&TX.pv) tex=TX.pv[(mx*7+my*13+((mx*my)&3))&3]; const lh=H/pd, y0=hz-lh/2, tx=Math.floor(wx*16)&15, dk=side?0.86:1; BR.z[x]=pd;
       for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){ const ty=Math.floor((y-y0)*16/lh)&15, ti=(ty*16+tx)*4, i=(y*W+x)*4; shade(tex[ti]*dk,tex[ti+1]*dk,tex[ti+2]*dk,pd,i); }
       // water line on the pool walls
       if(c==='p'){ const wy=Math.floor(y0+lh*0.97); if(wy>=0&&wy<H){ const i=(wy*W+x)*4; buf[i]=buf[i]*0.6+30; buf[i+1]=buf[i+1]*0.7+60; buf[i+2]=buf[i+2]*0.8+70; } }
@@ -11200,12 +11219,73 @@ function footLeavePrompt(then){
 }
 { const _md=mcDraw; mcDraw=function(){ _md(); if(footInSea()){ footExitDraw(); if(typeof abomLeaveDraw==='function') abomLeaveDraw(); } }; }
 
+// ======================= ADMIN NOCLIP (temporary playtest tool) =======================
+// A separate on-screen ADMIN NOCLIP button (not part of the normal controls).
+// Tap it: 20 seconds of noclip (walk through walls + furniture) and entities can not hurt you.
+// A visible countdown runs; at the end you are pushed to the nearest walkable tile if you are inside a wall.
+// TO REMOVE: set ADMIN_NOCLIP_ENABLED to false (one change). Nothing else references this file.
+const ADMIN_NOCLIP_ENABLED=true;
+const ADMIN_NOCLIP_SECS=20;
+let ADMIN_NC={t:0,btn:null};
+function adminNcOn(){ return ADMIN_NOCLIP_ENABLED&&ADMIN_NC.t>0; }
+if(ADMIN_NOCLIP_ENABLED){
+  function adminNcMakeBtn(){
+    if(ADMIN_NC.btn) return;
+    const b=document.createElement('div'); b.id='adminnc'; b.textContent='ADMIN NOCLIP';
+    b.style.cssText='position:fixed;left:10px;top:64px;z-index:99999;min-width:132px;height:48px;padding:0 12px;display:none;align-items:center;justify-content:center;'+
+      'font:bold 15px monospace;letter-spacing:1px;color:#fff;background:rgba(150,10,10,.85);border:3px solid #ffb0b0;border-radius:10px;'+
+      'user-select:none;-webkit-user-select:none;touch-action:none;cursor:pointer;box-shadow:0 0 0 2px #000';
+    const go=e=>{ e.preventDefault(); e.stopPropagation(); adminNcTap(); };
+    b.addEventListener('pointerdown',go); b.addEventListener('touchstart',e=>{ e.stopPropagation(); },{passive:true});
+    document.body.appendChild(b); ADMIN_NC.btn=b;
+  }
+  function adminNcTap(){ if(adminNcOn()){ adminNcEnd(); return; }
+    ADMIN_NC.t=ADMIN_NOCLIP_SECS; ADMIN_NC.gate=0;
+    if(typeof mcToast==='function') mcToast('* ADMIN NOCLIP: '+ADMIN_NOCLIP_SECS+'s. Walls and entities can not stop you.',2); }
+  function adminNcRescue(){
+    const S=MCS&&MCS.br;
+    if(S&&BR){ const inside=!brFloor(brCell(S.x,S.y)); if(inside&&typeof brNoclipRescue==='function') brNoclipRescue(); S.noclip=0; S.clipVoid=0; S.noclipCd=0; }
+    else if(typeof P!=='undefined'&&typeof mcBlocked==='function'&&mcBlocked(P.x,P.y)){
+      let best=null,bd=1e9; for(let r=4;r<=160&&!best;r+=4) for(let a=0;a<24;a++){ const x=P.x+Math.cos(a/24*6.283)*r, y=P.y+Math.sin(a/24*6.283)*r; if(x>8&&x<392&&y>12&&y<232&&!mcBlockedReal(x,y)){ const d=r; if(d<bd){ bd=d; best=[x,y]; } } }
+      if(best){ P.x=best[0]; P.y=best[1]; } }
+  }
+  function adminNcEnd(){ ADMIN_NC.t=0; adminNcRescue(); if(typeof mcToast==='function') mcToast('* ADMIN NOCLIP off.',1.2); }
+
+  // 2D rooms: ignore solid tiles/objects while active (room edges still apply)
+  let mcBlockedReal=mcBlocked;
+  mcBlocked=function(x,y){ if(adminNcOn()) return false; return mcBlockedReal(x,y); };
+
+  // harm guards (Backrooms entities, jump scares, DOOM lab creature)
+  if(typeof poiKick==='function'){ const _k=poiKick; poiKick=function(l){ if(adminNcOn()) return; return _k(l); }; }
+  if(typeof sigKick==='function'){ const _k=sigKick; sigKick=function(l){ if(adminNcOn()) return; return _k(l); }; }
+  if(typeof brCrawlerJSStart==='function'){ const _k=brCrawlerJSStart; brCrawlerJSStart=function(){ if(adminNcOn()) return; return _k(); }; }
+  if(typeof labCaught==='function'){ const _k=labCaught; labCaught=function(){ if(adminNcOn()) return; return _k(); }; }
+
+  { const _mu=mcUpdate; mcUpdate=function(dt){
+      if(adminNcOn()){
+        ADMIN_NC.t-=dt;
+        const S=MCS&&MCS.br;
+        if(S){ S.noclip=Math.max(S.noclip||0,0.6); S.clipVoid=0; S.noclipCd=0; S.poiJS=null; if(S.cr&&S.cr.js>0) S.cr.js=0; }
+        if(ADMIN_NC.t<=0){ ADMIN_NC.t=0; adminNcRescue(); if(typeof mcToast==='function') mcToast('* ADMIN NOCLIP over.',1.4); }
+      }
+      // button visibility: only while actually playing in the MC world
+      const b=ADMIN_NC.btn; if(b){ const show=(typeof state!=='undefined'&&state==='mc'&&MCS&&!MCS.cut&&!dialog); b.style.display=show?'flex':'none';
+        b.textContent=adminNcOn()?('NOCLIP '+Math.ceil(ADMIN_NC.t)+'s'):'ADMIN NOCLIP'; b.style.background=adminNcOn()?'rgba(110,0,150,.9)':'rgba(150,10,10,.85)'; }
+      return _mu(dt); }; }
+  { const _bd=brDraw; brDraw=function(){ _bd(); adminNcHud(); }; }
+  { const _md=mcDraw; mcDraw=function(){ _md(); if(!(MCS&&MCS.br)) adminNcHud(); }; }
+  function adminNcHud(){ if(!adminNcOn()) return;
+    g.fillStyle='rgba(0,0,0,.65)'; g.fillRect(120,2,160,14); g.fillStyle='#ff6060'; g.fillRect(120,2,Math.round(160*ADMIN_NC.t/ADMIN_NOCLIP_SECS),2);
+    txt('ADMIN NOCLIP  '+ADMIN_NC.t.toFixed(1)+'s',200,5,'#ffb0b0',8,'center'); }
+  if(document.body) adminNcMakeBtn(); else window.addEventListener('DOMContentLoaded',adminNcMakeBtn);
+}
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='15cc0314bf57253b';
+const GAME_BUILD='0e6792430f1b2ed2';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
