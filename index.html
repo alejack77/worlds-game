@@ -13690,32 +13690,59 @@ function fl45FarFloor(M, pack, avoid){
   const N=M.length, sx=Math.floor((pack&&pack.sx)||4), sy=Math.floor((pack&&pack.sy)||4);
   const pts=[];
   const blocked=avoid||[];
-  for(let y=3;y<N-3;y++) for(let x=3;x<N-3;x++){
+  for(let y=6;y<N-6;y++) for(let x=6;x<N-6;x++){
     const c=M[y][x]; if(!(c==='.'||c==='t'||c==='~')) continue;
-    const d=Math.hypot(x-sx,y-sy); if(d<6) continue;
+    const d=Math.hypot(x-sx,y-sy); if(d<8) continue;
+    let open=0;
+    for(let yy=y-2;yy<=y+2;yy++) for(let xx=x-2;xx<=x+2;xx++){
+      const t=M[yy]&&M[yy][xx]; if(t==='.'||t==='t'||t==='~'||t==='s') open++;
+    }
+    if(open<12) continue;
     let ok=true;
-    for(const p of blocked){ if(p&&Math.hypot(x+0.5-p.x,y+0.5-p.y)<3.5){ ok=false; break; } }
-    if(ok) pts.push({x,y,d});
+    for(const p of blocked){ if(p&&Math.hypot(x+0.5-p.x,y+0.5-p.y)<4.5){ ok=false; break; } }
+    if(ok) pts.push({x,y,d,open});
   }
-  pts.sort((a,b)=>b.d-a.d);
+  pts.sort((a,b)=> (b.open-a.open) || (b.d-a.d));
   return pts;
 }
 
 function fl45LinksFor(kind, spots){
-  const a=spots[0], b=spots[Math.min(3,spots.length-1)]||spots[0];
-  if(!a) return [];
-  // A: 0 <-> 1,  B: 1 <-> 2
-  const links=[{id:'A',x:a.x+0.5,y:a.y+0.5, lo:0, hi:1, kind}];
-  if(b&&(b.x!==a.x||b.y!==a.y)) links.push({id:'B',x:b.x+0.5,y:b.y+0.5, lo:1, hi:2, kind});
-  else links.push({id:'B',x:a.x+0.5+6,y:a.y+0.5, lo:1, hi:2, kind});
-  return links;
+  if(!spots||!spots.length) return [];
+  const a=spots[0];
+  let b=null;
+  for(const s of spots){
+    if(Math.hypot(s.x-a.x,s.y-a.y)>=14){ b=s; break; }
+  }
+  if(!b){
+    // force a second well far from A so the two stairs cannot overlap
+    b={x:a.x+16, y:a.y};
+    if(b.x> (spots[0]&&60 || 40)) b={x:Math.max(8,a.x-16), y:a.y};
+  }
+  return [
+    {id:'A',x:a.x+0.5,y:a.y+0.5, lo:0, hi:1, kind, rad:1.2},
+    {id:'B',x:b.x+0.5,y:b.y+0.5, lo:1, hi:2, kind, rad:1.2}
+  ];
 }
 
+function fl45OpenWell(M, L){
+  const x=Math.floor(L.x), y=Math.floor(L.y), N=M.length;
+  // punch a clear 5x5 landing so iPad walking is not blocked by walls
+  for(let yy=y-2;yy<=y+2;yy++) for(let xx=x-2;xx<=x+2;xx++){
+    if(yy<=0||xx<=0||yy>=N-1||xx>=((M[0]&&M[0].length)||N)-1) continue;
+    if(!M[yy]) continue;
+    const c=M[yy][xx];
+    if(c==='#'||c==='y'||c==='p'||c==='H') M[yy][xx]='.';
+  }
+  // 3x3 of real stair tiles in the middle
+  for(let yy=y-1;yy<=y+1;yy++) for(let xx=x-1;xx<=x+1;xx++){
+    if(M[yy]&&xx>0&&yy>0&&yy<N-1) M[yy][xx]='s';
+  }
+}
 function fl45StampLinks(M, links, walk){
   for(const L of links){
-    const x=Math.floor(L.x), y=Math.floor(L.y);
-    fl45Carve(M,x,y,'s');
-    if(walk) fl45SetWalk(M,x,y,'s');
+    if(L.kind==='spiral'&&!L.arrow) continue;
+    fl45OpenWell(M, L);
+    if(walk){ const x=Math.floor(L.x), y=Math.floor(L.y); fl45SetWalk(M,x,y,'s'); }
   }
 }
 
@@ -13822,7 +13849,27 @@ function fl45BuildPool(pack){
     return F;
   };
   const F1=makeUpper(F0,1), F2=makeUpper(F0,2);
-  const links=[{id:'SPIRAL',x:ax,y:ay, r0:1.15, r1:2.25, kind:'spiral'}];
+  const r=1.7;
+  // Walk-on UP / DOWN pads on the spiral ring (no circling, no jump).
+  const links=[
+    {id:'SPIRAL',x:ax,y:ay, r0:1.15, r1:2.25, kind:'spiral'},
+    {id:'SU01',x:ax+r,y:ay, lo:0, hi:1, kind:'stairs', arrow:'up', rad:1.25},
+    {id:'SD10',x:ax-r,y:ay, lo:0, hi:1, kind:'stairs', arrow:'down', rad:1.25},
+    {id:'SU12',x:ax,y:ay+r, lo:1, hi:2, kind:'stairs', arrow:'up', rad:1.25},
+    {id:'SD21',x:ax,y:ay-r, lo:1, hi:2, kind:'stairs', arrow:'down', rad:1.25}
+  ];
+  for(const F of [F0,F1,F2]){
+    for(const L of links){
+      if(!L.arrow) continue;
+      const x=Math.floor(L.x), y=Math.floor(L.y);
+      if(F[y]&&x>0) F[y][x]='s';
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        if(F[y+dy]&&F[y+dy][x+dx] && F[y+dy][x+dx]!=='p' && F[y+dy][x+dx]!=='#'){
+          if(F[y+dy][x+dx]==='~'||F[y+dy][x+dx]==='t') F[y+dy][x+dx]='s';
+        }
+      }
+    }
+  }
   return {floors:[F0,F1,F2], links, kind:'spiral', atrium:{x:ax,y:ay}};
 }
 
@@ -13844,25 +13891,64 @@ function fl45Attach(id, pack){
   pack.M=built.floors[0];
   const key=(id==='pool')?'home':id;
   if(key==='home') _fl45Home=built;
+  // keep furniture / cars off the stair wells so collision cannot block a climb
+  if(pack.props&&built.links){
+    pack.props=pack.props.filter(p=>{
+      for(const L of built.links){
+        if(L.kind==='spiral'&&!L.arrow) continue;
+        if(Math.hypot((p.x||0)-L.x,(p.y||0)-L.y)<2.4) return false;
+      }
+      return true;
+    });
+  }
   if(typeof BR!=='undefined'&&BR){
     BR._fl45by=BR._fl45by||{};
     BR._fl45by[key]=built;
     BR._fl45=built;
     BR.M=built.floors[0];
+    if(pack.props) BR.props=pack.props;
   }
   return built;
 }
 
+function fl45NearLink(x,y, rad){
+  const set=BR&&BR._fl45; if(!set) return null;
+  rad=rad||0.95;
+  for(const L of set.links||[]){
+    if(L.kind==='spiral'&&!L.arrow) continue;
+    if(Math.hypot(x-L.x,y-L.y)<rad) return L;
+  }
+  return null;
+}
+function fl45ParkOff(near){
+  const S=MCS&&MCS.br; if(!S||typeof brFloor!=='function') return;
+  const cx=(near&&near.x)||S.x, cy=(near&&near.y)||S.y;
+  const tryAt=(x,y)=>{
+    if(!brFloor(brCell(x,y))) return false;
+    if(fl45NearLink(x,y,1.05)) return false;
+    S.x=x; S.y=y; return true;
+  };
+  // step off the stair well so you do not bounce straight back down
+  const dirs=[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6],[1.4,1.4],[-1.4,1.4],[1.4,-1.4],[-1.4,-1.4],
+              [2.2,0],[-2.2,0],[0,2.2],[0,-2.2]];
+  for(const [dx,dy] of dirs) if(tryAt(cx+dx,cy+dy)) return;
+  const sx=Math.floor(cx), sy=Math.floor(cy);
+  for(let r=2;r<8;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+    if(tryAt(sx+dx+0.5,sy+dy+0.5)) return;
+  }
+}
 function fl45Go(to, why){
   const S=MCS&&MCS.br, set=BR&&BR._fl45; if(!S||!set) return;
   to=Math.max(0, Math.min(set.floors.length-1, to|0));
-  if(to===((S._fl|0))) return;
+  const from=S._fl|0;
+  if(to===from) return;
+  const here={x:S.x,y:S.y};
   S._fl=to;
   BR.M=set.floors[to];
   if(typeof brFloor==='function'&&typeof brCell==='function'&&!brFloor(brCell(S.x,S.y))){
     let parked=false;
     for(const L of set.links||[]){
-      if(L.kind==='spiral') continue;
+      if(L.kind==='spiral'&&!L.arrow) continue;
       if(brFloor(brCell(L.x,L.y))){ S.x=L.x; S.y=L.y; parked=true; break; }
     }
     if(!parked){
@@ -13872,46 +13958,40 @@ function fl45Go(to, why){
       }
     }
   }
-  S._flGrace=0.85;
-  S._flFade=0.35;
-  const names={ramp:'ramp',ladder:'ladder',escalator:'escalator',spiral:'spiral stair'};
+  fl45ParkOff(here);
+  S._flGrace=0.55;
+  S._flFade=0.28;
+  const names={ramp:'ramp',ladder:'ladder',escalator:'escalator',spiral:'spiral stair',stairs:'stairs'};
   const noun=names[why||set.kind]||'stairs';
   if(typeof mcToast==='function') mcToast('* FLOOR '+(to+1)+'  ('+noun+')',1.6);
-  if(typeof beep==='function') beep(to>fl45Num()?320:240,0.08,'triangle',0.04);
+  if(typeof beep==='function') beep(to>from?360:240,0.08,'triangle',0.04);
 }
 
 function fl45Tick(dt){
   if(!fl45Active()) return;
-  const S=MCS&&MCS.br, set=BR&&BR._fl45; if(!S||!set||dialog||MENU||S.slideAnim) return;
+  const S=MCS&&MCS.br, set=BR&&BR._fl45; if(!S||!set||MENU||S.slideAnim) return;
+  // dialog may pop on entry, but walking onto stairs must still work once it is closed
   S._flGrace=Math.max(0,(S._flGrace||0)-dt);
   if(S._flFade>0) S._flFade=Math.max(0,S._flFade-dt);
-  const fl=S._fl|0;
-  // spiral: walk around the pillar to climb
-  const sp=set.links.find(L=>L.kind==='spiral');
-  if(sp){
-    const d=Math.hypot(S.x-sp.x,S.y-sp.y);
-    if(d>=(sp.r0||1.15)&&d<=(sp.r1||2.25)){
-      const ang=Math.atan2(S.y-sp.y,S.x-sp.x);
-      if(S._flAng==null) S._flAng=ang;
-      let dang=ang-S._flAng; while(dang>Math.PI) dang-=Math.PI*2; while(dang<-Math.PI) dang+=Math.PI*2;
-      S._flSpin=(S._flSpin||0)+dang;
-      S._flAng=ang;
-      if(S._flGrace<=0){
-        if(S._flSpin>1.6){ S._flSpin=0; if(fl<FL45_N-1) fl45Go(fl+1,'spiral'); }
-        else if(S._flSpin<-1.6){ S._flSpin=0; if(fl>0) fl45Go(fl-1,'spiral'); }
-      }
-    } else { S._flAng=null; S._flSpin=0; }
-    return;
-  }
-  // ramps / ladders / escalators: stand on an s-cell of a link
+  if(dialog) return;
   if(S._flGrace>0) return;
-  const c=typeof brCell==='function'?brCell(S.x,S.y):'.';
-  if(c!=='s') return;
+  const fl=S._fl|0;
+
+  // Walk onto any floor connector (ramps, ladders, escalators, spiral UP/DOWN pads).
+  // Jumping is never required. Trigger by standing on the well, not a single hidden cell.
   for(const L of set.links){
-    if(Math.hypot(S.x-L.x,S.y-L.y)>1.15) continue;
-    if(fl===L.lo) fl45Go(L.hi, L.kind);
-    else if(fl===L.hi) fl45Go(L.lo, L.kind);
-    break;
+    if(L.kind==='spiral'&&!L.arrow) continue;
+    const rad=L.rad||1.35;
+    if(Math.hypot(S.x-L.x,S.y-L.y)>rad) continue;
+    // also accept being on a stair tile next to the link
+    const onS=(typeof brCell==='function'&&brCell(S.x,S.y)==='s');
+    if(!onS && Math.hypot(S.x-L.x,S.y-L.y)>0.95) continue;
+    if(L.arrow==='up'){ if(fl===L.lo){ fl45Go(L.hi, L.kind||'stairs'); return; } }
+    else if(L.arrow==='down'){ if(fl===L.hi){ fl45Go(L.lo, L.kind||'stairs'); return; } }
+    else {
+      if(fl===L.lo){ fl45Go(L.hi, L.kind); return; }
+      if(fl===L.hi){ fl45Go(L.lo, L.kind); return; }
+    }
   }
 }
 
@@ -13965,18 +14045,39 @@ function fl45DrawHud(){
   const fl=fl45Num();
   g.fillStyle='rgba(0,0,0,0.55)'; g.fillRect(4,34,92,12);
   if(typeof txt==='function') txt('FLOOR '+(fl+1)+' / '+n, 8, 36, '#cfefff', 8);
+  const S=MCS&&MCS.br, set=BR&&BR._fl45;
+  if(!S||!set||dialog||MENU) return;
+  let near=null;
+  for(const L of set.links){
+    if(L.kind==='spiral'&&!L.arrow) continue;
+    if(Math.hypot(S.x-L.x,S.y-L.y)>1.6) continue;
+    if(L.arrow==='up' && fl!==L.lo) continue;
+    if(L.arrow==='down' && fl!==L.hi) continue;
+    if(fl!==L.lo && fl!==L.hi) continue;
+    near=L; break;
+  }
+  if(near&&typeof txt==='function'){
+    const up=near.arrow?near.arrow==='up':(fl===near.lo);
+    const noun=near.kind==='escalator'?'the escalator':(near.kind==='ladder'?'the ladder':(near.kind==='ramp'?'the ramp':'the stairs'));
+    txt((up?'↑  walk onto ':'↓  walk onto ')+noun+'  ('+ (up?'up':'down') +')', 200, 200, up?'#7cff9a':'#ffb0b0', 9, 'center');
+  }
 }
 
 function fl45DrawConnectors(){
   if(!fl45Active()||typeof s43Blit!=='function') return;
   const set=BR&&BR._fl45, S=MCS&&MCS.br; if(!set||!S) return;
   const im=fl45Imgs();
+  const fl=fl45Num();
   for(const L of set.links){
-    if(L.kind==='spiral') continue;
-    const on=(fl45Num()===L.lo||fl45Num()===L.hi);
+    if(L.kind==='spiral'&&!L.arrow) continue;
+    const on=(fl===L.lo||fl===L.hi);
     if(!on) continue;
-    const spr=L.kind==='escalator'?im.esc:(L.kind==='ladder'?im.lad:im.ramp);
-    if(spr) s43Blit(spr, L.x, L.y, L.kind==='escalator'?0.85:0.7, false);
+    // show the stair that can actually be used on this floor
+    if(L.arrow==='up' && fl!==L.lo) continue;
+    if(L.arrow==='down' && fl!==L.hi) continue;
+    const spr=L.arrow==='up'?im.up:(L.arrow==='down'?im.dn:(L.kind==='escalator'?im.esc:(L.kind==='ladder'?im.lad:im.ramp)));
+    if(spr) s43Blit(spr, L.x, L.y, L.arrow?0.45:(L.kind==='escalator'?0.85:0.7), false);
+    if(L.arrow&&im.step) s43Blit(im.step, L.x, L.y, 0.28, false);
   }
 }
 
@@ -13988,6 +14089,8 @@ function fl45Imgs(){
   im.lad=mk(['y.y..y.y','y.yyyy.y','y.y..y.y','y.yyyy.y','y.y..y.y'],{y:[140,90,50]});
   im.esc=mk(['yyyyyyyy','ykkkkkky','yyyyyyyy','ykkkkkky','yyyyyyyy'],{y:[80,80,90],k:[200,200,210]});
   im.step=mk(['wwwwwwww','wWWWWWWw','wwwwwwww'],{w:[220,230,232],W:[200,214,218]});
+  im.up=mk(['...gg...','..gggg..','.gggggg.','gggggggg','..gggg..','..gggg..','..gggg..'],{g:[40,220,90]});
+  im.dn=mk(['..rrrr..','..rrrr..','..rrrr..','rrrrrrrr','.rrrrrr.','..rrrr..','...rr...'],{r:[255,80,80]});
   if(BR) BR._fl45im=im; return im;
 }
 
@@ -14190,7 +14293,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='64276203393faf98';
+const GAME_BUILD='4b4bebc428600c03';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
