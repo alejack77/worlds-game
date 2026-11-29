@@ -16062,12 +16062,550 @@ function p84Furn(){
 
 if(typeof window!=='undefined') window.__P84={ furn:p84Furn };
 
+// ======================= v54 / POI-79: FROIDETOWN + COURTYARD OF WINDOWS =======================
+// Froidetown: hostile outdoor frozen snowy city in the Backrooms, one safe Glubbb.
+// Courtyard of Windows: Level 188, built to match Alejandro's courtyard photo (windowed facades, green plots, pale X-paths).
+// Green LEAVE slide still goes to Sea World. Purple KEEP EXPLORING continues the cycle.
+function f79Z(){ const z=typeof brZoneId==='function'?brZoneId():(BR&&BR.zone); return z==='froide'||z==='courtyard'; }
+function f79Froide(){ return (typeof brZoneId==='function'?brZoneId():(BR&&BR.zone))==='froide'; }
+function f79Court(){ return (typeof brZoneId==='function'?brZoneId():(BR&&BR.zone))==='courtyard'; }
+
+(function f79Register(){
+  if(typeof BR_LEVELS!=='undefined'){
+    if(!BR_LEVELS.some(z=>z.id==='froide')) BR_LEVELS.push({id:'froide',name:'FROIDETOWN',safe:false});
+    if(!BR_LEVELS.some(z=>z.id==='courtyard')) BR_LEVELS.push({id:'courtyard',name:'COURTYARD OF WINDOWS',safe:false});
+  }
+  if(typeof BR_EXPLORE!=='undefined'){
+    if(!BR_EXPLORE.includes('froide')) BR_EXPLORE.push('froide');
+    if(!BR_EXPLORE.includes('courtyard')) BR_EXPLORE.push('courtyard');
+  }
+})();
+
+function f79mk(fn){
+  if(typeof s43mk==='function') return s43mk(fn);
+  const a=new Uint8ClampedArray(16*16*4);
+  for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255; }
+  return a;
+}
+
+// ---------- TEXTURES ----------
+function f79TexFroide(T){
+  const mk=f79mk;
+  T.y=mk((x,y)=>{
+    if(y<=1) return [228,234,240]; // snow cap
+    const brick=((Math.floor(x/4)+Math.floor(y/3))%2);
+    const n=((x*3+y*7)%5);
+    return brick?[48+n,56+n,70+n]:[36+n,42+n,54+n];
+  });
+  // icy window variants
+  const win=lit=>mk((x,y)=>{
+    if(y<=1) return [228,234,240];
+    const col=Math.floor((x-1)/5), row=Math.floor((y-2)/5);
+    const inWin=x%5!==0&&x%5!==4&&y>=3&&y<=14&&(y%5!==2);
+    if(inWin){
+      if(lit&&((col+row)%2===0)) return [255,220,130];
+      return [20,28,40];
+    }
+    const n=((x*3+y*7)%5);
+    return [44+n,52+n,64+n];
+  });
+  T.vr={y:[T.y, win(true), win(false), T.y]};
+  T.c=mk((x,y)=>{ const n=((x*5+y*9)%7); return [214+n,222+n,230+n]; }); // fresh snow
+  T.fl={};
+  T.fl['.']=T.c;
+  T.fl.r=mk((x,y)=>{ const n=((x+y)%4); return [180+n,190+n,200+n]; }); // packed street
+  T.ce=mk((x,y)=>[10,12,22]);
+  T.lp=mk((x,y)=>[220,230,240]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y;
+  // no ihce — outdoor night sky (backrooms.js froide branch)
+}
+function f79Win(mk, pattern){
+  // pale plaster facade with a regular window grid; some windows lit warm, like the photo
+  return mk((x,y)=>{
+    const frame=(x%4===0)||(y%4===0)||y===0||x===0||x===15||y===15;
+    if(frame) return [214,212,206];
+    const col=Math.floor(x/4), row=Math.floor(y/4);
+    const lit=pattern(col,row);
+    if(lit===2) return [255,228,150]; // warm lamp
+    if(lit===1) return [70,74,82];    // dim room
+    return [32,36,44];                // dark glass
+  });
+}
+function f79TexCourt(T){
+  const mk=f79mk;
+  T.y=f79Win(mk,(c,r)=>((c+r*3)%5===0)?2:(((c*2+r)%4===0)?1:0));
+  T.vr={y:[
+    T.y,
+    f79Win(mk,(c,r)=>((c+r)%3===0)?2:0),
+    f79Win(mk,(c,r)=>((c*3+r)%7===1)?1:(((c+r)%5===2)?2:0)),
+    f79Win(mk,(c,r)=>0)
+  ]};
+  T.c=mk((x,y)=>{ // pale walkway (concrete, slightly dirty)
+    const n=((x*3+y*5)%6);
+    return [196+n,194+n,186+n];
+  });
+  T.fl={};
+  T.fl['.']=T.c;
+  T.fl.b=mk((x,y)=>{ // green plots like the photo
+    const n=((x*7+y*3)%8);
+    return [86+n,118+n,72+n];
+  });
+  T.ce=mk((x,y)=>[176,180,186]);
+  T.lp=mk((x,y)=>[255,250,230]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y;
+}
+
+// ---------- MAPS ----------
+function f79Blank(N){
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); }
+  return M;
+}
+function f79SlidesAndKey(M,N,sx,sy, streets){
+  const fl=c=>c==='.'||c==='r'||c==='b';
+  const far=[];
+  for(let y=2;y<N-2;y++) for(let x=2;x<N-2;x++){
+    if(!M[y]||!fl(M[y][x])) continue;
+    const d=Math.hypot(x+0.5-sx,y+0.5-sy);
+    if(d<10) continue;
+    far.push({x:x+0.5,y:y+0.5,d});
+  }
+  far.sort((a,b)=>b.d-a.d);
+  const key=far[0]||{x:sx+8,y:sy+8};
+  const st=far[Math.floor(far.length*0.35)]||{x:sx+6,y:sy};
+  let s2={x:st.x+2,y:st.y};
+  const ok=p=>M[Math.floor(p.y)]&&fl(M[Math.floor(p.y)][Math.floor(p.x)]);
+  if(!ok(s2)) s2={x:st.x,y:st.y+2};
+  if(!ok(s2)) s2={x:st.x-2,y:st.y};
+  return {levelKey:key, slideLeave:st, slideExplore:s2};
+}
+
+function f79GenFroide(seed){
+  let s=seed||4242; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=f79Blank(N);
+  const ox=2,oy=2,W=48,H=48;
+  // snow everywhere in the city bounds
+  for(let y=oy;y<oy+H&&y<N-1;y++) for(let x=ox;x<ox+W&&x<N-1;x++) M[y][x]='.';
+  // city grid: building footprints and streets
+  // streets every 7 tiles, 3 wide, packed snow 'r'
+  const buildings=[];
+  for(let by=oy+1; by<oy+H-2; by+=7){
+    for(let bx=ox+1; bx<ox+W-2; bx+=7){
+      // street corridors
+      for(let y=by;y<by+3&&y<oy+H;y++) for(let x=ox;x<ox+W;x++) if(M[y]) M[y][x]='r';
+      for(let x=bx;x<bx+3&&x<ox+W;x++) for(let y=oy;y<oy+H;y++) if(M[y]) M[y][x]='r';
+    }
+  }
+  // building blocks in the leftover 4x4 pockets
+  for(let by=oy+4; by<oy+H-3; by+=7){
+    for(let bx=ox+4; bx<ox+W-3; bx+=7){
+      const bw=3+Math.floor(rnd()*2), bh=3+Math.floor(rnd()*2);
+      if(rnd()<0.12) continue; // a vacant lot of snow
+      for(let y=by;y<by+bh&&y<N-2;y++) for(let x=bx;x<bx+bw&&x<N-2;x++) if(M[y]) M[y][x]='y';
+      buildings.push({x:bx+bw/2,y:by+bh/2,hx:bx,hy:by,hw:bw,hh:bh});
+    }
+  }
+  // a slightly wider main avenue (east-west at y~20, north-south at x~20)
+  for(let x=ox;x<ox+W;x++){ if(M[20]) M[20][x]='r'; if(M[21]) M[21][x]='r'; if(M[22]) M[22][x]='r'; }
+  for(let y=oy;y<oy+H;y++){ if(M[y]){ M[y][20]='r'; M[y][21]='r'; M[y][22]='r'; } }
+  // start pad on the south avenue
+  for(let y=3;y<=6;y++) for(let x=20;x<=22;x++) if(M[y]) M[y][x]='r';
+  const sx=21.5, sy=5.5;
+  // streetlamps along the avenue
+  const lamps=[];
+  for(let x=8;x<=44;x+=6){ lamps.push({x:x+0.5,y:19.35},{x:x+0.5,y:23.15}); }
+  for(let y=8;y<=44;y+=6){ lamps.push({x:19.35,y:y+0.5},{x:23.15,y:y+0.5}); }
+  // Frosty Glubbb in a side alley off the avenue, not on spawn
+  const glub={x:27.5,y:18.5};
+  if(M[18]) M[18][27]='r'; if(M[18]) M[18][26]='r';
+  const sk=f79SlidesAndKey(M,N,sx,sy);
+  // lurker spawn points far from start and from the Glubbb
+  const lurk=[];
+  for(let i=0;i<7;i++){
+    let tries=0,p=null;
+    while(tries++<80){
+      const x=ox+4+Math.floor(rnd()*(W-8))+0.5, y=oy+4+Math.floor(rnd()*(H-8))+0.5;
+      const c=M[Math.floor(y)]&&M[Math.floor(y)][Math.floor(x)];
+      if(c!=='.'&&c!=='r') continue;
+      if(Math.hypot(x-sx,y-sy)<14) continue;
+      if(Math.hypot(x-glub.x,y-glub.y)<6) continue;
+      p={x,y,hx:x,hy:y,a:rnd()*6.28,mode:'wander'}; break;
+    }
+    if(p) lurk.push(p);
+  }
+  return {M,sx,sy, ...sk, props:[], buildings, lamps, _f79Glub:glub, _f79Lurk:lurk, _f79:1};
+}
+
+function f79GenCourt(seed){
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=f79Blank(N);
+  // a short south hall, then the main courtyard (matches the photo), plus a side court for the key/slides
+  // Main court interior: x=10..22, y=8..20  (12x12) — small enough that the far facade reads tall
+  const x0=10, y0=8, x1=22, y1=20;
+  // outer ring of building walls around the court
+  for(let y=y0-3;y<=y1+3;y++) for(let x=x0-3;x<=x1+3;x++){
+    if(M[y]&&x>0&&y>0&&x<N-1&&y<N-1) M[y][x]='y';
+  }
+  // floor of the court: pale walkway first, then green plots
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) if(M[y]) M[y][x]='.';
+  const cx=16, cy=14;
+  // thin pale X + plus, like the photo: four clear green plots, light walkways
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    const dx=Math.abs(x-cx), dy=Math.abs(y-cy);
+    const onPlus=dx===0||dy===0;
+    const onX=dx===dy;
+    const onBorder=(x===x0||x===x1||y===y0||y===y1);
+    if(onPlus||onX||onBorder) M[y][x]='.';
+    else M[y][x]='b';
+  }
+  // south doorway + approach hall
+  for(let y=y1+1;y<=y1+6;y++) for(let x=cx-1;x<=cx+1;x++) if(M[y]) M[y][x]='.';
+  for(let y=y1+1;y<=y1+6;y++){ if(M[y]){ M[y][cx-2]='y'; M[y][cx+2]='y'; } }
+  // side hall to the east, second smaller court for key + slides
+  for(let x=x1+1;x<=x1+8;x++) for(let y=cy-1;y<=cy+1;y++) if(M[y]) M[y][x]='.';
+  const sx2=x1+4, sy2=cy, w2=6, h2=6;
+  for(let y=sy2-3;y<=sy2+3;y++) for(let x=x1+3;x<=x1+9;x++) if(M[y]&&x<N-1) M[y][x]='.';
+  for(let y=sy2-2;y<=sy2+2;y++) for(let x=x1+4;x<=x1+8;x++){
+    if(!M[y]) continue;
+    const ddx=Math.abs(x-(x1+6)), ddy=Math.abs(y-sy2);
+    M[y][x]=(ddx<=0||ddy<=0||x===x1+4||x===x1+8||y===sy2-2||y===sy2+2)?'.':'b';
+  }
+  // spawn in the south hall, looking into the court
+  const sx=cx+0.5, sy=y1+4.5;
+  for(let y=y1+3;y<=y1+5;y++) for(let x=cx-1;x<=cx+1;x++) if(M[y]) M[y][x]='.';
+  // key + slides live in the east side court, NEVER in the main photo courtyard
+  const levelKey={x:x1+6.5,y:sy2+2.5}, slideLeave={x:x1+5.5,y:sy2-1.5}, slideExplore={x:x1+7.5,y:sy2-1.5};
+  const lurk=[{x:x1+6.5,y:cy+0.5,hx:x1+6.5,hy:cy+0.5,a:Math.PI,mode:'wait'}];
+  return {M,sx,sy, levelKey, slideLeave, slideExplore, props:[], _f79Lurk:lurk, _f79Court:{x0,y0,x1,y1,cx:cx+0.5,cy:cy+0.5}, _f79:1};
+}
+
+// ---------- ENTITIES ----------
+function f79Imgs(){
+  if(window.__f79im) return window.__f79im;
+  const mk=typeof labTiny==='function'?labTiny:null; if(!mk) return {};
+  const im={};
+  im.lamp=mk([
+    '..y..','.yhy.','.yyy.','..i..','..i..','..i..','.www.'
+  ],{y:[255,230,140],h:[255,250,220],i:[80,90,100],w:[50,54,64]});
+  im.pile=mk(['..ww.','wwwww','.www.'],{w:[230,236,242]});
+  // pale frost lurker — tall, no gore, just a long coat and a dark hole for a face
+  im.lurk=mk([
+    '..ww..',
+    '.wddw.',
+    '.wddw.',
+    '..ww..',
+    '.WWWW.',
+    '.W..W.',
+    '.W..W.',
+    '.W..W.',
+    '.w..w.',
+    'ww..ww'
+  ],{w:[210,220,230],W:[190,200,214],d:[24,28,36]});
+  // window-watcher face (pale, two dark eyes) for the courtyard
+  im.face=mk([
+    '.wwwww.',
+    'w.....w',
+    'w.d.d.w',
+    'w.....w',
+    'w..dd.w',
+    '.wwwww.'
+  ],{w:[230,228,220],d:[20,18,22]});
+  window.__f79im=im; return im;
+}
+
+function f79Glub(){
+  const S=MCS&&MCS.br; if(!S||!f79Froide()) return null;
+  if(!S._f79G){
+    const p=(BR&&BR._f79Glub)||{x:27.5,y:18.5};
+    const line=(typeof GLUBBB_AREA_LINES==='object'&&GLUBBB_AREA_LINES&&GLUBBB_AREA_LINES[1])||'this is chwiilli i uam cwoldd';
+    S._f79G={x:p.x,y:p.y,hx:p.x,hy:p.y,f:0,g:0,bub:null,cool:0,
+      name:'FROSTY GLUBBB', lines:['FROSTY GLUBBB: '+line], hh:0.95};
+  }
+  return S._f79G;
+}
+function f79Lurkers(){
+  const S=MCS&&MCS.br; if(!S||!f79Z()) return [];
+  if(!S._f79L || S._f79LM!==BR.M){
+    S._f79L=((BR&&BR._f79Lurk)||[]).map(p=>({x:p.x,y:p.y,hx:p.x,hy:p.y,a:p.a||0,mode:p.mode||'wander',wait:p.mode==='wait'?6:0}));
+    S._f79LM=BR.M;
+    S._f79Grace=2.4;
+  }
+  return S._f79L;
+}
+
+function f79Walk(x,y){
+  const c=(typeof brCell==='function')?brCell(x,y):((BR.M[Math.floor(y)]||[])[Math.floor(x)]);
+  return typeof brFloor==='function'?brFloor(c): (c==='.'||c==='r'||c==='b');
+}
+function f79Tick(dt){
+  if(!f79Z()) return;
+  const S=MCS&&MCS.br; if(!S) return;
+  S._f79Grace=Math.max(0,(S._f79Grace||0)-dt);
+  S._f79Snow=(S._f79Snow||0)+dt;
+  // glubbb
+  const g=f79Glub();
+  if(g){
+    g.f=(g.f||0)+dt; g.cool=Math.max(0,(g.cool||0)-dt); g.g=Math.max(0,(g.g||0)-dt);
+    if(g.bub){ g.bub.t-=dt; if(g.bub.t<=0) g.bub=null; }
+    g.x=g.hx+Math.sin(g.f*0.8)*0.12;
+    const d=Math.hypot(S.x-g.x,S.y-g.y);
+    if(d<5&&g.cool<=0){
+      g.g=2.2; g.cool=22; g.bub={s:'this is chwiilli i uam cwoldd',t:3};
+      if(typeof beep==='function'){ beep(480,0.08,'triangle',0.05); setTimeout(()=>beep(620,0.1,'triangle',0.05),110); }
+    }
+  }
+  // lurkers
+  const nc=(typeof adminNcOn==='function'&&adminNcOn())||(S.noclip>0);
+  for(const e of f79Lurkers()){
+    if(e.wait>0){ e.wait-=dt; continue; }
+    const dg=g?Math.hypot(e.x-g.x,e.y-g.y):99;
+    const nearSafe=!!(g&&dg<2.0);
+    const d=Math.hypot(S.x-e.x,S.y-e.y);
+    if(!nc && S._f79Grace<=0 && d<0.82 && !nearSafe){
+      if(typeof poiKick==='function') poiKick(f79Froide()
+        ?['* The cold catches you.','* You are back at the start of FROIDETOWN.','* (Your items are still with you. The Glubbb is still safe.)']
+        :['* A window was looking back.','* You are back at the start of the COURTYARD OF WINDOWS.','* (Your items are still with you.)']);
+      return;
+    }
+    let spd=1.15, ax, ay;
+    if(d<11 && !nearSafe && S._f79Grace<=0){
+      e.mode='chase'; ax=S.x-e.x; ay=S.y-e.y;
+      spd=f79Court()?0.95:1.35;
+    } else {
+      e.mode='wander';
+      e.a=(e.a||0)+dt*0.4;
+      ax=Math.cos(e.a); ay=Math.sin(e.a);
+      spd=0.7;
+    }
+    const len=Math.hypot(ax,ay)||1;
+    const nx=e.x+ax/len*spd*dt, ny=e.y+ay/len*spd*dt;
+    if(f79Walk(nx,e.y)) e.x=nx; else e.a+=1.2;
+    if(f79Walk(e.x,ny)) e.y=ny; else e.a+=1.2;
+  }
+}
+
+function f79DrawTallFacades(){
+  // Redraw facades taller so the window grid reads like the multi-storey photo
+  if(!f79Z()||!BR||!BR.img) return;
+  const S=MCS&&MCS.br; if(!S) return;
+  const stories=f79Court()?4.4:1.85;
+  const W=BR_W, H=BR_H, buf=BR.img.data, TX=BR.T, M=BR.M;
+  const hz=H/2+(Math.sin(S.bob||0)*1.2);
+  const fog=(BR._fx&&BR._fx.fogC)||[186,190,196], fogK=(BR._fx&&BR._fx.fogK)||0.038, fl=(BR._fx&&BR._fx.fl)||1;
+  for(let x=0;x<W;x++){
+    const pd=BR.z[x]; if(!(pd>0.25&&pd<50)) continue;
+    const storey=H/Math.max(pd,0.4), lh=storey*stories, yBase=hz+storey*0.5, yTop=yBase-lh;
+    const y0=Math.max(0,Math.floor(yTop)), y1=Math.min(H,Math.ceil(yBase));
+    if(y1<=y0) continue;
+    const cam=2*x/W-1, dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66;
+    const rx=dx+px*cam, ry=dy+py*cam;
+    // nudge past the wall face so floor(hit) is the wall cell, not the floor in front
+    const mx=Math.floor(S.x+rx*pd + (rx>=0?0.02:-0.02)), my=Math.floor(S.y+ry*pd + (ry>=0?0.02:-0.02));
+    const c=(M[my]&&M[my][mx])||'y';
+    if(typeof brFloor==='function'&&brFloor(c)) continue;
+    let tex=TX[c]||TX.y;
+    if(TX.vr&&TX.vr[c]) tex=TX.vr[c][((mx*5+my*11+((mx*my)&7))&255)%TX.vr[c].length];
+    if(!tex) continue;
+    let wx=(Math.abs(rx)>Math.abs(ry))?(S.y+pd*ry):(S.x+pd*rx); wx-=Math.floor(wx);
+    const tx=Math.floor(wx*16)&15, dk=0.92;
+    for(let y=y0;y<y1;y++){
+      const v=Math.floor((y-yTop)*16/storey)&15;
+      const ti=(v*16+tx)*4, i=(y*W+x)*4;
+      const r=tex[ti]*dk, g2=tex[ti+1]*dk, b=tex[ti+2]*dk;
+      const f=Math.min(0.88,1-1/(1+pd*pd*fogK));
+      buf[i]=(r*fl)*(1-f)+fog[0]*f*fl;
+      buf[i+1]=(g2*fl)*(1-f)+fog[1]*f*fl;
+      buf[i+2]=(b*fl)*(1-f)+fog[2]*f*fl;
+      buf[i+3]=255;
+    }
+  }
+}
+
+function f79DrawProps(){
+  if(!f79Z()) return;
+  const im=f79Imgs(), blit=(typeof brBlitSprite==='function')?brBlitSprite:null;
+  if(!blit) return;
+  if(f79Froide()){
+    for(const l of (BR._f79Lamps||[])) if(im.lamp) blit(im.lamp,l.x,l.y,0.85,false,true);
+  }
+  // lurkers, far to near
+  const S=MCS&&MCS.br; if(!S) return;
+  const list=f79Lurkers().slice().sort((a,b)=>((b.x-S.x)**2+(b.y-S.y)**2)-((a.x-S.x)**2+(a.y-S.y)**2));
+  for(const e of list) if(im.lurk) blit(im.lurk,e.x,e.y,1.35,false,false);
+  const g=f79Glub();
+  if(g){
+    const fr=(typeof poiFrames==='function')?poiFrames('glubbb_frost',64,64):null;
+    if(fr&&fr.length){
+      const f=(g.g>0?Math.floor((typeof T==='number'?T:0)*4):Math.floor((typeof T==='number'?T:0)*1.6))%fr.length;
+      if(typeof p37Blit==='function') p37Blit(fr[f],g.x,g.y,g.hh||0.95,{dy:0.08,bright:true});
+      else blit(fr[f],g.x,g.y,0.95,false,true);
+    }
+  }
+}
+
+function f79DrawSnow(){
+  if(!f79Froide()||typeof g==='undefined'||typeof VW==='undefined') return;
+  const S=MCS&&MCS.br; if(!S||S.slideAnim||MCS.cut) return;
+  const t=S._f79Snow||0;
+  g.save();
+  for(let i=0;i<48;i++){
+    const px=((i*47 + t*40 + i*i)%(VW+20))-10;
+    const py=((i*91 + t*(28+(i%7)*8))%(VH+20))-10;
+    const s=1+(i%3);
+    g.fillStyle=i%5===0?'rgba(230,236,244,0.85)':'rgba(210,220,230,0.7)';
+    g.fillRect(px,py,s,s);
+  }
+  g.restore();
+}
+
+function f79TalkTarget(){
+  if(!f79Froide()) return null;
+  const S=MCS&&MCS.br, g=f79Glub(); if(!S||!g) return null;
+  return Math.hypot(S.x-g.x,S.y-g.y)<1.55?g:null;
+}
+function f79Use(){
+  const t=f79TalkTarget(); if(!t) return false;
+  t.g=2; t.bub=null;
+  if(typeof say==='function') say((t.lines||[]).map(s=>s.charAt(0)==='*'?s:'* '+s));
+  return true;
+}
+
+// ---------- HOOKS ----------
+{ const _zg=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg) brGenZone=function(id, seed){
+    if(id==='froide') return f79GenFroide(seed);
+    if(id==='courtyard') return f79GenCourt(seed);
+    return _zg(id, seed);
+  };
+}
+{ const _zt=typeof brZoneTex==='function'?brZoneTex:null;
+  if(_zt) brZoneTex=function(id){
+    const T=_zt(id)||{};
+    if(id==='froide') f79TexFroide(T);
+    if(id==='courtyard') f79TexCourt(T);
+    return T;
+  };
+}
+{ const _ez=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez) brEnterZone=function(id){
+    const r=_ez(id);
+    const S=MCS&&MCS.br;
+    if(S&&(id==='froide'||id==='courtyard')){
+      S._f79L=null; S._f79G=null; S._f79LM=null; S._f79Grace=2.4; S._f79Snow=0;
+      if(BR){
+        BR._f79Lurk=(BR._f79Lurk)||(BR&&null);
+        // recover landmarks from last pack if stored on BR via gen wrap
+        if(id==='froide'){
+          // lamps / glub were on the pack; copy if gen left them on BR
+        }
+        BR._poiStart={x:S.x,y:S.y};
+      }
+      // stash pack extras: brEnterZone only copies M, slides, key, props. Pull from a side channel.
+    }
+    return r;
+  };
+}
+
+// brEnterZone doesn't copy custom pack fields. Stash them when we generate.
+{ const _zg2=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg2) brGenZone=function(id, seed){
+    const pack=_zg2(id, seed);
+    if(pack&&(id==='froide'||id==='courtyard')){
+      // delay-assign after BR.M is set: also hang off the pack so enter can read them
+      pack._f79Attach=function(){
+        if(!BR) return;
+        BR._f79Lurk=pack._f79Lurk||[];
+        BR._f79Glub=pack._f79Glub||null;
+        BR._f79Lamps=pack.lamps||[];
+        BR._f79Court=pack._f79Court||null;
+      };
+    }
+    return pack;
+  };
+}
+{ const _ez2=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez2) brEnterZone=function(id){
+    // wrap again: after the original enter, attach pack leftovers.
+    // We need the pack itself. Intercept by calling gen isn't possible after the fact.
+    // So we stash the last pack on a module global during gen, attach after enter.
+    const r=_ez2(id);
+    if((id==='froide'||id==='courtyard')&&f79._lastPack&&f79._lastPack._f79Attach){
+      f79._lastPack._f79Attach();
+    }
+    const S=MCS&&MCS.br;
+    if(S&&(id==='froide'||id==='courtyard')){
+      S._f79L=null; S._f79G=null; S._f79LM=null; S._f79Grace=2.4;
+      if(BR) BR._poiStart={x:S.x,y:S.y};
+    }
+    return r;
+  };
+}
+{ const _zg3=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg3) brGenZone=function(id, seed){
+    const pack=_zg3(id, seed);
+    if(pack&&(id==='froide'||id==='courtyard')) f79._lastPack=pack;
+    return pack;
+  };
+}
+const f79={_lastPack:null};
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){ const r=_bu(dt); if(f79Z()) f79Tick(dt); return r; };
+}
+{ const _props=typeof brDrawPoolProps==='function'?brDrawPoolProps:null;
+  if(_props) brDrawPoolProps=function(){
+    _props();
+    if(f79Z()) f79DrawTallFacades();
+    if(f79Z()) f79DrawProps();
+  };
+}
+{ const _bd=typeof brDraw==='function'?brDraw:null;
+  if(_bd) brDraw=function(){
+    const r=_bd.apply(this,arguments);
+    if(!f79Z()) return r;
+    const S=MCS&&MCS.br; if(!S||S.slideAnim||MCS.cut) return r;
+    f79DrawSnow();
+    if(typeof partyBubble==='function'){
+      const g=f79Glub(); if(g&&g.bub) partyBubble(g, g.hh||0.95, 0.1);
+    }
+    if(!dialog&&!MENU){
+      const t=f79TalkTarget();
+      if(t&&typeof txt==='function') txt((typeof IS_TOUCH!=='undefined'&&IS_TOUCH?'A: ':'Z: ')+'talk to '+t.name,200,205,'#d8e8ff',9,'center');
+    }
+    return r;
+  };
+}
+{ const _use=typeof brPoolUse==='function'?brPoolUse:null;
+  if(_use) brPoolUse=function(){ if(f79Use()) return true; return _use(); };
+}
+{ const _hs=typeof poiHostile==='function'?poiHostile:null;
+  if(_hs) poiHostile=function(){ if(f79Z()) return true; return _hs(); };
+}
+{ const _sc=typeof poiScareTick==='function'?poiScareTick:null;
+  if(_sc) poiScareTick=function(dt){ if(f79Z()) return; return _sc(dt); };
+}
+{ const _pr=typeof poiReset==='function'?poiReset:null;
+  if(_pr) poiReset=function(id){
+    const r=_pr(id);
+    const S=MCS&&MCS.br;
+    if((id==='froide'||id==='courtyard')&&S){
+      if(S.poi){ S.poi.still=null; S.poi.watch=null; S.poi.door=null; S.poi.echo=null; S.poi.caller=null; S.poi.fig=null; S.poi.scare=null; }
+      S._f79L=null; S._f79G=null;
+    }
+    return r;
+  };
+}
+
+if(typeof window!=='undefined') window.__F79={
+  z:f79Z, froide:f79Froide, court:f79Court, glub:()=>f79Glub(), lurkers:()=>f79Lurkers()
+};
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='0adfa80ae1b78f9c';
+const GAME_BUILD='f77918788773f2af';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
