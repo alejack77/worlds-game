@@ -5694,7 +5694,7 @@ function brUpdate(dt){ brInit(); const S=MCS.br; S.t+=dt; brAudioTick(); brMarkS
     return; } }
   if(pressed.a){ if(typeof brPoolUse==='function'&&brPoolUse()) return;
     if(typeof brCrawlerFire==='function'&&brCrawlerFire()) return;
-    const dx=Math.cos(S.a), dy=Math.sin(S.a); for(let s=0.1;s<1.4;s+=0.1){ const c=brCell(S.x+dx*s,S.y+dy*s); if(c==='X'){ if(S.key) brFinish(); else say(['* A door. A green EXIT sign buzzes above it.','* It is locked. (You need the KEY from the poolrooms.)']); return; } if(!brFloor(c)){ const mx=Math.floor(S.x+dx*s), my=Math.floor(S.y+dy*s); if(typeof brWallLook==='function'){ brWallLook(c,mx,my); return; } if(c==='y') say(['* The wallpaper is damp. It goes on forever.']); else if(c==='p') say(['* Cold white tiles. Water drips somewhere far away.']); return; } } }
+    const dx=Math.cos(S.a), dy=Math.sin(S.a); for(let s=0.1;s<1.4;s+=0.1){ const c=brCell(S.x+dx*s,S.y+dy*s); if(c==='X'){ if(typeof brTryGreenExit==='function'){ brTryGreenExit(); return; } if(S.key) brFinish(); else say(['* LOCKED - find the key']); return; } if(!brFloor(c)){ const mx=Math.floor(S.x+dx*s), my=Math.floor(S.y+dy*s); if(typeof brWallLook==='function'){ brWallLook(c,mx,my); return; } if(c==='y') say(['* The wallpaper is damp. It goes on forever.']); else if(c==='p') say(['* Cold white tiles. Water drips somewhere far away.']); return; } } }
   if(typeof brPoolTick==='function') brPoolTick(dt);
   if(typeof brNoclipTick==='function') brNoclipTick(dt);
   if(typeof brCrawlerTick==='function') brCrawlerTick(dt);
@@ -5721,6 +5721,8 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   else if(BR.zone==='fields'){ fogC=[214,216,200]; fogK=0.048; fl=1.05; }
   else if(BR.zone==='motion'){ const n=(typeof motNight01==='function')?motNight01():0; fogC=[170*(1-n)+16*n, 198*(1-n)+18*n, 224*(1-n)+36*n]; fogK=0.042+0.065*n; fl=1.05*(1-n)+0.52*n; }
   else if(BR.zone==='pits'){ fogC=[118,104,44]; fogK=0.09; fl=1.02; }
+  else if(BR.zone==='froide'){ fogC=[28,32,44]; fogK=0.055; fl=0.58+0.04*Math.sin((S.t||0)*0.4); }
+  else if(BR.zone==='courtyard'){ fogC=[186,190,196]; fogK=0.038; fl=1.04; }
   else if(BR.zone==='thalasso'){ fogC=[150,152,154]; fogK=0.095; fl=0.94+0.03*Math.sin((S.t||0)*0.28); }
   else if(BR.zone==='lights'){ fogC=[0,0,0]; fogK=0.32; }
   else if(BR.zone==='fun'){ fogC=[255,236,200]; fogK=0.028; fl=1.02+0.02*Math.sin((S.t||0)*0.8); }
@@ -5746,6 +5748,8 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
         if(BR.zone==='thalasso'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.55))); shade(132+u*42,134+u*40,138+u*36,rd*0.28,i); continue; }
         if(BR.zone==='fields'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.7))); shade(200+u*30, 208+u*28, 214+u*26, rd*0.2, i); continue; }
         if(BR.zone==='motion'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.75))); const n=(typeof motNight01==='function')?motNight01():0; const sr=(120+u*90)*(1-n)+(8+u*12)*n, sg=(170+u*60)*(1-n)+(10+u*16)*n, sb=(210+u*40)*(1-n)+(28+u*40)*n; if(n>0.55 && ((x*73+y*131+((S.x*3)|0))%91)===0){ shade(230,230,210,0.04,i); continue; } shade(sr,sg,sb, rd*(0.22+0.16*n), i); continue; }
+        if(BR.zone==='froide'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.7))); if(((x*73+y*131)%97)===0){ shade(210,220,230,0.05,i); continue; } shade(8+u*14, 10+u*16, 20+u*28, rd*0.28, i); continue; }
+        if(BR.zone==='courtyard'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.7))); shade(168+u*36, 172+u*32, 178+u*28, rd*0.18, i); continue; }
         const lpz=(cx+cy)%5===0; t=lpz&&TX.lp?TX.lp:(TX.ce||TX.pc); shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; }
         const lp=cx<15?((cx%3===1&&cy%3===1)&&tx>1&&tx<14):((cx+cy)%4===0); t=lp?TX.lp:(cx<15?TX.ce:(TX.pcv?TX.pcv[(cx*7+cy*13+((cx*cy)&3))&3]:TX.pc)); if(lp){ buf[i]=255*fl; buf[i+1]=252*fl; buf[i+2]=232*fl; buf[i+3]=255; continue; } }
       shade(t[ti],t[ti+1],t[ti+2],rd,i); } }
@@ -5771,7 +5775,7 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   if(Math.floor(S.t*0.7)%9===0){ g.fillStyle='rgba(255,255,255,0.06)'; g.fillRect(0,(S.t*60)%VH,VW,3); }
   txt(pool?'THE POOLROOMS':('THE BACKROOMS - LEVEL '+(MCS.br&&MCS.br.lvl||0)),8,8,pool?'#e8fbff':'#ffe9a0',8); if(S.key) txt('KEY',VW-8,8,'#e6be46',8,'right');
   brDrawMap();
-  if(!dialog){ const ddx=Math.cos(S.a), ddy=Math.sin(S.a); for(let s=0.1;s<1.3;s+=0.1){ const c=brCell(S.x+ddx*s,S.y+ddy*s); if(c==='X'){ txt(S.key?(IS_TOUCH?'tap: open the EXIT':'Z: open the EXIT'):'EXIT (locked)',200,200,'#7cff9a',10,'center'); break; } if(!brFloor(c)){ if(typeof brWallPrompt==='function') brWallPrompt(c,Math.floor(S.x+ddx*s),Math.floor(S.y+ddy*s)); break; } } }
+  if(!dialog){ const ddx=Math.cos(S.a), ddy=Math.sin(S.a); for(let s=0.1;s<1.3;s+=0.1){ const c=brCell(S.x+ddx*s,S.y+ddy*s); if(c==='X'){ txt(S.key?(IS_TOUCH?'tap: open the EXIT':'Z: open the EXIT'):'LOCKED - find the key',200,200,'#7cff9a',10,'center'); break; } if(!brFloor(c)){ if(typeof brWallPrompt==='function') brWallPrompt(c,Math.floor(S.x+ddx*s),Math.floor(S.y+ddy*s)); break; } } }
   if(IS_TOUCH&&typeof doomPad==='function') doomPad(false); }
 // ---- SOUND: low droning pad, fluorescent hum, sparse distant tones; much more reverb/echo in the pools + drips ----
 function brImpulse(sec,decay){ const n=Math.floor(AC.sampleRate*sec), b=AC.createBuffer(2,n,AC.sampleRate); for(let c=0;c<2;c++){ const d=b.getChannelData(c); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay); } return b; }
@@ -9067,8 +9071,8 @@ function mcTravelList(){
     list.push({k:'ch', ch:i, name:(i===0?'CH0  ':'CH'+i+'  ')+((MC_CH[i]&&MC_CH[i].title)||('CHAPTER '+i))});
   if(MCS.visited&&MCS.visited.br) list.push({k:'br', name:'THE BACKROOMS'});
   const zones=MCS.visited&&MCS.visited.zones||{};
-  const order=['pool','office','red','garage','fields','thalasso','lights','fun','pipe','grocery','motion','pits'];
-  const names={pool:'THE POOLROOMS',office:'THE OFFICES',red:'THE RED HALLS',garage:'THE GARAGE',fields:'THE FIELDS',thalasso:'THALASSOPHOBIA',lights:'LIGHTS OUT',fun:'LEVEL FUN',pipe:'PIPE DREAMS',grocery:'THE ENDLESS GROCERY STORE',motion:'MOTION',pits:'THE PITS'};
+  const order=['pool','office','red','garage','fields','thalasso','lights','fun','pipe','grocery','motion','pits','froide','courtyard'];
+  const names={pool:'THE POOLROOMS',office:'THE OFFICES',red:'THE RED HALLS',garage:'THE GARAGE',fields:'THE FIELDS',thalasso:'THALASSOPHOBIA',lights:'LIGHTS OUT',fun:'LEVEL FUN',pipe:'PIPE DREAMS',grocery:'THE ENDLESS GROCERY STORE',motion:'MOTION',pits:'THE PITS',froide:'FROIDETOWN',courtyard:'COURTYARD OF WINDOWS'};
   for(const id of order) if(zones[id]) list.push({k:'zone', id, name:names[id]||id.toUpperCase()});
   return list;
 }
@@ -9310,7 +9314,7 @@ function brLabDoorReachedOffice(){
   const z=(MCS&&MCS.visited&&MCS.visited.zones)||{};
   if(z.office) return true;
   const id=(typeof brZoneId==='function'?brZoneId():'')||'';
-  return id==='office'||id==='red'||id==='garage'||id==='fields'||id==='thalasso'||id==='lights'||id==='fun'||id==='pipe'||id==='grocery';
+  return id==='office'||id==='red'||id==='garage'||id==='fields'||id==='thalasso'||id==='lights'||id==='fun'||id==='pipe'||id==='grocery'||id==='motion'||id==='pits'||id==='froide'||id==='courtyard';
 }
 function brLabSpawn(){
   if(BR&&BR._labSpawn) return BR._labSpawn;
@@ -14100,12 +14104,93 @@ function brJumpUpdate(dt){
 
 if(typeof window!=='undefined') window.__JUMP45={ air:brAir, z:brJumpZ, t:()=>MCS&&MCS.br&&MCS.br._jmp||0 };
 
+// ======================= v46 hotfix: lock the green EXIT, send LEAVE slides to Sea World =======================
+function brHasExitKey(){ const S=MCS&&MCS.br; return !!(S&&S.key); }
+
+function brExitLockedMsg(){
+  if(typeof say==='function') say(['* LOCKED - find the key','* The green EXIT door will not open until you have the KEY.']);
+  else if(typeof mcToast==='function') mcToast('* LOCKED - find the key',2.2);
+}
+
+function brTryGreenExit(){
+  const S=MCS&&MCS.br; if(!S) return false;
+  if(!brHasExitKey()){ brExitLockedMsg(); return true; }
+  if(typeof brFinish==='function') brFinish();
+  return true;
+}
+
+// hard gate: the green EXIT can never fire without the key
+{ const _bf=typeof brFinish==='function'?brFinish:null;
+  if(_bf) brFinish=function(){
+    const S=MCS&&MCS.br;
+    if(S && !S.key){ brExitLockedMsg(); return; }
+    return _bf();
+  };
+}
+
+// use / bump: lock every green EXIT (cell X, and green EXIT sign props)
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const r=_bu(dt);
+    const S=MCS&&MCS.br; if(!S||S.slideAnim||dialog||MENU) return r;
+    // if we are standing in or right against a green EXIT cell, pressing A tries it
+    if(pressed.a){
+      const here=typeof brCell==='function'?brCell(S.x,S.y):'';
+      if(here==='X'){ brTryGreenExit(); return r; }
+      const props=(BR&&BR.props)||[];
+      for(const p of props){
+        if(p&&p.k==='exit'&&p.green&&Math.hypot((p.x||0)-S.x,(p.y||0)-S.y)<1.15){ brTryGreenExit(); return r; }
+      }
+    }
+    return r;
+  };
+}
+
+// replace the in-world locked prompt
+{ const _bd=typeof brDraw==='function'?brDraw:null;
+  if(_bd) brDraw=function(){
+    const r=_bd.apply(this,arguments);
+    const S=MCS&&MCS.br; if(!S||dialog||MENU||typeof txt!=='function') return r;
+    const dx=Math.cos(S.a), dy=Math.sin(S.a);
+    if(typeof brCell!=='function') return r;
+    for(let s=0.1;s<1.3;s+=0.1){
+      const c=brCell(S.x+dx*s,S.y+dy*s);
+      if(c==='X'){
+        if(!S.key) txt('LOCKED - find the key',200,200,'#7cff9a',10,'center');
+        break;
+      }
+      if(typeof brFloor==='function'&&!brFloor(c)) break;
+    }
+    return r;
+  };
+}
+
+// LEAVE slides (every Backrooms / Poolrooms / extra-level LEAVE slide) land in Sea World
+{ const _esc=typeof brSlideEscape==='function'?brSlideEscape:null;
+  if(_esc) brSlideEscape=function(){
+    const items=P&&P.inv?P.inv.slice():[], keys=P&&P.keys?P.keys.slice():[];
+    if(typeof brAudioStop==='function') brAudioStop();
+    if(MCS) MCS.br=null;
+    if(typeof BR!=='undefined'&&BR) BR._zoneM=null;
+    // REEF LANDING — Chapter 3 UNDERWATER WORLD / Sea World
+    const dest={x:120,y:124};
+    if(typeof mcEnterRoom==='function') mcEnterRoom(3,0,dest);
+    if(typeof P!=='undefined'&&P){ P.x=dest.x; P.y=dest.y; if(items) P.inv=items; if(keys) P.keys=keys; }
+    if(typeof mcSave==='function') mcSave();
+    if(typeof say==='function') say(['* You sit at the LEAVE slide. The water pulls you in...','* Whoosh! Tiles rush past, then the sea opens around you.','* You splash out at the REEF LANDING in the UNDERWATER WORLD.','* (You escaped. Your items are still with you.)']);
+    if(typeof mus43EnsureBrSilent==='function') mus43EnsureBrSilent();
+    if(typeof mus43Tick==='function') mus43Tick();
+  };
+}
+
+if(typeof window!=='undefined') window.__EXIT46={ hasKey:brHasExitKey, tryExit:brTryGreenExit, lockedMsg:brExitLockedMsg };
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='c7d8b5870470469e';
+const GAME_BUILD='64276203393faf98';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
