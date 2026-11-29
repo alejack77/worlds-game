@@ -17014,12 +17014,444 @@ if(typeof window!=='undefined') window.__F79={
   window.__L70=L70;
 })();
 
+// ======================= v57: open infinite Poolrooms, no water push-back =======================
+// Alejandro: the Poolrooms are just infinite pools, not a maze with water.
+// The v50 atrium/gallery were stamped in the far southeast, so the door from the
+// yellow halls still led into the old 1-tile water maze — and stepping in water
+// showed "the water pushes you back to the ledge".
+// This rebuilds the MAIN entry (x>=16, through the Level 0 door at 16,15) into
+// vast open pool halls: atrium (ref1) first, arched gallery (ref2) next, then
+// repeating wide pool rooms with long sightlines. Water is safe and wadable.
+// The KEY sits on a dry walkway you can walk or wade to. No jump-only island.
+(function(){
+  let _pf57Pack=null;
+  const DOOR={x:16.5,y:15.5};
+  const ATRIUM={x:22.5,y:15.5};
+  const GALLERY={x:38.5,y:18.5};
+
+  function inPoolMap(x,y,N){ return x>=16&&x<=N-2&&y>=1&&y<=N-2; }
+  function setC(M,x,y,c){
+    if(!M||!M[y]) return;
+    if(x<=0||y<=0||y>=M.length-1||x>=((M[0]&&M[0].length)||M.length)-1) return;
+    // never overwrite the yellow Level 0 halls
+    if(x<=15) return;
+    M[y][x]=c;
+  }
+  function floodOpen(M){
+    const N=M.length;
+    for(let y=1;y<N-1;y++) for(let x=16;x<N-1;x++){
+      const c=M[y][x];
+      if(c==='.'||c==='y') continue;          // leave any accidental hall tiles
+      M[y][x]='~';
+    }
+    // keep the two-tile entrance from the yellow door as a dry lip
+    setC(M,16,15,'t'); setC(M,16,16,'t'); setC(M,17,15,'t'); setC(M,17,16,'t');
+  }
+
+  // wide repeating halls: thin walls, huge openings, water everywhere
+  function stampHalls(M){
+    const N=M.length, pitchX=18, pitchY=16;
+    for(let gy=0; gy<6; gy++) for(let gx=0; gx<4; gx++){
+      const x0=16+gx*pitchX, y0=2+gy*pitchY, x1=Math.min(N-2,x0+pitchX), y1=Math.min(N-2,y0+pitchY);
+      if(x1-x0<8||y1-y0<8) continue;
+      // interior water
+      for(let y=y0+1;y<y1;y++) for(let x=x0+1;x<x1;x++) setC(M,x,y,'~');
+      // thin walls with a 6-tile opening in the middle of each side
+      const midX=(x0+x1)>>1, midY=(y0+y1)>>1, gap=5;
+      for(let x=x0;x<=x1;x++){
+        const open=Math.abs(x-midX)<=gap;
+        if(!open){ setC(M,x,y0,'p'); setC(M,x,y1,'p'); }
+        else { setC(M,x,y0,'~'); setC(M,x,y1,'~'); }
+      }
+      for(let y=y0;y<=y1;y++){
+        const open=Math.abs(y-midY)<=gap;
+        if(!open){ setC(M,x0,y,'p'); setC(M,x1,y,'p'); }
+        else { setC(M,x0,y,'~'); setC(M,x1,y,'~'); }
+      }
+      // a couple of tiled pillars in the water so rooms don't feel empty, but sightlines stay open
+      if((gx+gy)%2===0){
+        const px=midX-3, py=midY+2;
+        setC(M,px,py,'p'); setC(M,px+1,py,'p');
+      } else {
+        const px=midX+3, py=midY-2;
+        setC(M,px,py,'p');
+      }
+      // a short dry lip on one side, like a pool edge you can stand on
+      for(let x=midX-2;x<=midX+2;x++) setC(M,x,y0+1,'t');
+    }
+  }
+
+  function stampAtrium(M,A){
+    const ax=A.x, ay=A.y, N=M.length;
+    for(let y=Math.floor(ay)-8;y<=Math.floor(ay)+8;y++)
+      for(let x=Math.floor(ax)-8;x<=Math.floor(ax)+8;x++){
+        if(!inPoolMap(x,y,N)&&!(x>=16&&x<=N-2)) continue;
+        if(!M[y]||x<16) continue;
+        const d=Math.hypot(x+0.5-ax,y+0.5-ay);
+        if(d<0.55){ setC(M,x,y,'p'); continue; }     // tiny collision core; the 3D cylinder is the pillar
+        if(d<=2.35){ setC(M,x,y,'s'); continue; }    // spiral steps
+        if(d<=6.2){ setC(M,x,y,'~'); continue; }     // wide open water
+        if(d>6.2&&d<7.1){
+          const ang=Math.atan2(y+0.5-ay,x+0.5-ax);
+          // wide openings: west back to the Level 0 door, east to the gallery, plus north/south
+          const west=Math.abs(ang)>Math.PI-0.55;
+          const east=Math.abs(ang)<0.55;
+          const north=Math.abs(ang+Math.PI/2)<0.4;
+          const south=Math.abs(ang-Math.PI/2)<0.4;
+          setC(M,x,y,(west||east||north||south)?'~':'p');
+        }
+      }
+    // dry lip at the yellow-hall door so you step onto tiles, then into the water
+    setC(M,16,15,'t'); setC(M,16,16,'t'); setC(M,17,15,'t'); setC(M,17,16,'t');
+  }
+
+  function stampGallery(F0,F1,F2,G){
+    const cx=G.x, cy=G.y, N=F0.length;
+    const rx=9.5, ry=7.2;
+    for(let y=Math.floor(cy-ry-4); y<=Math.floor(cy+ry+4); y++)
+      for(let x=Math.floor(cx-rx-4); x<=Math.floor(cx+rx+4); x++){
+        if(!F0[y]||x<16) continue;
+        const dx=(x+0.5-cx)/rx, dy=(y+0.5-cy)/ry;
+        const bean=dx*dx+dy*dy+0.16*Math.sin(Math.atan2(dy,dx)*2);
+        if(bean<=1){
+          setC(F0,x,y,'~');
+          if(F1&&F1[y]) setC(F1,x,y,'~');
+          if(F2&&F2[y]) setC(F2,x,y,'~');
+        } else if(bean<=1.22){
+          setC(F0,x,y,'t');                 // curved dry walkway
+        }
+      }
+    // rounded ledges like the photo
+    for(const P of [{x:cx-7.0,y:cy-1.2,r:2.4},{x:cx-5.6,y:cy+3.4,r:2.0},{x:cx+6.6,y:cy+1.4,r:2.2}]){
+      for(let y=Math.floor(P.y-P.r); y<=Math.floor(P.y+P.r); y++)
+        for(let x=Math.floor(P.x-P.r); x<=Math.floor(P.x+P.r); x++)
+          if(Math.hypot(x+0.5-P.x,y+0.5-P.y)<=P.r) setC(F0,x,y,'t');
+    }
+    // upper-floor arched facades with WIDE openings, not slot doors
+    const ring=(F,rad,thick)=>{
+      if(!F) return;
+      for(let y=Math.floor(cy-rad-3); y<=Math.floor(cy+rad+3); y++)
+        for(let x=Math.floor(cx-rad-3); x<=Math.floor(cx+rad+3); x++){
+          if(!F[y]||x<16) continue;
+          const d=Math.hypot(x+0.5-cx,y+0.5-cy);
+          const ang=Math.atan2(y+0.5-cy,x+0.5-cx);
+          if(F[y][x]==='~') continue;
+          if(d>rad&&d<rad+thick){
+            const slot=((ang+Math.PI)/(Math.PI/4));
+            const mid=Math.abs((slot%1)-0.5);
+            setC(F,x,y, mid<0.22?'t':'p');
+          }
+        }
+    };
+    ring(F1, 8.0, 1.4);
+    ring(F2, 8.4, 1.4);
+    // punch hall walls out of the gallery sightlines so the room is one big pool
+    for(let y=Math.floor(cy-ry-5); y<=Math.floor(cy+ry+5); y++)
+      for(let x=Math.floor(cx-rx-5); x<=Math.floor(cx+rx+5); x++){
+        if(!F0[y]||x<16) continue;
+        const c=F0[y][x];
+        if(c==='p'||c==='#'){
+          const dx=(x+0.5-cx)/(rx+3), dy=(y+0.5-cy)/(ry+3);
+          if(dx*dx+dy*dy<=1) setC(F0,x,y,'~');
+        }
+      }
+  }
+
+  function makeUpper(F0,A,G){
+    const N=F0.length, F=[];
+    for(let y=0;y<N;y++){
+      const row=[];
+      for(let x=0;x<N;x++){
+        if(x<=15){ row.push(F0[y][x]==='y'||F0[y][x]==='.'||F0[y][x]==='H'? '#': (x===0||y===0||x===N-1||y===N-1)?'#':'#'); continue; }
+        if(x===0||y===0||x===N-1||y===N-1){ row.push('#'); continue; }
+        const c=F0[y][x];
+        const da=Math.hypot(x+0.5-A.x,y+0.5-A.y);
+        if(da<1.15){ row.push('~'); continue; }           // look down the spiral well
+        if(da>=1.15&&da<=2.35){ row.push('s'); continue; }
+        if(c==='~'){ row.push('~'); continue; }            // open over the pools
+        if(c==='t'||c==='s'){ row.push('t'); continue; }
+        if(c==='p'||c==='X'){ row.push(c); continue; }
+        row.push('t');
+      }
+      F.push(row);
+    }
+    return F;
+  }
+
+  function placeKeyAndExit(pack, M, G){
+    // KEY on the curved gallery walkway, floor 0 — walk or wade up to it
+    const key={x:G.x-6.6, y:G.y-1.2, fl:0};
+    // snap to a dry tile if we can
+    const kx=Math.floor(key.x), ky=Math.floor(key.y);
+    if(M[ky]&&M[ky][kx]!=='t'){
+      let found=false;
+      for(let r=1;r<=4&&!found;r++) for(let y=ky-r;y<=ky+r&&!found;y++) for(let x=kx-r;x<=kx+r&&!found;x++){
+        if(M[y]&&M[y][x]==='t'&&x>=16){ key.x=x+0.5; key.y=y+0.5; found=true; }
+      }
+      if(!found){ setC(M,kx,ky,'t'); key.x=kx+0.5; key.y=ky+0.5; }
+    }
+    pack.poolKey=key; pack.levelKey=key; pack.key=null;
+    if(BR){ BR.poolKey=key; BR.key=null; }
+
+    // BLUE EXIT on a far wall you can see across an open hall, not stuffed in a corridor
+    const N=M.length, ex=Math.min(N-4, 58), ey=Math.min(N-8, 40);
+    for(let y=ey-3;y<=ey+3;y++) setC(M,ex,y,'p');
+    setC(M,ex,ey,'X');
+    setC(M,ex-1,ey,'t'); setC(M,ex-2,ey,'~');
+    pack.exit={x:ex,y:ey,fx:ex-0.2,fy:ey+0.5};
+    if(BR) BR.exit=pack.exit;
+
+    // slides sit on a small dry plaza in a far open hall, still reachable by wading
+    const slx=Math.min(N-8, 52), sly=Math.min(N-8, 54);
+    for(let y=sly-2;y<=sly+1;y++) for(let x=slx-2;x<=slx+4;x++) setC(M,x,y,'~');
+    setC(M,slx,sly,'t'); setC(M,slx+2,sly,'t'); setC(M,slx+1,sly,'t');
+    pack.slideLeave={x:slx+0.5,y:sly+0.5};
+    pack.slideExplore={x:slx+2.5,y:sly+0.5};
+    if(BR){ BR.slideLeave=pack.slideLeave; BR.slideExplore=pack.slideExplore; }
+  }
+
+  function spiralLinks(A){
+    const r=1.7;
+    return [
+      {id:'SPIRAL',x:A.x,y:A.y, r0:1.15, r1:2.25, kind:'spiral'},
+      {id:'SU01',x:A.x+r,y:A.y, lo:0, hi:1, kind:'stairs', arrow:'up', rad:1.25},
+      {id:'SD10',x:A.x-r,y:A.y, lo:0, hi:1, kind:'stairs', arrow:'down', rad:1.25},
+      {id:'SU12',x:A.x,y:A.y+r, lo:1, hi:2, kind:'stairs', arrow:'up', rad:1.25},
+      {id:'SD21',x:A.x,y:A.y-r, lo:1, hi:2, kind:'stairs', arrow:'down', rad:1.25}
+    ];
+  }
+
+  function rebuild(pack){
+    if(!pack||!pack.M) return;
+    const M=pack.M;
+    floodOpen(M);
+    stampHalls(M);
+    stampAtrium(M, ATRIUM);
+    pack._atrium=ATRIUM; if(BR) BR._atrium=ATRIUM;
+    const built=pack._fl45||{};
+    let F0=M, F1=built.floors&&built.floors[1], F2=built.floors&&built.floors[2];
+    F1=makeUpper(F0,ATRIUM,GALLERY);
+    F2=makeUpper(F0,ATRIUM,GALLERY);
+    stampGallery(F0,F1,F2,GALLERY);
+    // restamp atrium after gallery so the pillar room stays clean
+    stampAtrium(F0, ATRIUM);
+    pack._gallery=GALLERY; if(BR) BR._gallery=GALLERY;
+    placeKeyAndExit(pack, F0, GALLERY);
+    const links=spiralLinks(ATRIUM);
+    for(const F of [F0,F1,F2]){
+      for(const L of links){
+        if(!L.arrow) continue;
+        const x=Math.floor(L.x), y=Math.floor(L.y);
+        if(F[y]&&x>16) F[y][x]='s';
+      }
+    }
+    pack.M=F0;
+    pack._atrium=ATRIUM; pack._gallery=GALLERY;
+    const next={floors:[F0,F1,F2], links, kind:'spiral', atrium:ATRIUM, gallery:GALLERY};
+    pack._fl45=next;
+    // floors45 caches the pre-rebuild pack in _fl45Home and brEnterZone restores it.
+    // Keep our open-pools pack in that cache so the entry atrium cannot snap back to the far SE.
+    _pf57Pack=next;
+    if(typeof _fl45Home!=='undefined') _fl45Home=next;
+    if(BR){
+      BR.M=F0; BR._fl45=next; BR._fl45by=BR._fl45by||{}; BR._fl45by.home=next;
+      BR._atrium=ATRIUM; BR._gallery=GALLERY;
+    }
+  }
+
+  // ---------- finer, slightly dirty tiles + cleaner turquoise floor under water ----------
+  function finerTiles(T){
+    if(!T||typeof s43mk!=='function') return;
+    const tile=(x,y,dirt)=>{
+      const gx=x%2===0, gy=y%2===0, grout=gx||gy;         // small square tiles like the photos
+      let c=[238-dirt*10, 236-dirt*12, 228-dirt*8];
+      if(((x*3+y*5)%17)===0){ c[0]-=14; c[1]-=16; c[2]-=8; } // stain
+      if(grout) c=[176-dirt*6, 182-dirt*8, 174-dirt*6];
+      return [Math.max(0,c[0]),Math.max(0,c[1]),Math.max(0,c[2])];
+    };
+    T.pv=[0,1,2,3].map(v=>s43mk((x,y)=>tile(x,y,(v%3===0)?3:1)));
+    T.p=T.pv[1];
+    T.pt=s43mk((x,y)=>{ const gr=x%2===0||y%2===0; return gr?[140,198,200]:[198,236,234]; }); // clean tiles under clear water
+    T.pcv=[0,1,2,3].map(v=>s43mk((x,y)=>{
+      const c=tile(x,y, v===2?3:2);
+      if((x*11+v)%11===0&&y<6) return [c[0]-22,c[1]-24,c[2]-14]; // dirtier ceiling drips
+      return c;
+    }));
+    T.pc=T.pcv[1];
+    T.ihce=T.pc;
+  }
+
+  // ---------- kill the water push-back ----------
+  if(typeof pc81BumpWater==='function') pc81BumpWater=function(){};
+  if(typeof pc81MarkLedge==='function') pc81MarkLedge=function(){};
+
+  { const _ov=typeof s43Overlay==='function'?s43Overlay:null;
+    if(_ov) s43Overlay=function(){
+      const S=MCS&&MCS.br;
+      if(S) S._wetBump=0;
+      const _txt=typeof txt==='function'?txt:null;
+      if(_txt) txt=function(s){
+        if(typeof s==='string' && /pushes you back|hop the gap|JUMP over the gap/i.test(s)) return;
+        return _txt.apply(this, arguments);
+      };
+      _ov();
+      if(_txt) txt=_txt;
+      if(S) S._wetBump=0;
+    };
+  }
+
+  // apply rebuild after floors45 + poolch81 have stamped the far-SE photo rooms
+  { const _att=typeof fl45Attach==='function'?fl45Attach:null;
+    if(_att) fl45Attach=function(id, pack){
+      const r=_att(id, pack);
+      if((id==='home'||id==='pool') && pack) rebuild(pack);
+      return r;
+    };
+  }
+
+  // if home is already built (BR exists when this file runs — usually not), leave it;
+  // brStart / brInit will call attach.
+
+  // finer tiles on the default (home) texture set
+  { const _tex=typeof brTex==='function'?brTex:null;
+    if(_tex) brTex=function(){ const T=_tex(); finerTiles(T); return T; };
+  }
+  if(typeof BR!=='undefined'&&BR&&BR.T) finerTiles(BR.T);
+
+  // key pickup on floor 0 (pc81 only awarded it on the jump island)
+  { const _bu=typeof brUpdate==='function'?brUpdate:null;
+    if(_bu) brUpdate=function(dt){
+      const S=MCS&&MCS.br;
+      const r=_bu(dt);
+      if(S&&BR&&BR.poolKey&&!S.key){
+        const k=BR.poolKey, fl=(k.fl==null)?0:k.fl;
+        if((S._fl||0)===fl && Math.hypot(k.x-S.x,k.y-S.y)<0.9){
+          S.key=true;
+          if(typeof fanfareSmall==='function') fanfareSmall();
+          if(typeof mcSave==='function') mcSave();
+          if(typeof say==='function') say(['* A KEY sits on the tiles at the edge of the still water.','* You found the BACKROOMS KEY, cold and wet.','* (It opens the blue EXIT door, and the slides.)']);
+        }
+      }
+      return r;
+    };
+  }
+
+  // keep our pack after brInit / brEnterZone rebind the floors cache
+  function pf57Pin(){
+    if(typeof _fl45Home!=='undefined' && _pf57Pack) _fl45Home=_pf57Pack;
+    if(typeof BR==='undefined'||!BR||!_pf57Pack) return;
+    BR._fl45by=BR._fl45by||{};
+    BR._fl45by.home=_pf57Pack;
+    BR._fl45=_pf57Pack;
+    if(_pf57Pack.floors&&_pf57Pack.floors[0]) BR.M=_pf57Pack.floors[0];
+    BR._atrium=ATRIUM; BR._gallery=GALLERY;
+  }
+  { const _bind=typeof fl45BindHome==='function'?fl45BindHome:null;
+    if(_bind) fl45BindHome=function(){ if(_pf57Pack && typeof _fl45Home!=='undefined') _fl45Home=_pf57Pack; _bind(); pf57Pin(); };
+  }
+  { const _ez=typeof brEnterZone==='function'?brEnterZone:null;
+    if(_ez) brEnterZone=function(id){
+      const r=_ez.apply(this, arguments);
+      if(!id || id==='home' || id==='pool') pf57Pin();
+      return r;
+    };
+  }
+  { const _bi=typeof brInit==='function'?brInit:null;
+    if(_bi) brInit=function(){ const r=_bi.apply(this, arguments); pf57Pin(); return r; };
+  }
+
+  // stronger photo features: bigger spiral, visible stacked arches (draw over walls)
+  function pf57Tile(ang,v,side,dirt){
+    const u=((ang*18)%1+1)%1, vv=((v*10)%1+1)%1, grout=u<0.08||vv<0.08;
+    const d=dirt||0;
+    if(grout) return [Math.round((168-d*20)*side),Math.round((174-d*22)*side),Math.round((166-d*16)*side)];
+    return [Math.round((232-d*16)*side),Math.round((230-d*18)*side),Math.round((222-d*12)*side)];
+  }
+  function pf57DrawAtrium(){
+    const A=BR&&BR._atrium, S=MCS&&MCS.br;
+    if(!A||!S||typeof pc81RayCyl!=='function') return;
+    if(typeof pc81InPoolrooms==='function' && !pc81InPoolrooms()) return;
+    const side=(ang)=>0.74+0.26*Math.max(0,Math.cos(ang-S.a));
+    pc81RayCyl(A.x,A.y,0.95,1.65,-0.18, function(ang,v,t){
+      return pf57Tile(ang,v, side(ang), 0.12);
+    }, true);
+    const STEPS=16, r1=2.2;
+    for(let i=0;i<STEPS;i++){
+      const a0=-Math.PI*0.7 + i*(Math.PI*1.7/(STEPS-1));
+      const a1=a0+0.42;
+      const top=0.06+i*(0.82/(STEPS-1));
+      const thick=0.06;
+      pc81RayCyl(A.x,A.y, r1, 1.65, -0.18, function(ang,v,t){
+        let a=ang; while(a<a0-Math.PI) a+=Math.PI*2; while(a>a0+Math.PI) a-=Math.PI*2;
+        if(a<a0||a>a1) return null;
+        if(v>top+0.01 || v<top-thick-0.05) return null;
+        const sideL=0.78+0.22*Math.max(0,Math.cos(ang-S.a));
+        if(v>top-0.014) return [Math.round(214*sideL),Math.round(218*sideL),Math.round(210*sideL)];
+        return pf57Tile(ang,v, sideL, 0);
+      }, false);
+    }
+  }
+  function pf57DrawGallery(){
+    const G=BR&&BR._gallery, S=MCS&&MCS.br;
+    if(!G||!S||typeof pc81RayCyl!=='function') return;
+    if(typeof pc81InPoolrooms==='function' && !pc81InPoolrooms()) return;
+    const R=6.6;
+    // draw over the block walls so the stacked arches actually read
+    pc81RayCyl(G.x,G.y,R, 2.35, -0.42, function(ang,v,t){
+      const slots=8, u=((ang+Math.PI)/(Math.PI*2))*slots, frac=u-Math.floor(u);
+      const opening=frac>0.18&&frac<0.82;
+      const lower=v>0.46&&v<0.84, upper=v>0.05&&v<0.40;
+      const side=0.72+0.28*Math.max(0,Math.cos(ang-S.a));
+      if(opening && (lower||upper)){
+        const edge=Math.min(frac-0.18, 0.82-frac);
+        const archTop=lower? (v-0.46)/0.38 : (v-0.05)/0.35;
+        if(edge<0.09 || archTop>0.88) return pf57Tile(ang,v,side*1.02,0.08);
+        // darker vault so the stacked arches read through the haze, like the photo
+        const dk=0.04+0.05*Math.sin(Math.max(0,Math.min(1,archTop))*Math.PI);
+        return [Math.round(8+dk*28),Math.round(10+dk*30),Math.round(12+dk*28)];
+      }
+      return pf57Tile(ang,v, side, v<0.1?0.4:0.12);
+    }, false);
+    const sa=0.2, sx=G.x+Math.cos(sa)*(R-1.5), sy=G.y+Math.sin(sa)*(R-1.5);
+    pc81RayCyl(sx,sy,0.58, 1.75, -0.1, function(ang,v,t){
+      const on=((v*10)%1)<0.55;
+      if(!on) return null;
+      const side=0.8+0.2*Math.max(0,Math.cos(ang-(S&&S.a||0)));
+      return [Math.round(216*side),Math.round(220*side),Math.round(212*side)];
+    }, false);
+  }
+  { const _at=typeof s43DrawAtrium==='function'?s43DrawAtrium:null;
+    if(_at) s43DrawAtrium=function(){ pf57DrawAtrium(); pf57DrawGallery(); };
+    const _zp=typeof s43DrawZoneProps==='function'?s43DrawZoneProps:null;
+    if(_zp) s43DrawZoneProps=function(){ const r=_zp.apply(this,arguments); pf57DrawAtrium(); pf57DrawGallery(); return r; };
+  }
+
+  { const _bl=typeof bldLight==='function'?bldLight:null;
+    bldLight=function(S){
+      const r=_bl?_bl(S):null;
+      if(S && typeof brPool==='function' && brPool(S.x,S.y) && (typeof brZoneId!=='function' || brZoneId()==='home' || brZoneId()==='pool' || !brZoneId())){
+        const out=Object.assign({fl:1}, r||{});
+        out.fogK=0.022;
+        out.fogC=[214,234,228];
+        out.fl=(r&&r.fl)||1;
+        return out;
+      }
+      return r;
+    };
+  }
+
+  if(typeof window!=='undefined') window.__PF57={
+    atrium:()=>ATRIUM, gallery:()=>GALLERY, door:DOOR,
+    key:()=>BR&&BR.poolKey, exit:()=>BR&&BR.exit
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='b0cf85a91078f31d';
+const GAME_BUILD='8ae3dfc430ea827a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
