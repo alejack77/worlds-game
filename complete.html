@@ -845,6 +845,7 @@ function roomCanvas(){ if(RCACHE&&RCACHE.key===D.d+'_'+D.room) return RCACHE.c;
   RCACHE={key:D.d+'_'+D.room,c}; return c; }
 function bossCfg(r){ return r.secretBoss?BOSSES.glubbboss:BOSSES[DUNS[D.d].boss]; }
 function updateDungeon(dt){
+  if(typeof hop2dUpdate==='function') hop2dUpdate(dt);
   if(ENC){ updateEnc(dt); return; }
   if(dialog){ updateDialog(dt); return; }
   if(MENU){ updateMenu(); P.frame=0; return; }
@@ -910,7 +911,7 @@ function drawDungeon(){
     if(!st.bossDone) list.push([by,()=>drawBossOW(cfg,bx,by)]);
     else if(!st.stoneTaken&&!r.secretBoss) list.push([by,()=>{ const y=by-16+Math.round(Math.sin(T*3)*2); g.fillStyle=hexA(LEAF_RIM[col]?'#8a6ab8':col,0.25+0.15*Math.sin(T*5)); g.fillRect(bx-10,y-8,21,21); drawLeafIcon(bx-5,y-1,col,2); }]); }
   for(const c of DUN_CPS[D.d]) if(c.room===D.room) list.push([c.y,()=>drawLantern(c.x,c.y,CP&&CP.id===c.id)]);
-  list.push([P.y,()=>sprite('knight',P.frame,P.dir,P.x,P.y)]);
+  list.push([P.y,()=> (typeof hopDrawKnight==='function'?hopDrawKnight(P.x,P.y):sprite('knight',P.frame,P.dir,P.x,P.y)) ]);
   list.sort((a,b)=>a[0]-b[0]); list.forEach(l=>l[1]());
   g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(0,0,VW,6); g.fillRect(0,VH-6,VW,6);
   txt(`HP ${P.hp}/${P.max}`,6,5,'#ff6'); drawStonesHUD(); txt(DUNS[D.d].title+' - '+r.name,VW-6,5,'#ffe',8,'right');
@@ -2137,7 +2138,7 @@ function frame(now){
     ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.fillStyle='#fff'; ctx.fillRect(x-6,y-6,w+12,h+12); ctx.drawImage(im,x,y,w,h); ctx.imageSmoothingEnabled=false; }
   requestAnimationFrame(frame);
 }
-function step(dt){ if(pressed.j&&state!=='overworld') pressed.a=true; if(state==='overworld'||state==='dungeon'||state==='battle'||state==='reveal'||state==='mc') PLAYT+=dt;
+function step(dt){ if(pressed.j&&(dialog||MENU||ENC||state==='battle'||state==='mcmenu'||state==='title'||state==='worlds'||state==='files'||state==='reveal')) pressed.a=true; if(state==='overworld'||state==='dungeon'||state==='battle'||state==='reveal'||state==='mc') PLAYT+=dt;
   if(state==='mcmenu'){ mcUpdateMenu(); if(state==='mcmenu') mcDrawMenu(); else if(state==='mc') mcDraw(); return; }
   if(state==='mc'){ mcUpdate(dt); if(state==='mc') mcDraw(); else if(state==='battle') drawBattle(); return; }
   if(state==='title'){ drawTitle(); if(pressed.a){ openWorlds(); } }
@@ -2580,6 +2581,7 @@ function mcUpdate(dt){
   if((pressed.b&&!MCS.lab)||pressed.inv){ openInv(); return; }
   if(MCS.lab){ labUpdate(dt); return; }
   encGrace=Math.max(0,encGrace-dt);
+  if(typeof hop2dUpdate==='function'&&!(MCS&&MCS.br)&&!(typeof mcRoom==='function'&&mcRoom()&&mcRoom().side)) hop2dUpdate(dt);
   const r=mcRoom(), st=mcRS(), ox=P.x, oy=P.y;
   if(r.side) mcSideUpdate(dt,r);
   else { let dx=(held.right?1:0)-(held.left?1:0), dy=(held.down?1:0)-(held.up?1:0); const sp=80; if(r.flip){ dx=-dx; dy=-dy; }   // v9: Distortion World's upside-down hall
@@ -2623,9 +2625,9 @@ function mcSideSolid(x,y){ const tx=Math.floor(x/16), ty=Math.floor(y/16); if(ty
 function mcSideTileUnder(){ return mcTile(Math.floor(P.x/16),Math.floor((P.y+2)/16)); }
 function mcSideUpdate(dt,r){ const sp=86; let dx=(held.right?1:0)-(held.left?1:0); if(dx) P.dir=dx>0?2:1;
   const onG=mcSideSolid(P.x-5,P.y+1)||mcSideSolid(P.x+4,P.y+1);
-  if((pressed.a||pressed.up)&&onG){ P.vy=-238; beep(620,0.05,'square',0.04); }
+  if((pressed.a||pressed.up||pressed.j)&&onG){ P.vy=-238; beep(620,0.05,'square',0.04); }
   if(P.vy>=0) P.spring=false;
-  if(!held.a&&!held.up&&P.vy<-80&&!P.spring) P.vy=-80;   // short hop when you let go
+  if(!held.a&&!held.up&&!held.j&&P.vy<-80&&!P.spring) P.vy=-80;   // short hop when you let go
   P.vy=Math.min(330,(P.vy||0)+620*dt);
   const nx=P.x+dx*sp*dt; if(!(mcSideSolid(nx-6,P.y-2)||mcSideSolid(nx+5,P.y-2)||mcSideSolid(nx-6,P.y-14)||mcSideSolid(nx+5,P.y-14))) P.x=nx;
   const ny=P.y+P.vy*dt;
@@ -2707,7 +2709,7 @@ function mcDraw(){ const r=mcRoom(), st=mcRS(), ch=mcCh(), pal=ch.pal;
   const list=[];
   for(const b of st.blocks){ const X=b[0]*16, Y=b[1]*16; list.push([Y+15,()=>{ if(ch.block) ch.block(X,Y); else { g.fillStyle='#000'; g.fillRect(X,Y-4,16,20); g.fillStyle=pal.block||'#8a6a4a'; g.fillRect(X+1,Y-3,14,18); g.fillStyle=pal.blockHi||'#b08a62'; g.fillRect(X+1,Y-3,14,4); } }]); }
   for(const o of mcObjs()) list.push([o.y,()=>mcDrawObj(o)]);
-  list.push([P.y,()=>{ if(r.side) sprite('knight',P.frame,P.dir===1?1:2,P.x,P.y+1); else sprite('knight',P.frame,P.dir,P.x,P.y); }]);
+  list.push([P.y,()=>{ if(r.side) sprite('knight',P.frame,P.dir===1?1:2,P.x,P.y+1); else if(typeof hopDrawKnight==='function') hopDrawKnight(P.x,P.y); else sprite('knight',P.frame,P.dir,P.x,P.y); }]);
   list.sort((a,b)=>a[0]-b[0]); list.forEach(l=>l[1]());
   if(r.dark) mcDarkness(r); if(ch.overlay) ch.overlay(r);
   g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(0,0,VW,12);
@@ -5553,8 +5555,8 @@ function brGen(){ let seed=4242; const rnd=()=>((seed=(seed*16807)%2147483647)/2
   M[2][2]='.'; M[2][3]='.'; M[3][2]='.'; M[3][3]='.';
   return {M,N,key:{x:origKey[0]+0.5,y:origKey[1]+0.5},exit:{x:EX+1,y:ex[1],fx:ex[0]+0.5,fy:ex[1]+0.5},d0,poolKey:poolKey,slideLeave:poolSlideLeave,slideExplore:poolSlideExplore,props:poolProps||[]}; }
 function brCell(x,y){ const r=BR.M[Math.floor(y)]; return r?(r[Math.floor(x)]||'#'):'#'; }
-function brFloor(c){ return c==='.'||c==='~'||c==='t'||c==='H'||(c!==undefined&&c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
-function brPool(x,y){ const c=brCell(x,y); if(c==='~'||c==='p'||c==='t'||c==='X') return true; return x>=15.5&&x<BR_OLD&&y<BR_OLD&&c!=='.'&&c!=='y'&&!(c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
+function brFloor(c){ return c==='.'||c==='~'||c==='t'||c==='H'||c==='s'||(c!==undefined&&c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
+function brPool(x,y){ const c=brCell(x,y); if(c==='~'||c==='p'||c==='t'||c==='X'||c==='s') return true; return x>=15.5&&x<BR_OLD&&y<BR_OLD&&c!=='.'&&c!=='y'&&!(c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
 function brPickSpots(){ const N=BR_N, M=BR.M, spots=[];
   const fl=(x,y)=>M[y]&&(M[y][x]==='.'||M[y][x]==='~'||M[y][x]==='t');
   const kx=BR.key?Math.floor(BR.key.x):-1, ky=BR.key?Math.floor(BR.key.y):-1;
@@ -5749,7 +5751,7 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   if(typeof bldLight==='function'){ const bl=bldLight(S); if(bl){ fl*=bl.fl; if(bl.fogC) fogC=bl.fogC; if(bl.fogK!=null) fogK=bl.fogK; } }
   BR._fx={fl:fl,fogC:fogC,fogK:fogK};
   const shade=(r,g2,b,d,i)=>{ const f=Math.min(0.92,1-1/(1+d*d*fogK)); buf[i]=(r*fl)*(1-f)+fogC[0]*f*fl; buf[i+1]=(g2*fl)*(1-f)+fogC[1]*f*fl; buf[i+2]=(b*fl)*(1-f)+fogC[2]*f*fl; buf[i+3]=255; };
-  const bob=Math.sin(S.bob||0)*1.2, hz=H/2+bob;
+  const bob=Math.sin(S.bob||0)*1.2, hz=H/2+bob-(typeof brJumpZ==='function'?brJumpZ()*0.9:0);
   for(let y=0;y<H;y++){ if(Math.abs(y-hz)<1) continue; const floor=y>hz, rd=(H/2)/Math.abs(y-hz), rx0=dx-px, ry0=dy-py, sx=(2*px)*rd/W, sy=(2*py)*rd/W; let fx=S.x+rd*rx0, fy=S.y+rd*ry0;
     for(let x=0;x<W;x++,fx+=sx,fy+=sy){ const cx=Math.floor(fx), cy=Math.floor(fy), c=(M[cy]&&M[cy][cx])||'#', tx=Math.floor((fx-cx)*16)&15, ty=Math.floor((fy-cy)*16)&15, ti=(ty*16+tx)*4, i=(y*W+x)*4;
       let t; if(floor){ if(c==='H'){ const pit=TX.H||TX.c; shade((pit[ti]||8)*0.25,(pit[ti+1]||8)*0.25,(pit[ti+2]||8)*0.25,rd*0.3,i); continue; }
@@ -13667,12 +13669,461 @@ if(typeof window!=='undefined'){
   window.__MOTION44={ night:motIsNight, night01:motNight01, clock:()=>MCS&&MCS.br&&MCS.br._motClock||0, clays:()=>((MCS&&MCS.br&&MCS.br._motClay)||[]).length };
 }
 
+// ======================= v45: multi-story Poolrooms, Garage, Pipe Dreams, Grocery =======================
+// Three floors each, linked by walkable stairs / ramps / ladders / escalators, plus a floor indicator.
+let _fl45Home=null;
+const FL45_ZONES=['garage','pipe','grocery','home'];
+const FL45_N=3;
+
+function fl45Copy(M){ return M.map(r=>r.slice()); }
+function fl45Active(){
+  const z=typeof s43Z==='function'?s43Z():(BR&&BR.zone);
+  if(z==='garage'||z==='pipe'||z==='grocery') return true;
+  if(z==='home'||!z){
+    const S=MCS&&MCS.br;
+    if(S&&(S._fl|0)>0) return true;
+    if(S&&typeof brPool==='function'&&brPool(S.x,S.y)) return true;
+  }
+  return false;
+}
+function fl45Num(){ return (MCS&&MCS.br&&(MCS.br._fl|0))||0; }
+
+function fl45SetWalk(M,x,y,c){
+  if(!M[y]||x<=0||y<=0||x>=M.length-1||y>=M[0].length-1) return;
+  M[y][x]=c;
+}
+
+function fl45Carve(M,x,y,c){
+  for(let yy=y-1;yy<=y+1;yy++) for(let xx=x-1;xx<=x+1;xx++){
+    if(M[yy]&&M[yy][xx]==='#') fl45SetWalk(M,xx,yy,c||'.');
+  }
+  fl45SetWalk(M,x,y,c||'s');
+}
+
+function fl45FarFloor(M, pack, avoid){
+  const N=M.length, sx=Math.floor((pack&&pack.sx)||4), sy=Math.floor((pack&&pack.sy)||4);
+  const pts=[];
+  const blocked=avoid||[];
+  for(let y=3;y<N-3;y++) for(let x=3;x<N-3;x++){
+    const c=M[y][x]; if(!(c==='.'||c==='t'||c==='~')) continue;
+    const d=Math.hypot(x-sx,y-sy); if(d<6) continue;
+    let ok=true;
+    for(const p of blocked){ if(p&&Math.hypot(x+0.5-p.x,y+0.5-p.y)<3.5){ ok=false; break; } }
+    if(ok) pts.push({x,y,d});
+  }
+  pts.sort((a,b)=>b.d-a.d);
+  return pts;
+}
+
+function fl45LinksFor(kind, spots){
+  const a=spots[0], b=spots[Math.min(3,spots.length-1)]||spots[0];
+  if(!a) return [];
+  // A: 0 <-> 1,  B: 1 <-> 2
+  const links=[{id:'A',x:a.x+0.5,y:a.y+0.5, lo:0, hi:1, kind}];
+  if(b&&(b.x!==a.x||b.y!==a.y)) links.push({id:'B',x:b.x+0.5,y:b.y+0.5, lo:1, hi:2, kind});
+  else links.push({id:'B',x:a.x+0.5+6,y:a.y+0.5, lo:1, hi:2, kind});
+  return links;
+}
+
+function fl45StampLinks(M, links, walk){
+  for(const L of links){
+    const x=Math.floor(L.x), y=Math.floor(L.y);
+    fl45Carve(M,x,y,'s');
+    if(walk) fl45SetWalk(M,x,y,'s');
+  }
+}
+
+function fl45BuildGarage(pack){
+  const F0=fl45Copy(pack.M);
+  const spots=fl45FarFloor(F0,pack,[pack.levelKey,pack.slideLeave,pack.slideExplore]);
+  const links=fl45LinksFor('ramp', spots);
+  const F1=fl45Copy(F0), F2=fl45Copy(F0);
+  // slightly tighter upper decks: extra pillars, ramps stay open
+  const N=F1.length;
+  for(let y=6;y<N-6;y+=8) for(let x=6;x<N-6;x+=9){
+    if(F1[y][x]==='.'){ F1[y][x]='y'; if(F1[y][x+1]) F1[y][x+1]='y'; }
+    if(F2[y+2]&&F2[y+2][x]==='.'){ F2[y+2][x]='y'; if(F2[y+2][x+1]) F2[y+2][x+1]='y'; }
+  }
+  for(const F of [F0,F1,F2]) fl45StampLinks(F, links, '.');
+  return {floors:[F0,F1,F2], links, kind:'ramp'};
+}
+
+function fl45BuildPipe(pack){
+  const F0=fl45Copy(pack.M);
+  const spots=fl45FarFloor(F0,pack,[pack.levelKey,pack.slideLeave,pack.slideExplore]);
+  const links=fl45LinksFor('ladder', spots);
+  const F1=fl45Copy(F0), F2=fl45Copy(F0);
+  // upper floors become catwalks: keep a 2-wide spine, void some rooms
+  const psx=Math.floor((pack&&pack.sx)||4), psy=Math.floor((pack&&pack.sy)||4);
+  for(const F of [F1,F2]){
+    const N=F.length;
+    for(let y=2;y<N-2;y++) for(let x=2;x<N-2;x++){
+      if(F[y][x]!=='.') continue;
+      if(Math.abs(x-psx)<=2&&Math.abs(y-psy)<=2) continue;
+      const keep=(y%5===0||y%5===1||x%6===0||x%6===1);
+      if(!keep) F[y][x]='#';
+    }
+  }
+  for(const F of [F0,F1,F2]) fl45StampLinks(F, links, '.');
+  return {floors:[F0,F1,F2], links, kind:'ladder'};
+}
+
+function fl45BuildGrocery(pack){
+  const F0=fl45Copy(pack.M);
+  const spots=fl45FarFloor(F0,pack,[pack.levelKey,pack.slideLeave,pack.slideExplore]);
+  const links=fl45LinksFor('escalator', spots);
+  const F1=fl45Copy(F0), F2=fl45Copy(F0);
+  // shift a few shelf openings so each floor feels like another story of the store
+  const N=F1.length;
+  for(let y=2;y<N-2;y++) if(F1[y][4]==='y'){
+    for(let x=6;x<N-6;x+=13){ if(F1[y][x]==='y'){ F1[y][x]='.'; F1[y][x+1]='.'; } }
+  }
+  for(let y=2;y<N-2;y++) if(F2[y][4]==='y'){
+    for(let x=10;x<N-6;x+=13){ if(F2[y][x]==='y'){ F2[y][x]='.'; F2[y][x+1]='.'; } }
+  }
+  for(const F of [F0,F1,F2]) fl45StampLinks(F, links, '.');
+  return {floors:[F0,F1,F2], links, kind:'escalator'};
+}
+
+function fl45IsPoolC(c){ return c==='~'||c==='p'||c==='t'||c==='X'||c==='s'; }
+
+function fl45BuildPool(pack){
+  const F0=fl45Copy(pack.M);
+  const A=pack._atrium||(BR&&BR._atrium);
+  let ax,ay;
+  if(A){ ax=A.x; ay=A.y; }
+  else {
+    // find a big water opening
+    const N=F0.length; let best=null,bs=-1;
+    for(let y=8;y<N-8;y++) for(let x=8;x<N-8;x++) if(F0[y][x]==='~'){
+      let o=0; for(let yy=y-3;yy<=y+3;yy++) for(let xx=x-3;xx<=x+3;xx++) if(F0[yy]&&F0[yy][xx]==='~') o++;
+      if(o>bs){ bs=o; best={x:x+0.5,y:y+0.5}; }
+    }
+    ax=(best&&best.x)||20.5; ay=(best&&best.y)||20.5;
+    pack._atrium={x:ax,y:ay}; if(BR) BR._atrium=pack._atrium;
+  }
+  // spiral ring of dry steps on floor 0
+  const N=F0.length;
+  for(let y=Math.floor(ay)-3;y<=Math.floor(ay)+3;y++) for(let x=Math.floor(ax)-3;x<=Math.floor(ax)+3;x++){
+    if(!F0[y]||x<2||y<2||x>N-3||y>N-3) continue;
+    const d=Math.hypot(x+0.5-ax,y+0.5-ay);
+    if(d>=1.15&&d<=2.25) fl45SetWalk(F0,x,y,'s');
+  }
+  const makeUpper=(base, story)=>{
+    const F=fl45Copy(base);
+    for(let y=1;y<N-1;y++) for(let x=1;x<N-1;x++){
+      const d=Math.hypot(x+0.5-ax,y+0.5-ay);
+      const c=base[y][x];
+      if(d<1.2){ F[y][x]='~'; continue; }              // opening looking down at the water
+      if(d>=1.15&&d<=2.25){ F[y][x]='s'; continue; }   // spiral continues
+      if(d>2.25&&d<8.5){
+        // gallery of dry tiles and arched walls
+        const ang=Math.atan2(y+0.5-ay,x+0.5-ax);
+        const arch=Math.abs(((ang*4/Math.PI)%2+2)%2-1); // 0 at arch center
+        if(d>3.6&&d<4.4&&arch>0.45) F[y][x]='p';
+        else if(d>6.6&&d<7.4&&arch>0.4) F[y][x]='p';
+        else F[y][x]='t';
+        continue;
+      }
+      if(fl45IsPoolC(c)){
+        // keep a rim of the original pools as a quieter upper hall
+        if(c==='p') F[y][x]='p';
+        else F[y][x]=(story===2?'t':'t');
+        continue;
+      }
+      F[y][x]='#';
+    }
+    return F;
+  };
+  const F1=makeUpper(F0,1), F2=makeUpper(F0,2);
+  const links=[{id:'SPIRAL',x:ax,y:ay, r0:1.15, r1:2.25, kind:'spiral'}];
+  return {floors:[F0,F1,F2], links, kind:'spiral', atrium:{x:ax,y:ay}};
+}
+
+function fl45BindHome(){
+  if(typeof BR==='undefined'||!BR||!_fl45Home) return;
+  BR._fl45by=BR._fl45by||{};
+  BR._fl45by.home=_fl45Home;
+  if(!BR._fl45) BR._fl45=_fl45Home;
+}
+function fl45Attach(id, pack){
+  if(!pack||!pack.M) return;
+  let built=null;
+  if(id==='garage') built=fl45BuildGarage(pack);
+  else if(id==='pipe') built=fl45BuildPipe(pack);
+  else if(id==='grocery') built=fl45BuildGrocery(pack);
+  else if(id==='home'||id==='pool') built=fl45BuildPool(pack);
+  if(!built) return;
+  pack._fl45=built;
+  pack.M=built.floors[0];
+  const key=(id==='pool')?'home':id;
+  if(key==='home') _fl45Home=built;
+  if(typeof BR!=='undefined'&&BR){
+    BR._fl45by=BR._fl45by||{};
+    BR._fl45by[key]=built;
+    BR._fl45=built;
+    BR.M=built.floors[0];
+  }
+  return built;
+}
+
+function fl45Go(to, why){
+  const S=MCS&&MCS.br, set=BR&&BR._fl45; if(!S||!set) return;
+  to=Math.max(0, Math.min(set.floors.length-1, to|0));
+  if(to===((S._fl|0))) return;
+  S._fl=to;
+  BR.M=set.floors[to];
+  if(typeof brFloor==='function'&&typeof brCell==='function'&&!brFloor(brCell(S.x,S.y))){
+    let parked=false;
+    for(const L of set.links||[]){
+      if(L.kind==='spiral') continue;
+      if(brFloor(brCell(L.x,L.y))){ S.x=L.x; S.y=L.y; parked=true; break; }
+    }
+    if(!parked){
+      const sx=Math.floor(S.x), sy=Math.floor(S.y);
+      outer: for(let r=1;r<10;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+        if(brFloor(brCell(sx+dx+0.5,sy+dy+0.5))){ S.x=sx+dx+0.5; S.y=sy+dy+0.5; break outer; }
+      }
+    }
+  }
+  S._flGrace=0.85;
+  S._flFade=0.35;
+  const names={ramp:'ramp',ladder:'ladder',escalator:'escalator',spiral:'spiral stair'};
+  const noun=names[why||set.kind]||'stairs';
+  if(typeof mcToast==='function') mcToast('* FLOOR '+(to+1)+'  ('+noun+')',1.6);
+  if(typeof beep==='function') beep(to>fl45Num()?320:240,0.08,'triangle',0.04);
+}
+
+function fl45Tick(dt){
+  if(!fl45Active()) return;
+  const S=MCS&&MCS.br, set=BR&&BR._fl45; if(!S||!set||dialog||MENU||S.slideAnim) return;
+  S._flGrace=Math.max(0,(S._flGrace||0)-dt);
+  if(S._flFade>0) S._flFade=Math.max(0,S._flFade-dt);
+  const fl=S._fl|0;
+  // spiral: walk around the pillar to climb
+  const sp=set.links.find(L=>L.kind==='spiral');
+  if(sp){
+    const d=Math.hypot(S.x-sp.x,S.y-sp.y);
+    if(d>=(sp.r0||1.15)&&d<=(sp.r1||2.25)){
+      const ang=Math.atan2(S.y-sp.y,S.x-sp.x);
+      if(S._flAng==null) S._flAng=ang;
+      let dang=ang-S._flAng; while(dang>Math.PI) dang-=Math.PI*2; while(dang<-Math.PI) dang+=Math.PI*2;
+      S._flSpin=(S._flSpin||0)+dang;
+      S._flAng=ang;
+      if(S._flGrace<=0){
+        if(S._flSpin>1.6){ S._flSpin=0; if(fl<FL45_N-1) fl45Go(fl+1,'spiral'); }
+        else if(S._flSpin<-1.6){ S._flSpin=0; if(fl>0) fl45Go(fl-1,'spiral'); }
+      }
+    } else { S._flAng=null; S._flSpin=0; }
+    return;
+  }
+  // ramps / ladders / escalators: stand on an s-cell of a link
+  if(S._flGrace>0) return;
+  const c=typeof brCell==='function'?brCell(S.x,S.y):'.';
+  if(c!=='s') return;
+  for(const L of set.links){
+    if(Math.hypot(S.x-L.x,S.y-L.y)>1.15) continue;
+    if(fl===L.lo) fl45Go(L.hi, L.kind);
+    else if(fl===L.hi) fl45Go(L.lo, L.kind);
+    break;
+  }
+}
+
+// install floors after a zone (or the home map) is generated / entered
+{ const _zg=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg) brGenZone=function(id, seed){
+    const pack=_zg(id, seed);
+    if(pack&&(id==='garage'||id==='pipe'||id==='grocery')) fl45Attach(id, pack);
+    return pack;
+  };
+}
+{ const _g=typeof brGen==='function'?brGen:null;
+  if(_g) brGen=function(){
+    const pack=_g();
+    if(pack) fl45Attach('home', pack);
+    return pack;
+  };
+}
+{ const _bi=typeof brInit==='function'?brInit:null;
+  if(_bi) brInit=function(){ const r=_bi.apply(this,arguments); fl45BindHome(); return r; };
+}
+
+{ const _ez=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez) brEnterZone=function(id){
+    const r=_ez(id);
+    fl45BindHome();
+    const S=MCS&&MCS.br;
+    if(S){ S._fl=0; S._flGrace=0.4; S._flSpin=0; S._flAng=null; }
+    const key=(id==='pool')?'home':(id||'home');
+    if(BR&&BR._fl45by&&BR._fl45by[key]){
+      BR._fl45=BR._fl45by[key];
+      if(BR._fl45.floors&&BR._fl45.floors[0]) BR.M=BR._fl45.floors[0];
+    } else if(BR){
+      BR._fl45=(BR._fl45by&&BR._fl45by.home)||null;
+    }
+    return r;
+  };
+}
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const r=_bu(dt);
+    fl45Tick(dt);
+    return r;
+  };
+}
+
+function fl45DrawHud(){
+  if(typeof g==='undefined'||!fl45Active()) return;
+  const n=(BR._fl45&&BR._fl45.floors&&BR._fl45.floors.length)||FL45_N;
+  const fl=fl45Num();
+  g.fillStyle='rgba(0,0,0,0.55)'; g.fillRect(4,34,92,12);
+  if(typeof txt==='function') txt('FLOOR '+(fl+1)+' / '+n, 8, 36, '#cfefff', 8);
+}
+
+function fl45DrawConnectors(){
+  if(!fl45Active()||typeof s43Blit!=='function') return;
+  const set=BR&&BR._fl45, S=MCS&&MCS.br; if(!set||!S) return;
+  const im=fl45Imgs();
+  for(const L of set.links){
+    if(L.kind==='spiral') continue;
+    const on=(fl45Num()===L.lo||fl45Num()===L.hi);
+    if(!on) continue;
+    const spr=L.kind==='escalator'?im.esc:(L.kind==='ladder'?im.lad:im.ramp);
+    if(spr) s43Blit(spr, L.x, L.y, L.kind==='escalator'?0.85:0.7, false);
+  }
+}
+
+function fl45Imgs(){
+  if(BR&&BR._fl45im) return BR._fl45im;
+  const mk=typeof labTiny==='function'?labTiny:null; if(!mk) return {};
+  const im={};
+  im.ramp=mk(['..yyyy..','.y....y.','y.yyyy.y','y......y','.yyyyyy.'],{y:[180,160,60]});
+  im.lad=mk(['y.y..y.y','y.yyyy.y','y.y..y.y','y.yyyy.y','y.y..y.y'],{y:[140,90,50]});
+  im.esc=mk(['yyyyyyyy','ykkkkkky','yyyyyyyy','ykkkkkky','yyyyyyyy'],{y:[80,80,90],k:[200,200,210]});
+  im.step=mk(['wwwwwwww','wWWWWWWw','wwwwwwww'],{w:[220,230,232],W:[200,214,218]});
+  if(BR) BR._fl45im=im; return im;
+}
+
+// better spiral steps + a circular opening feel
+{ const _da=typeof s43DrawAtrium==='function'?s43DrawAtrium:null;
+  if(_da) s43DrawAtrium=function(){
+    _da();
+    const A=(BR&&BR._fl45&&BR._fl45.atrium)||(BR&&BR._atrium), S=MCS&&MCS.br;
+    if(!A||!S||(BR.zone&&BR.zone!=='home')) return;
+    const im=fl45Imgs();
+    const fl=fl45Num();
+    for(let i=0;i<16;i++){
+      const ang=(i/16)*Math.PI*2 + fl*0.4;
+      const r=1.5;
+      s43Blit(im.step, A.x+Math.cos(ang)*r, A.y+Math.sin(ang)*r, 0.12+((i+fl*5)%16)*0.04, false);
+    }
+  };
+}
+
+// VHS REC overlay in the Poolrooms (matches the reference photo); ceilings already dirty, water stays clean
+{ const _ov=typeof s43Overlay==='function'?s43Overlay:null;
+  if(_ov) s43Overlay=function(){
+    _ov();
+    if(typeof g==='undefined') return;
+    const S=MCS&&MCS.br;
+    if(S&&S._flFade>0){ g.fillStyle='rgba(8,12,16,'+(S._flFade/0.35*0.55)+')'; g.fillRect(0,0,VW,VH); }
+    fl45DrawHud();
+    const inPool=S&&(!BR.zone||BR.zone==='home')&&typeof brPool==='function'&&(brPool(S.x,S.y)||(S._fl|0)>0);
+    if(!inPool) return;
+    // camcorder frame
+    g.strokeStyle='rgba(230,230,230,0.7)'; g.lineWidth=1;
+    g.strokeRect(10,10,70,28); g.strokeRect(VW-78,10,66,22);
+    g.strokeRect(10,VH-28,36,16); g.strokeRect(VW-46,VH-28,36,16);
+    g.fillStyle='#e44'; g.beginPath(); g.arc(20,22,3,0,7); g.fill();
+    if(typeof txt==='function'){ txt('REC',28,18,'#eee',8); txt('[]',VW-58,16,'#ddd',8); }
+    // light scanlines
+    g.fillStyle='rgba(255,255,255,0.025)'; for(let y=0;y<VH;y+=3) g.fillRect(0,y,VW,1);
+  };
+}
+
+{ const _props=typeof brDrawPoolProps==='function'?brDrawPoolProps:null;
+  if(_props) brDrawPoolProps=function(){
+    _props();
+    fl45DrawConnectors();
+  };
+}
+
+if(typeof window!=='undefined') window.__FL45={ active:fl45Active, num:fl45Num, go:fl45Go, set:()=>BR&&BR._fl45, links:()=>((BR&&BR._fl45&&BR._fl45.links)||[]) };
+
+// ======================= v45: JUMP in Backrooms, dungeons and 2D views =======================
+// Space / C / the iPad JUMP button. Overworld hop already exists; this extends it.
+const JUMP45_T=0.38, JUMP45_H=14;
+
+function hop2dUpdate(dt){
+  if(!P||dialog||MENU||ENC) return;
+  if(P.jt>0){ P.jt=Math.max(0,P.jt-dt); if(P.jt===0 && typeof beep==='function') beep(140,0.05,'triangle',0.04); }
+  else if(pressed.j){ P.jt=JUMP45_T; if(typeof beep==='function'){ beep(520,0.06,'square',0.04); setTimeout(()=>{ if(typeof beep==='function') beep(780,0.05,'square',0.03); },50); } }
+}
+function hopZ(){ const t=P&&P.jt||0; if(t<=0) return 0; const u=1-t/JUMP45_T; return Math.sin(u*Math.PI)*JUMP45_H; }
+function hopDrawKnight(x,y){
+  const z=hopZ();
+  if(z>0){ const r=Math.max(4,9-z*0.25); g.fillStyle='rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(Math.round(x),Math.round(y-1),r,r*0.4,0,0,Math.PI*2); g.fill(); }
+  sprite('knight', z>0?1:P.frame, P.dir, x, y-Math.round(z));
+}
+
+function brAir(){ const S=MCS&&MCS.br; return !!(S&&(S._jmp||0)>0); }
+function brJumpZ(){ const S=MCS&&MCS.br; const t=S&&S._jmp||0; if(t<=0) return 0; const u=1-t/JUMP45_T; return Math.sin(u*Math.PI)*12; }
+
+function brJumpLand(){
+  const S=MCS&&MCS.br; if(!S) return;
+  // The Pits still trigger when you land on a hole; mid-air hops can clear them.
+  if(typeof brCell==='function'&&brCell(S.x,S.y)==='H'){
+    if(typeof s43PitTick==='function'){ S._pitGrace=0; s43PitTick(0.016); }
+  }
+}
+
+function brJumpUpdate(dt){
+  const S=MCS&&MCS.br; if(!S||dialog||MENU||S.slideAnim||MCS.cut) return;
+  if(S._jmp>0){
+    S._jmp=Math.max(0,S._jmp-dt);
+    if(S._jmp===0) brJumpLand();
+    return;
+  }
+  if(pressed.j){
+    S._jmp=JUMP45_T;
+    if(typeof beep==='function'){ beep(480,0.06,'square',0.04); setTimeout(()=>{ if(typeof beep==='function') beep(720,0.05,'square',0.03); },50); }
+  }
+}
+
+// do not fall into pits while jumping
+{ const _pt=typeof s43PitTick==='function'?s43PitTick:null;
+  if(_pt) s43PitTick=function(dt){ if(brAir()) return; return _pt(dt); };
+}
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const r=_bu(dt);
+    if(MCS&&MCS.br) brJumpUpdate(dt);
+    return r;
+  };
+}
+
+// a small hop shadow in the first-person view (dark oval at the player's feet via overlay)
+{ const _bd=typeof brDraw==='function'?brDraw:null;
+  if(_bd) brDraw=function(){
+    const r=_bd.apply(this,arguments);
+    if(typeof g==='undefined'||!brAir()) return r;
+    const z=brJumpZ(), a=Math.max(0.08,0.28-z*0.012);
+    g.fillStyle='rgba(0,0,0,'+a+')';
+    g.beginPath(); g.ellipse(VW/2, VH*0.72+z*0.4, 16-z*0.35, 6-z*0.12, 0,0,7); g.fill();
+    return r;
+  };
+}
+
+if(typeof window!=='undefined') window.__JUMP45={ air:brAir, z:brJumpZ, t:()=>MCS&&MCS.br&&MCS.br._jmp||0 };
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='5d6b372def3cda03';
+const GAME_BUILD='c7d8b5870470469e';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
