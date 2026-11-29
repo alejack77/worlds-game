@@ -25,6 +25,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
 <meta name="apple-mobile-web-app-title" content="WORLDS">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -17496,6 +17501,8 @@ if(typeof window!=='undefined') window.__F79={
   function mus58Urls(){
     const out=[];
     const add=u=>{ if(u && out.indexOf(u)<0) out.push(u); };
+    // single-file offline copy embeds the song so Files-app opens work with no folder
+    if(typeof WORLDS_BOSS_DATA==='string' && WORLDS_BOSS_DATA) add(WORLDS_BOSS_DATA);
     try{ if(typeof document!=='undefined'&&document.baseURI) add(new URL(REL, document.baseURI).href); }catch(e){}
     try{
       const href=(typeof location!=='undefined'&&location.href)||'';
@@ -17670,21 +17677,164 @@ if(typeof window!=='undefined') window.__F79={
   };
 })();
 
+// ======================= v59: downloadable WORLDS (Home Screen + offline + auto-update) =======================
+// Title DOWNLOAD: short Add-to-Home-Screen steps and COPY/PASTE SAVE (Safari and the Home
+// Screen app often keep separate FILE 1 storage). Service worker caches the game and the
+// boss song. When a new version is online, it downloads in the background and auto-reloads
+// on the title screen (or next time you return there). FILE 1 is saved first. Do not write a closing script tag as text in this file.
+(function(){
+  const BTN=[286,6,108,18];
+  let DL={tab:0,msg:null,mt:0}, prev='title';
+
+  function inR(p,r){ return p&&p.x>=r[0]&&p.y>=r[1]&&p.x<r[0]+r[2]&&p.y<r[1]+r[3]; }
+  function tap(){ return (typeof LASTTAP!=='undefined'&&LASTTAP&&(performance.now()-LASTTAP.t<250))?LASTTAP:null; }
+  function drawBtn(r,label,on){
+    g.fillStyle=on?'#ff0':'#556'; g.fillRect(r[0]-2,r[1]-2,r[2]+4,r[3]+4);
+    g.fillStyle='#000'; g.fillRect(r[0],r[1],r[2],r[3]);
+    txt(label, r[0]+r[2]/2, r[1]+4, on?'#ff0':'#fff', 8, 'center');
+  }
+  function toast(s,t){ DL.msg=s; DL.mt=t==null?2.6:t; }
+
+  function pwaOpen(){ prev=(state&&state!=='download')?state:'title'; DL={tab:0,msg:null,mt:0}; state='download'; if(typeof SFX!=='undefined'&&SFX.ok) SFX.ok(); }
+  function pwaBack(){ state=prev||'title'; if(typeof SFX!=='undefined'&&SFX.sel) SFX.sel(); }
+
+  function pwaCollect(){
+    const o={v:1,kind:'worlds-save',t:Date.now(),data:{}};
+    try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&/^worlds_/.test(k)) o.data[k]=localStorage.getItem(k); } }catch(e){}
+    return o;
+  }
+  function pwaApply(pack){
+    if(!pack||!pack.data||typeof pack.data!=='object') throw new Error('not a WORLDS save');
+    const keys=Object.keys(pack.data);
+    keys.forEach(k=>{ if(/^worlds_/.test(k)) localStorage.setItem(k, pack.data[k]); });
+    return keys.length;
+  }
+  function pwaCode(){ return btoa(unescape(encodeURIComponent(JSON.stringify(pwaCollect())))); }
+  function pwaFromCode(s){
+    const t=String(s||'').trim().replace(/\s+/g,'');
+    let pack; try{ pack=JSON.parse(decodeURIComponent(escape(atob(t)))); }catch(e){ pack=JSON.parse(t); }
+    return pwaApply(pack);
+  }
+  async function pwaCopySave(){
+    const code=pwaCode(), n=Object.keys(pwaCollect().data).length;
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(code); toast('Copied '+n+' save keys, including FILE 1. Paste them in the Home Screen app.'); return; } }catch(e){}
+    pwaBox('Your save code (select and copy):', code, true);
+  }
+  async function pwaPasteSave(){
+    let s=''; try{ if(navigator.clipboard&&navigator.clipboard.readText) s=await navigator.clipboard.readText(); }catch(e){}
+    if(s&&s.trim()){ try{ toast('Imported '+pwaFromCode(s)+' save keys. FILE 1 is ready.'); return; }catch(e){} }
+    pwaBox('Paste your save code, then Import:', '', false);
+  }
+  function pwaBox(title, pre, asCopy){
+    const old=document.getElementById('pwaBox'); if(old) old.remove();
+    const wrap=document.createElement('div'); wrap.id='pwaBox';
+    wrap.style.cssText='position:absolute;inset:8%;z-index:40;background:#0c1008;border:3px solid #ffe14a;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;color:#ffe14a;font:bold 16px monospace;';
+    const t=document.createElement('div'); t.textContent=title;
+    const ta=document.createElement('textarea'); ta.value=pre||''; ta.style.cssText='flex:1;width:100%;background:#000;color:#bfe86a;border:2px solid #556;font:12px monospace;padding:6px;';
+    ta.setAttribute('autocapitalize','off'); ta.setAttribute('spellcheck','false');
+    const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;justify-content:flex-end;';
+    function btn(label,fn){ const b=document.createElement('button'); b.textContent=label; b.style.cssText='background:#1a1000;color:#ffe14a;border:2px solid #ffe14a;font:bold 14px monospace;padding:8px 12px;'; b.onclick=fn; return b; }
+    if(!asCopy) row.appendChild(btn('IMPORT',()=>{ try{ toast('Imported '+pwaFromCode(ta.value)+' save keys. FILE 1 is ready.'); wrap.remove(); }catch(e){ toast('Import failed.'); } }));
+    row.appendChild(btn('CLOSE',()=>wrap.remove()));
+    wrap.appendChild(t); wrap.appendChild(ta); wrap.appendChild(row);
+    document.body.appendChild(wrap);
+    setTimeout(()=>{ try{ ta.focus(); ta.select(); }catch(e){} }, 40);
+  }
+
+  const ROWS=[[8,208,120,22,'COPY SAVE'],[136,208,128,22,'PASTE SAVE'],[312,208,80,22,'BACK']];
+
+  function pwaDraw(){
+    drawStars();
+    txt('DOWNLOAD WORLDS',200,8,'#bfe86a',14,'center');
+    const lines=[
+      'Put WORLDS on your phone or iPad:',
+      '',
+      'IPHONE / IPAD (in Safari):',
+      '  1. Tap Share (square with the arrow up)',
+      '  2. Tap Add to Home Screen',
+      '  3. Tap Add',
+      '',
+      'ANDROID (Chrome): open the menu, then',
+      '  Install app, or Add to Home Screen.',
+      '',
+      'It opens like an app and works offline.',
+      'It also updates itself when you have internet.',
+      '',
+      'Safari and the Home Screen app often keep',
+      'separate saves. Copy FILE 1 here, then paste',
+      'it after you open WORLDS from the Home Screen.'
+    ];
+    lines.forEach((l,i)=> txt(l, 14, 26+i*9, /separate saves|Copy FILE/.test(l)?'#ffe14a':'#eee', 8));
+    ROWS.forEach((r,i)=> drawBtn(r, r[4], DL.tab===i));
+    if(DL.mt>0&&DL.msg) txt(DL.msg, 200, 194, '#ffe14a', 7, 'center');
+  }
+  function pwaTick(dt){
+    DL.mt=Math.max(0,DL.mt-dt);
+    const t=tap();
+    if(pressed.left||pressed.up){ DL.tab=(DL.tab+ROWS.length-1)%ROWS.length; if(SFX&&SFX.sel) SFX.sel(); }
+    if(pressed.right||pressed.down){ DL.tab=(DL.tab+1)%ROWS.length; if(SFX&&SFX.sel) SFX.sel(); }
+    if(pressed.b){ pwaBack(); return; }
+    if(t){ LASTTAP=null; const hit=ROWS.findIndex(r=>inR(t,r)); if(hit>=0){ DL.tab=hit; pwaAct(hit); } return; }
+    if(pressed.a) pwaAct(DL.tab);
+  }
+  function pwaAct(i){ if(i===0) pwaCopySave(); else if(i===1) pwaPasteSave(); else pwaBack(); }
+  function pwaConsumeTitle(){ const t=tap(); if(t&&inR(t,BTN)){ LASTTAP=null; pwaOpen(); return true; } return false; }
+
+  { const _dt=typeof drawTitle==='function'?drawTitle:null;
+    if(_dt) drawTitle=function(){ _dt(); drawBtn(BTN,'DOWNLOAD', inR(tap(),BTN)); };
+  }
+  { const _dw=typeof drawWorlds==='function'?drawWorlds:null;
+    if(_dw) drawWorlds=function(){ _dw(); drawBtn(BTN,'DOWNLOAD', inR(tap(),BTN)); };
+  }
+  { const _uw=typeof updateWorlds==='function'?updateWorlds:null;
+    if(_uw) updateWorlds=function(dt){ const t=tap(); if(t&&inR(t,BTN)){ LASTTAP=null; pwaOpen(); return; } return _uw(dt); };
+  }
+  { const _step=typeof step==='function'?step:null;
+    if(_step) step=function(dt){
+      if(typeof window.updTryApply==='function') try{ window.updTryApply(); }catch(e){}
+      if(state==='title' && pwaConsumeTitle()){ if(typeof mus43Tick==='function') mus43Tick(); return; }
+      if(state==='download'){ if(typeof mus43Tick==='function') mus43Tick(); pwaTick(dt); if(state==='download') pwaDraw(); return; }
+      return _step(dt);
+    };
+  }
+
+  function pwaRegister(){
+    try{
+      if(!('serviceWorker' in navigator)) return;
+      if(typeof location==='undefined'||!/^https?:$/.test(location.protocol)) return;
+      const url=new URL('sw.js', location.href);
+      navigator.serviceWorker.register(url.href, {scope:new URL('./', location.href).href}).then(function(reg){
+        try{ reg.update(); }catch(e){}
+        setInterval(function(){ try{ reg.update(); }catch(e){} }, 60000);
+      }).catch(function(){});
+    }catch(e){}
+  }
+  if(typeof document!=='undefined'){
+    if(document.readyState==='complete') pwaRegister();
+    else window.addEventListener('load', pwaRegister);
+  }
+
+  if(typeof window!=='undefined') window.__PWA59={ open:pwaOpen, collect:pwaCollect, apply:pwaApply, code:pwaCode, fromCode:pwaFromCode, register:pwaRegister, btn:BTN };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='5d537408ee4a4275';
+const GAME_BUILD='26f984eac92ac506';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
-function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
-  el.style.display='block'; const go=function(ev){ if(ev){ ev.preventDefault(); ev.stopPropagation(); } updApply(); };
-  el.onclick=go; el.ontouchend=go; }
+function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
+function updShow(build){ if(window._updOffer===build) { window._updPending=true; return; } window._updOffer=build; window._updPending=true; updTryApply(); }
+function updTryApply(){ if(!window._updPending||!window._updOffer) return; if(!updSafe()) return;
+  window._updPending=false; updSaveAll();
+  const el=document.getElementById('upd'); if(el){ el.innerHTML='<b>UPDATING...</b>'; el.style.display='block'; }
+  setTimeout(updApply, 450); }
 function updApply(){ updSaveAll(); try{ const u=new URL(location.href); u.searchParams.set('v', window._updOffer||String(Date.now())); location.replace(u.toString()); }catch(e){ location.reload(); } }
 function updCheck(){ try{ const url=new URL('version.json', location.href); url.searchParams.set('t', String(Date.now()));
   fetch(url.toString(),{cache:'no-store',headers:{'Cache-Control':'no-cache','Pragma':'no-cache'}}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(j&&j.build&&j.build!==GAME_BUILD) updShow(j.build); }).catch(function(){}); }catch(e){} }
-setTimeout(updCheck,1500); setInterval(updCheck,60000);
+setTimeout(updCheck,800); setInterval(updCheck,20000); setInterval(function(){ try{ updTryApply(); }catch(e){} }, 1000);
 requestAnimationFrame(frame);
 
 (function(){
