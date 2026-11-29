@@ -5610,7 +5610,7 @@ function brTex(){ const T={}, mk=fn=>{ const a=new Uint8ClampedArray(16*16*4); f
     // dark mold bloom in a corner
     if((v===3||v===1)&&Math.hypot(x-14,y-1)<3.2&&((x*5+y*7)%3)) c=[48,62,38];
     return [Math.max(0,c[0]),Math.max(0,c[1]),Math.max(0,c[2])]; }));
-  T.p=T.pv[1];  T.X=mk((x,y)=>{ const fr=x<2||x>13||y<1; if(fr) return [90,96,100]; if(y>=3&&y<=5&&x>=4&&x<=11) return [40,220,90]; if(x===11&&y===9) return [220,200,90]; return [178,170,150]; });   // EXIT door with green sign
+  T.p=T.pv[1];  T.X=mk((x,y)=>{ const fr=x<2||x>13||y<1; if(fr) return [60,70,92]; if(y>=2&&y<=5&&x>=3&&x<=12){ if(y===2||y===5||x===3||x===12) return [16,36,90]; return [50,120,255]; } if(x===11&&(y===9||y===10)) return [220,200,90]; if(x===8||y===10) return [28,50,130]; return [36,78,190]; });   // BLUE EXIT door (the locked one)
   T.c=mk((x,y)=>{ const n=r()*18; return [150+n,124+n*0.8,58]; });                     // damp carpet
   T.ce=mk((x,y)=>{ const g2=(x%8===0||y%8===0); return g2?[150,140,100]:[214,204,160]; });      // ceiling tile
   T.lp=mk((x,y)=>{ const e=x<1||x>14||y<3||y>12; return e?[170,160,120]:[255,255,236]; });        // fluorescent panel
@@ -5660,10 +5660,10 @@ function brDrawMap(){ const S=MCS&&MCS.br, N=BR_N, M=BR&&BR.M; if(!S||!M) return
     if(seen[y*N+x]!=='1') continue;
     const c=M[y][x];
     const z=BR.zone, floor=c==='.'?(z==='fields'?'#5a9a30':z==='red'?'#5a1010':z==='garage'?'#7a7a70':z==='office'?'#4a4038':'#c4a85a'):null;
-    g.fillStyle=floor||(typeof bldMapCol==='function'&&bldMapCol(c))||(c==='~'?'#6aa8c8':c==='t'?'#c8d4d8':c==='X'?'#40dc5a':c==='y'?(z==='fields'?'#2a6a18':z==='red'?'#8a1818':z==='garage'?'#5a5a52':z==='office'?'#2e2a28':'#8a6a28'):c==='p'?'#6a7a80':'#1a1e22');
+    g.fillStyle=floor||(typeof bldMapCol==='function'&&bldMapCol(c))||(c==='~'?'#6aa8c8':c==='t'?'#c8d4d8':c==='X'?'#4090ff':c==='y'?(z==='fields'?'#2a6a18':z==='red'?'#8a1818':z==='garage'?'#5a5a52':z==='office'?'#2e2a28':'#8a6a28'):c==='p'?'#6a7a80':'#1a1e22');
     g.fillRect(ox+x*sc,oy+y*sc,sc,sc); }
   // EXIT and KEY blips stay visible so you can find them
-  if(BR.exit){ g.fillStyle='#40dc5a'; g.fillRect(ox+((BR.exit.x)|0)*sc-1, oy+((BR.exit.y)|0)*sc-1, sc+2, sc+2); }
+  if(BR.exit){ g.fillStyle='#4090ff'; g.fillRect(ox+((BR.exit.x)|0)*sc-1, oy+((BR.exit.y)|0)*sc-1, sc+2, sc+2); }
   if(BR.key&&!S.key){ const pulse=0.55+0.45*Math.sin((S.t||0)*6); g.fillStyle='rgb('+(200+55*pulse|0)+','+(160+60*pulse|0)+',20)'; g.fillRect(ox+Math.floor(BR.key.x)*sc-1, oy+Math.floor(BR.key.y)*sc-1, sc+2, sc+2); }
   // faint item blips only after you have seen that tile
   for(const p of brEnsurePicks()){ const tx=Math.floor(p.x), ty=Math.floor(p.y); if((S.seen||'')[ty*N+tx]!=='1') continue;
@@ -5685,7 +5685,7 @@ function brUpdate(dt){ brInit(); const S=MCS.br; S.t+=dt; brAudioTick(); brMarkS
     const nx=S.x+(Math.cos(S.a)*mv-Math.sin(S.a)*sl)*sp*dt, ny=S.y+(Math.sin(S.a)*mv+Math.cos(S.a)*sl)*sp*dt; if(free(nx,S.y)) S.x=nx; if(free(S.x,ny)) S.y=ny;
     S.step=(S.step||0)+dt; if(S.step>(wet?0.5:0.42)){ S.step=0; brStep(wet); } S.bob=(S.bob||0)+dt*8; }
   brMarkSeen();
-  if(!S.key&&BR.key&&Math.hypot(BR.key.x-S.x,BR.key.y-S.y)<0.6){ S.key=true; fanfareSmall(); mcSave(); say(['* Under the water, something glints...','* You found the BACKROOMS KEY! A rusty brass key, still dripping.','* (Now find the EXIT door. It has a green sign.)']); return; }
+  if(!S.key&&BR.key&&Math.hypot(BR.key.x-S.x,BR.key.y-S.y)<0.6){ S.key=true; fanfareSmall(); mcSave(); say(['* Under the water, something glints...','* You found the BACKROOMS KEY! A rusty brass key, still dripping.','* (Now find the EXIT door. It is the blue door.)']); return; }
   if(BR.poolKey&&!S.key&&Math.hypot(BR.poolKey.x-S.x,BR.poolKey.y-S.y)<0.6){ S.key=true; fanfareSmall(); mcSave(); say(['* At the bottom of a still, white-tiled pool, a KEY shines.','* You found a BACKROOMS KEY, cold and wet.','* (Somewhere in these Poolrooms is an ESCAPE SLIDE. The key unlocks it.)']); return; }
   const picks=brEnsurePicks();
   for(const p of picks){ if(Math.hypot(p.x-S.x,p.y-S.y)<0.62){
@@ -5779,7 +5779,7 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   if(Math.floor(S.t*0.7)%9===0){ g.fillStyle='rgba(255,255,255,0.06)'; g.fillRect(0,(S.t*60)%VH,VW,3); }
   txt(pool?'THE POOLROOMS':('THE BACKROOMS - LEVEL '+(MCS.br&&MCS.br.lvl||0)),8,8,pool?'#e8fbff':'#ffe9a0',8); if(S.key) txt('KEY',VW-8,8,'#e6be46',8,'right');
   brDrawMap();
-  if(!dialog){ const ddx=Math.cos(S.a), ddy=Math.sin(S.a); for(let s=0.1;s<1.3;s+=0.1){ const c=brCell(S.x+ddx*s,S.y+ddy*s); if(c==='X'){ txt(S.key?(IS_TOUCH?'tap: open the EXIT':'Z: open the EXIT'):'LOCKED - find the key',200,200,'#7cff9a',10,'center'); break; } if(!brFloor(c)){ if(typeof brWallPrompt==='function') brWallPrompt(c,Math.floor(S.x+ddx*s),Math.floor(S.y+ddy*s)); break; } } }
+  if(!dialog){ const ddx=Math.cos(S.a), ddy=Math.sin(S.a); for(let s=0.1;s<1.3;s+=0.1){ const c=brCell(S.x+ddx*s,S.y+ddy*s); if(c==='X'){ txt(S.key?(IS_TOUCH?'tap: open the EXIT':'Z: open the EXIT'):'LOCKED - find the key',200,200,'#7cb8ff',10,'center'); break; } if(!brFloor(c)){ if(typeof brWallPrompt==='function') brWallPrompt(c,Math.floor(S.x+ddx*s),Math.floor(S.y+ddy*s)); break; } } }
   if(IS_TOUCH&&typeof doomPad==='function') doomPad(false); }
 // ---- SOUND: low droning pad, fluorescent hum, sparse distant tones; much more reverb/echo in the pools + drips ----
 function brImpulse(sec,decay){ const n=Math.floor(AC.sampleRate*sec), b=AC.createBuffer(2,n,AC.sampleRate); for(let c=0;c<2;c++){ const d=b.getChannelData(c); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay); } return b; }
@@ -14215,11 +14215,11 @@ function brJumpUpdate(dt){
 
 if(typeof window!=='undefined') window.__JUMP45={ air:brAir, z:brJumpZ, t:()=>MCS&&MCS.br&&MCS.br._jmp||0 };
 
-// ======================= v46 hotfix: lock the green EXIT, send LEAVE slides to Sea World =======================
+// ======================= v46 hotfix: lock the blue EXIT, send LEAVE slides to Sea World =======================
 function brHasExitKey(){ const S=MCS&&MCS.br; return !!(S&&S.key); }
 
 function brExitLockedMsg(){
-  if(typeof say==='function') say(['* LOCKED - find the key','* The green EXIT door will not open until you have the KEY.']);
+  if(typeof say==='function') say(['* LOCKED - find the key','* The blue EXIT door will not open until you have the KEY.']);
   else if(typeof mcToast==='function') mcToast('* LOCKED - find the key',2.2);
 }
 
@@ -14230,7 +14230,7 @@ function brTryGreenExit(){
   return true;
 }
 
-// hard gate: the green EXIT can never fire without the key
+// hard gate: the blue EXIT can never fire without the key
 { const _bf=typeof brFinish==='function'?brFinish:null;
   if(_bf) brFinish=function(){
     const S=MCS&&MCS.br;
@@ -14239,12 +14239,12 @@ function brTryGreenExit(){
   };
 }
 
-// use / bump: lock every green EXIT (cell X, and green EXIT sign props)
+// use / bump: lock every blue EXIT (cell X, and EXIT sign props)
 { const _bu=typeof brUpdate==='function'?brUpdate:null;
   if(_bu) brUpdate=function(dt){
     const r=_bu(dt);
     const S=MCS&&MCS.br; if(!S||S.slideAnim||dialog||MENU) return r;
-    // if we are standing in or right against a green EXIT cell, pressing A tries it
+    // if we are standing in or right against a blue EXIT cell, pressing A tries it
     if(pressed.a){
       const here=typeof brCell==='function'?brCell(S.x,S.y):'';
       if(here==='X'){ brTryGreenExit(); return r; }
@@ -14267,7 +14267,7 @@ function brTryGreenExit(){
     for(let s=0.1;s<1.3;s+=0.1){
       const c=brCell(S.x+dx*s,S.y+dy*s);
       if(c==='X'){
-        if(!S.key) txt('LOCKED - find the key',200,200,'#7cff9a',10,'center');
+        if(!S.key) txt('LOCKED - find the key',200,200,'#7cb8ff',10,'center');
         break;
       }
       if(typeof brFloor==='function'&&!brFloor(c)) break;
@@ -14444,12 +14444,34 @@ function fa48Draw(){
     return r;
   }; }
 
+// ======================= v49: the locked EXIT door renders BLUE =======================
+// Alejandro: GREEN slide = Sea World, BLUE EXIT door = the locked key door, PURPLE slide = KEEP EXPLORING.
+// Zone styles were painting T.X with the wall texture, and the original door sign was green.
+function brBlueExitTex(){
+  const mk=fn=>{ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y), i=(y*16+x)*4; a[i]=c[0]; a[i+1]=c[1]; a[i+2]=c[2]; a[i+3]=255; } return a; };
+  return mk((x,y)=>{
+    if(x<2||x>13||y<1) return [60,70,92];
+    if(y>=2&&y<=5&&x>=3&&x<=12){
+      if(y===2||y===5||x===3||x===12) return [16,36,90];
+      return [50,120,255];                                 // blue EXIT sign
+    }
+    if(x===11&&(y===9||y===10)) return [220,200,90];       // knob
+    if(x===8||y===10) return [28,50,130];
+    return [36,78,190];                                    // blue door
+  });
+}
+function brApplyBlueExit(T){ if(T) T.X=brBlueExitTex(); return T; }
+{ const _tex=typeof brTex==='function'?brTex:null;
+  if(_tex) brTex=function(){ return brApplyBlueExit(_tex.apply(this,arguments)); }; }
+{ const _zt=typeof brZoneTex==='function'?brZoneTex:null;
+  if(_zt) brZoneTex=function(id){ return brApplyBlueExit(_zt.apply(this,arguments)); }; }
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='96762f6455aad122';
+const GAME_BUILD='f701b91c4848b51d';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
