@@ -5608,8 +5608,23 @@ function brTex(){ const T={}, mk=fn=>{ const a=new Uint8ClampedArray(16*16*4); f
   T.c=mk((x,y)=>{ const n=r()*18; return [150+n,124+n*0.8,58]; });                     // damp carpet
   T.ce=mk((x,y)=>{ const g2=(x%8===0||y%8===0); return g2?[150,140,100]:[214,204,160]; });      // ceiling tile
   T.lp=mk((x,y)=>{ const e=x<1||x>14||y<3||y>12; return e?[170,160,120]:[255,255,236]; });        // fluorescent panel
-  T.pt=mk((x,y)=>{ const gr=(x%8===0||y%8===0); return gr?[150,172,180]:[220,232,236]; });        // dry pool tile floor
-  T.pc=mk((x,y)=>{ const gr=(x%8===0||y%8===0); return gr?[170,186,192]:[236,244,246]; });
+  T.pt=mk((x,y)=>{ const gr=(x%8===0||y%8===0); return gr?[150,172,180]:[220,232,236]; });        // dry pool tile floor (CLEAN, unchanged)
+  // v39: DIRTY pool CEILINGS to match the walls (floor + water stay clean): yellowed stained tiles, moldy grout, water-stain rings, grime, drips
+  T.pcv=[0,1,2,3].map(v=>mk((x,y)=>{
+    const gx=x%8===0, gy=y%8===0, grout=gx||gy; const tx=x>>3, ty=y>>3, tid=tx+ty*2+v*3;
+    let n=((x*41+y*73+v*59)%11)/11*10;
+    let c=[214-n*1.1, 200-n*1.3, 152-n*1.0];                                 // yellowed ceiling tile
+    if(tid%3===0){ c[0]-=12; c[1]-=14; c[2]-=16; }
+    const drip=((x*11+v*5)%7===0);                                          // rust/grime drips hanging from the grout
+    if(drip&&y>2){ const fall=Math.min(10,y); c=[c[0]-28-fall*1.2,c[1]-32-fall*1.4,c[2]-22]; }
+    if(grout){ c=[78+n,86+n*0.6,54]; if(((x+y*3+v)%4)<2) c=[46,58,36]; }    // dark moldy grout
+    if(v===1||v===3){ const d=Math.hypot(x-(v===1?7:10),y-(v===1?6:8)); if(d>3.2&&d<4.8) c=[148,116,64]; else if(d<=3.2) c=[c[0]-16,c[1]-18,c[2]-22]; }
+    if(v===2){ const k=Math.abs((x-3)*0.8-(y-2)); if(k<0.6&&x>1&&x<13) c=[42,38,32]; }
+    if(v===0&&x>=8&&x<=13&&y>=3&&y<=7){ c=(x===8||y===3)?[42,40,36]:[118,110,96]; if(x>=11&&y>=5) c=[62,56,48]; }
+    if((v===3||v===1)&&Math.hypot(x-1,y-1)<3.4&&((x*5+y*7)%3)) c=[50,64,40];
+    if(v===2&&x>=9&&x<=10&&y>=10&&y<=13) c=y===13?[70,62,40]:[90,74,48];     // a hanging drip
+    return [Math.max(0,c[0]),Math.max(0,c[1]),Math.max(0,c[2])]; }));
+  T.pc=T.pcv[1];
   return T; }
 function brInit(){ if(BR) return; BR=brGen(); BR.T=brTex(); BR.cv=document.createElement('canvas'); BR.cv.width=BR_W; BR.cv.height=BR_H; BR.ctx=BR.cv.getContext('2d'); BR.img=BR.ctx.createImageData(BR_W,BR_H); BR.z=new Float32Array(BR_W);
   BR.keyIm=labTiny(['...oo.....','..o..o....','..o..ooooo','...oo..o.o','..........'],{o:[230,190,70]}); BR.keyIm.glow=true;
@@ -5721,7 +5736,7 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
           t=TX.pt; const w=Math.sin(fx*5+T*1.6)*Math.sin(fy*4.3-T*1.2), k=0.55; shade(t[ti]*k*0.7+20+w*16,t[ti+1]*k+60+w*18,t[ti+2]*k+90+w*20,rd,i); continue; }
         t=(TX.fl&&TX.fl[c])?TX.fl[c]:(c==='~'||c==='t'||((!BR.zone||BR.zone==='home')&&cx>=16&&c!=='.'&&c!=='y'))?TX.pt:TX.c; }
       else { if(BR.zone&&BR.zone!=='home'){ if((c==='t'||(TX.fl&&TX.fl[c]))&&TX.ihce){ t=TX.ihce; shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; } const lpz=(cx+cy)%5===0; t=lpz&&TX.lp?TX.lp:(TX.ce||TX.pc); shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; }
-        const lp=cx<15?((cx%3===1&&cy%3===1)&&tx>1&&tx<14):((cx+cy)%4===0); t=lp?TX.lp:(cx<15?TX.ce:TX.pc); if(lp){ buf[i]=255*fl; buf[i+1]=252*fl; buf[i+2]=232*fl; buf[i+3]=255; continue; } }
+        const lp=cx<15?((cx%3===1&&cy%3===1)&&tx>1&&tx<14):((cx+cy)%4===0); t=lp?TX.lp:(cx<15?TX.ce:(TX.pcv?TX.pcv[(cx*7+cy*13+((cx*cy)&3))&3]:TX.pc)); if(lp){ buf[i]=255*fl; buf[i+1]=252*fl; buf[i+2]=232*fl; buf[i+3]=255; continue; } }
       shade(t[ti],t[ti+1],t[ti+2],rd,i); } }
   for(let x=0;x<W;x++){ const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam; let mx=Math.floor(S.x), my=Math.floor(S.y);
     const ddx=Math.abs(1/rx), ddy=Math.abs(1/ry), stx=rx<0?-1:1, sty=ry<0?-1:1; let sdx=(rx<0?S.x-mx:mx+1-S.x)*ddx, sdy=(ry<0?S.y-my:my+1-S.y)*ddy, side=0, guard=0; BR.z[x]=1e9;
@@ -12255,7 +12270,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='6a1081f72a6b15e6';
+const GAME_BUILD='1a1793394b98d48b';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
