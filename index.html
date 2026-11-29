@@ -18057,75 +18057,12 @@ if(typeof window!=='undefined') window.__F79={
   };
 })();
 
-// ======================= v61: title-screen INSTALL / ADD TO HOME SCREEN =======================
-// A big button on the title screen, like A Backrooms Game. On Android Chrome it fires the
-// browser's install prompt (beforeinstallprompt). On iPhone or iPad it shows the tip:
-// TAP SHARE, THEN ADD TO HOME SCREEN. Do not write a closing script tag as text in this file.
+// ======================= v62: remove the title-screen INSTALL button =======================
+// The v61 big INSTALL / ADD TO HOME SCREEN button is gone. DOWNLOAD stays in the corner,
+// and its screen still has device steps, the Android INSTALL button, and COPY/PASTE SAVE.
+// Offline play and auto-update are unchanged. Do not write a closing script tag as text in this file.
 (function(){
-  const IBTN=[16,188,368,24];
-  let tip=null, mt=0;
-
-  function inR(p,r){ return p&&p.x>=r[0]&&p.y>=r[1]&&p.x<r[0]+r[2]&&p.y<r[1]+r[3]; }
-  function tap(){ return (typeof LASTTAP!=='undefined'&&LASTTAP&&(performance.now()-LASTTAP.t<250))?LASTTAP:null; }
-  function stand(){ return !!(window.__PWA60 && typeof __PWA60.stand==='function' && __PWA60.stand()); }
-  function canInstall(){ return !!(window.__PWA60 && typeof __PWA60.canInstall==='function' && __PWA60.canInstall()); }
-  function kind(){ return (window.__PWA60 && typeof __PWA60.kind==='function' && __PWA60.kind()) || 'desktop'; }
-
-  function pwaClick(){
-    if(canInstall() && window.__PWA60.install){
-      try{ __PWA60.install(); }catch(e){}
-      tip='FOLLOW THE INSTALL BOX ON THE SCREEN.';
-      mt=4;
-      if(typeof SFX!=='undefined'&&SFX.ok) SFX.ok();
-      return;
-    }
-    const k=kind();
-    if(k==='iphone'||k==='ipad') tip='TAP SHARE, THEN ADD TO HOME SCREEN.';
-    else if(k==='android') tip='IN CHROME, OPEN THE MENU AND TAP INSTALL APP.';
-    else tip='ON A PHONE, OPEN THIS PAGE IN SAFARI OR CHROME TO INSTALL.';
-    mt=5;
-    if(typeof SFX!=='undefined'&&SFX.sel) SFX.sel();
-  }
-
-  function pwaDrawBtn(){
-    if(stand()) return;
-    const on=canInstall() || inR(tap(),IBTN);
-    g.fillStyle=on?'#ffe14a':'#6a8f20';
-    g.fillRect(IBTN[0]-2,IBTN[1]-2,IBTN[2]+4,IBTN[3]+4);
-    g.fillStyle='#000';
-    g.fillRect(IBTN[0],IBTN[1],IBTN[2],IBTN[3]);
-    txt('INSTALL / ADD TO HOME SCREEN', IBTN[0]+IBTN[2]/2, IBTN[1]+6, '#ffe14a', 9, 'center');
-    if(mt>0&&tip) txt(tip, 200, 174, '#ffe14a', 8, 'center');
-  }
-
-  function pwaConsume(){
-    if(state!=='title' || stand()) return false;
-    const t=tap();
-    if(t&&inR(t,IBTN)){
-      LASTTAP=null;
-      try{ if(typeof pressed!=='undefined') pressed.a=false; }catch(e){}
-      pwaClick();
-      return true;
-    }
-    return false;
-  }
-
-  { const _dt=typeof drawTitle==='function'?drawTitle:null;
-    if(_dt) drawTitle=function(){ _dt(); pwaDrawBtn(); };
-  }
-  { const _step=typeof step==='function'?step:null;
-    if(_step) step=function(dt){
-      mt=Math.max(0, mt-(dt||0.016));
-      if(state==='title' && pwaConsume()){
-        if(typeof mus43Tick==='function') mus43Tick();
-        if(typeof drawTitle==='function') drawTitle();
-        return;
-      }
-      return _step(dt);
-    };
-  }
-
-  if(typeof window!=='undefined') window.__PWA61={ btn:IBTN, click:pwaClick, tip:function(){ return (mt>0&&tip)?tip:null; }, consume:pwaConsume };
+  if(typeof window!=='undefined') window.__PWA62=true;
 })();
 
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
@@ -18133,7 +18070,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='a953dd86fddae195';
+const GAME_BUILD='acd9a226afafc240';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
