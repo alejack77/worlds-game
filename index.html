@@ -4428,16 +4428,16 @@ MC_CH[9]={title:'LIGHT WORLD',ready:true,pal:MC_LIGHT_PAL,pool:[],lv:10,bg:'ligh
 
 // ---------- GLUBBB in every Multiverse Chaos universe (themed look per world; friendly NPC in each chapter's first room) ----------
 const MC_GLUBBB={
- 1:['CLAY GLUBBB',['* CLAY GLUBBB: Glub! I am made of clay here.','* CLAY GLUBBB: Squish me and I go back. Glub!']],
- 2:['FLAT GLUBBB',['* FLAT GLUBBB: Glub! I am totally flat here.','* FLAT GLUBBB: Do not look at me from the side. Glub!']],
- 3:['DEEP-SEA GLUBBB',['* DEEP-SEA GLUBBB: Glub glub! (Bubbles come out.)','* DEEP-SEA GLUBBB: I got a helmet so I can breathe. Glub!']],
- 4:['TOY GLUBBB',['* TOY GLUBBB: Glub! Wind me up!','* (Click click click.) TOY GLUBBB: GLUB-GLUB-GLUB-GLUB!']],
- 5:['PIXEL GLUBBB',['* PIXEL GLUBBB: GLUB! 8-BIT GLUB!','* PIXEL GLUBBB: Press Z to say hi. You did it. Glub!']],
- 6:['DISTORTED GLUBBB',['* DISTORTED GLUBBB: bulG! ...I mean Glub!','* DISTORTED GLUBBB: Everything is wobbly. Even my words. Glub?']],
- 7:['WOODEN GLUBBB',['* WOODEN GLUBBB: Glub! Knock on me. KNOCK KNOCK.','* WOODEN GLUBBB: Careful. Splinters. Glub!']],
- 8:['MUSIC GLUBBB',['* MUSIC GLUBBB: Glub-a-dub-dub! I got headphones!','* MUSIC GLUBBB: This song is SO good. Glub!']],
- 0:['LEAFY GLUBBB',['* LEAFY GLUBBB: Glub! A leaf grew on my head!','* LEAFY GLUBBB: Leafy Green World missed you. Glub glub!']],
- 9:['LIGHT GLUBBB',['* LIGHT GLUBBB: Glub! I got a light bulb on my head. It is not for the king!','* LIGHT GLUBBB: The king took my snacks. Glub glub...']],
+ 1:['CLAY GLUBBB',['* CLAY GLUBBB: me clay now. squishh squishh glubbb','* CLAY GLUBBB: i go bak. glubbb glubbb']],
+ 2:['FLAT GLUBBB',['* FLAT GLUBBB: me so flat. so so flat glubbb','* FLAT GLUBBB: no look from da side. me gone. glubbb']],
+ 3:['DEEP-SEA GLUBBB',['* DEEP-SEA GLUBBB: glubbb glubbb... bubbls!!','* DEEP-SEA GLUBBB: me got helmet. me breeth now glubbb']],
+ 4:['TOY GLUBBB',['* TOY GLUBBB: win me up!! glubbb','* TOY GLUBBB: glubbb glubbb glubbb!! clicky']],
+ 5:['PIXEL GLUBBB',['* PIXEL GLUBBB: 8 bit glubbb!!','* PIXEL GLUBBB: u say hi. me hi 2. glubbb']],
+ 6:['DISTORTED GLUBBB',['* DISTORTED GLUBBB: bulG... i meen glubbb','* DISTORTED GLUBBB: werds go wobble wobble glubbb']],
+ 7:['WOODEN GLUBBB',['* WOODEN GLUBBB: nok nok. me wood glubbb','* WOODEN GLUBBB: ow!! splinterz. glubbb']],
+ 8:['MUSIC GLUBBB',['* MUSIC GLUBBB: glubbb a dub dub!! hedphones','* MUSIC GLUBBB: dis song so gud. glubbb glubbb']],
+ 0:['LEAFY GLUBBB',['* LEAFY GLUBBB: a leef on me hed!! glubbb','* LEAFY GLUBBB: leafy green missd u. glubbb glubbb']],
+ 9:['LIGHT GLUBBB',['* LIGHT GLUBBB: bulb on me hed. not for king!! glubbb','* LIGHT GLUBBB: king took me snaks... glubbb']],
 };
 function mcGlubbbSpot(r){ if(r.side){ const used=(r.objs||[]).map(o=>o.x); for(const x of [220,260,300,180,340]) if(used.every(u=>Math.abs(u-x)>40)) return [x,r.sideY]; return [240,r.sideY]; }
   const pref=[[300,76],[140,76],[330,60],[200,60],[300,180],[160,180]];
@@ -12130,10 +12130,10 @@ function brWallPrompt(c,x,y){
 // THALASSOPHOBIA GLUBBB in or by the water (not in the lighthouse). All greet you and talk with Z.
 // He did not give lines, so these are short and friendly; if he later gives Glubbb lines, use them exactly.
 const G40={
-  almond:{name:'ALMOND WATER GLUBBB',im:'glubbb_almond',bub:'almond water!!',line:'sip sip! almond water!!',gift:'almond',giftName:'carton of almond water',heal:25,hh:1.15,dy:0.1},
-  pool:{name:'POOL GLUBBB',im:'glubbb_pool',bub:'float float!',line:'float float! the water is nice!!',hh:1.05,dy:0.08},
-  icecream:{name:'ICE CREAM GLUBBB',im:'glubbb_icecream',bub:'scoop??',line:'i melted!! want a scoop??',gift:'icecream',giftName:'ICE CREAM',heal:16,hh:0.82,dy:0.04},
-  thalasso:{name:'THALASSOPHOBIA GLUBBB',im:'glubbb_thalasso',bub:'hello from the deep!!',line:'the deep is big... but i am here!!',hh:1.2,dy:0.06}
+  almond:{name:'ALMOND WATER GLUBBB',im:'glubbb_almond',bub:'sip sip almon watr glubbb!!',line:'sip sip almon watr glubbb!!',extra:'juelo mui glubbb',gift:'almond',giftName:'carton of almond water',heal:25,hh:1.15,dy:0.1},
+  pool:{name:'POOL GLUBBB',im:'glubbb_pool',bub:'flot flot glubbb!!',line:'i flot. flot flot glubbb',hh:1.05,dy:0.08},
+  icecream:{name:'ICE CREAM GLUBBB',im:'glubbb_icecream',bub:'skoop?? glubbb',line:'i mellted... u want skoop?? glubbb',gift:'icecream',giftName:'ICE CREAM',heal:16,hh:0.82,dy:0.04},
+  thalasso:{name:'THALASSOPHOBIA GLUBBB',im:'glubbb_thalasso',bub:'helo frum the deeb!!',line:'helo frum the deeb glubbb',hh:1.2,dy:0.06}
 };
 function g40Meta(id){ return G40[id]; }
 function g40Cell(x,y){ const M=BR&&BR.M, ix=Math.floor(x), iy=Math.floor(y); return (M&&M[iy]&&M[iy][ix])||'#'; }
@@ -12249,6 +12249,7 @@ function g40Use(){
   const meta=G40[t.id], S=MCS.br;
   S._g40got=S._g40got||{};
   const l=['* '+meta.name+': '+meta.line];
+  if(meta.extra) l.push('* '+meta.name+': '+meta.extra);
   if(meta.gift){
     if(!S._g40got[t.id]){
       if(typeof INV_MAX==='number'&&P.inv.length>=INV_MAX){
@@ -12430,7 +12431,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='ffa147b0eb9d5bc8';
+const GAME_BUILD='8cacdf6a899c5e1a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
