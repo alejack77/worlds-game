@@ -14942,12 +14942,677 @@ function pc81DrawGallery(){
 
 if(typeof window!=='undefined') window.__PC81={ inPool:pc81InPoolrooms, jumpT:PC81_JUMP_T };
 
+// ======================= v51 / POI-82: MOTION places, interiors, dangerous night =======================
+// Outdoor: rolling hills, dirt paths, white water tower, picket fences, yellow enterable houses,
+// a suburb street, arcade buildings, and a GIANT castle on the glass hill (landmark).
+// Arcade interiors match levelfun_arcade_ref2 (checker, porthole pillars, green ducts, star path).
+// Night is HIGHLY DANGEROUS: clay + original "types of animation" (similar but not copies) +
+// a suburb stretcher + grinning sky faces. Houses, arcades and the castle are safe shelters.
+// Day is calm. Kick returns you to the start; items stay. Beginner-survivable, gore-free, creepy.
+function mot82Z(){ return (typeof s43Z==='function'?s43Z():(BR&&BR.zone))==='motion'; }
+function mot82Inside(){ const S=MCS&&MCS.br; return !!(S&&S._motInside); }
+
+// ---------- textures ----------
+function mot82ApplyOutdoorTex(){
+  const T=BR&&BR.T; if(!T||typeof s43mk!=='function') return;
+  const r=(typeof s43rnd==='function')?s43rnd(15):Math.random;
+  T.c=s43mk((x,y)=>{ const n=((x*13+y*7)%5); return [62+n*3, 118+n*2, 38+n]; }); // grass
+  T.fl=T.fl||{};
+  T.fl['.']=T.c;
+  T.fl.r=s43mk((x,y)=>{ const n=(x+y)%4; const edge=(y<1||y>14||x%8===0); return edge?[150,120,70]:[196-n*4, 160-n*3, 96]; }); // dirt path
+  T.fl.b=s43mk((x,y)=>{ const n=((x*3+y)%5); return [86+n*3, 140+n*2, 46+n]; }); // sunlit hill grass
+  const night=(typeof motNight01==='function')?motNight01():0;
+  T.ce=s43mk((x,y)=> night>0.45?[18,20,36]:[130,180,230]);
+  T.lp=s43mk((x,y)=> night>0.45?[255,210,120]:[255,250,220]);
+  // cream house siding kept; motApplyHouseTex may override at night
+}
+
+function mot82ArcadeTex(){
+  const T={}, mk=(typeof s43mk==='function')?s43mk:(fn=>{ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255;} return a; });
+  T.y=mk((x,y)=>{ // pink / yellow striped pillars and walls
+    if(y>=13) return ((Math.floor(x/2)+Math.floor(y/2))%2)?[236,236,230]:[210,210,200];
+    const stripe=Math.floor(x/2)%2; return stripe?[255,210,70]:[240,90,150];
+  });
+  T.c=mk((x,y)=>{ // yellow / blue checker
+    const t=(Math.floor(x/4)+Math.floor(y/4))%2; return t?[255,214,70]:[70,150,230];
+  });
+  T.fl={};
+  T.fl['.']=T.c;
+  T.fl.r=mk((x,y)=>{ // red-white stripe path
+    const s=Math.floor(x/2)%2; return s?[210,40,40]:[240,236,230];
+  });
+  T.fl.b=mk((x,y)=>{ // star circle (warm yellow)
+    return [255,220,90];
+  });
+  T.ce=mk((x,y)=>{ const duct=y>=4&&y<=7; return duct?[50,150,80]:[90,70,55]; }); // dingy ceiling + green ducts
+  T.lp=mk((x,y)=>[255,250,220]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce;
+  T.X=T.y;
+  return T;
+}
+function mot82HouseTex(){
+  const T={}, mk=(typeof s43mk==='function')?s43mk:(fn=>{ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255;} return a; });
+  T.y=mk((x,y)=>{
+    if(y>=13) return [120,90,60];
+    if(y>=3&&y<=7&&((x>=3&&x<=6)||(x>=9&&x<=12))) return [80,140,200]; // window
+    return [235,220,185];
+  });
+  T.c=mk((x,y)=>{ const plank=y%3===0; return plank?[150,110,70]:[176,132,84]; });
+  T.ce=mk((x,y)=>[210,200,180]); T.lp=mk((x,y)=>[255,240,200]);
+  T.fl={}; T.fl['.']=T.c; T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y;
+  return T;
+}
+function mot82CastleTex(){
+  const T=mot82HouseTex();
+  T.y=(typeof s43mk==='function')?s43mk((x,y)=>{
+    if(y<3) return [180,40,40]; // red roof band
+    if(x===0||x===15||y===15) return [200,200,196];
+    if(y>=5&&y<=8&&((x>=3&&x<=5)||(x>=10&&x<=12))) return [40,50,70];
+    return [236,236,230];
+  }):T.y;
+  return T;
+}
+
+// ---------- map build ----------
+function mot82Blank(N){
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); } return M;
+}
+function mot82Fill(M,x0,y0,x1,y1,c){
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) if(M[y]&&M[y][x]!==undefined) M[y][x]=c;
+}
+function mot82Path(M,x0,y0,x1,y1,c){
+  c=c||'r'; let x=x0,y=y0;
+  while(x!==x1||y!==y1){
+    if(M[y]) M[y][x]=c; if(M[y]&&M[y][x+1]==='.') M[y][x+1]=c;
+    if(x!==x1) x+=x1>x?1:-1; else if(y!==y1) y+=y1>y?1:-1;
+  }
+  if(M[y1]) M[y1][x1]=c;
+}
+function mot82HouseFoot(M,hx,hy,hw,hh){
+  // wall cluster with a south door
+  for(let y=hy;y<hy+hh;y++) for(let x=hx;x<hx+hw;x++) if(M[y]) M[y][x]='y';
+  const dx=hx+Math.floor(hw/2), dy=hy+hh-1;
+  if(M[dy]) M[dy][dx]='.';
+  return {x:hx+hw/2, y:hy, hx,hy,hw,hh, door:{x:dx+0.5,y:dy+1.15}, kind:'house'};
+}
+
+function mot82BuildOutdoor(seed){
+  let s=seed||4242; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=mot82Blank(N);
+  const ox=2,oy=2,W=48,H=48;
+  for(let y=oy;y<oy+H&&y<N-1;y++) for(let x=ox;x<ox+W&&x<N-1;x++) M[y][x]='.';
+  // sunlit hills (patches of 'b')
+  const hills=[];
+  for(const [cx,cy,rad] of [[22,12,4.2],[14,14,3.2],[30,14,3.6],[12,22,2.8],[36,22,3.0],[34,36,6.5],[20,30,3.4]]){
+    for(let y=Math.floor(cy-rad); y<=Math.floor(cy+rad); y++)
+      for(let x=Math.floor(cx-rad); x<=Math.floor(cx+rad); x++){
+        if(M[y]&&x>1&&y>1&&x<N-2 && Math.hypot(x+0.5-cx,y+0.5-cy)<=rad) M[y][x]='b';
+      }
+    hills.push({x:cx,y:cy,r:rad});
+  }
+  // dirt paths: spawn -> tower hill -> houses -> suburb street -> glass hill
+  mot82Path(M,4,4, 22,12,'r');
+  mot82Path(M,22,12, 14,20,'r');
+  mot82Path(M,14,20, 28,20,'r');
+  mot82Path(M,28,20, 36,20,'r');
+  mot82Path(M,36,20, 34,36,'r');
+  mot82Path(M,14,20, 14,30,'r');
+  mot82Path(M,4,4, 14,20,'r');
+  // picket-fence corridor along the east-west path at y=20 (x=16..26)
+  const fences=[];
+  for(let x=16;x<=26;x++){
+    if(M[19]) { /* keep grass, fence is a billboard */ }
+    fences.push({x:x+0.5,y:19.15},{x:x+0.5,y:21.15});
+  }
+  // yellow houses (enterable) near the fence path and on hills
+  const houses=[];
+  const houseSpots=[[10,16,4,4],[16,16,4,4],[10,22,4,4],[18,24,5,4],[8,12,3,3]];
+  for(const [hx,hy,hw,hh] of houseSpots){
+    houses.push(Object.assign(mot82HouseFoot(M,hx,hy,hw,hh),{enter:'house', var:houses.length%2}));
+  }
+  // suburb street: a row of houses along the road y=20, x=28..40 (like the stretcher photo)
+  const suburb=[];
+  for(let i=0;i<5;i++){
+    const hx=28+i*3, hy=16, hw=3, hh=3;
+    const h=mot82HouseFoot(M,hx,hy,hw,hh);
+    h.enter=(i%2===0)?'house':null; h.suburb=1; h.var=1;
+    houses.push(h); suburb.push(h);
+  }
+  // a couple on the south side of the street
+  for(const [hx,hy] of [[30,22],[36,22]]){
+    const h=mot82HouseFoot(M,hx,hy,3,3); h.enter='house'; h.suburb=1; h.var=0;
+    houses.push(h); suburb.push(h);
+  }
+  // arcade buildings (distinct, slightly larger, enterable)
+  const arcades=[];
+  for(const [hx,hy,hw,hh] of [[12,28,6,5],[24,28,6,5]]){
+    for(let y=hy;y<hy+hh;y++) for(let x=hx;x<hx+hw;x++) if(M[y]) M[y][x]='y';
+    const dx=hx+Math.floor(hw/2), dy=hy+hh-1; if(M[dy]) M[dy][dx]='.';
+    const a={x:hx+hw/2,y:hy,hx,hy,hw,hh, door:{x:dx+0.5,y:dy+1.15}, kind:'arcade', enter:'arcade'};
+    arcades.push(a); houses.push(a);
+  }
+  // water tower on the north hill
+  const tower={x:22.5,y:12.5};
+  // glass hill peak + castle (giant landmark)
+  const glass={x:34.5,y:36.5,r:6.5};
+  const castle={x:34.5,y:36.5, door:{x:34.5,y:37.6}, enter:'castle'};
+  // open a small landing around the castle door
+  mot82Fill(M,33,35,36,38,'b');
+  if(M[38]) M[38][34]='r';
+  // start pad
+  mot82Fill(M,3,3,7,7,'.');
+  const sx=4.5, sy=4.5;
+  // key and slides far away, on grass, not inside a building
+  const far=[];
+  for(let y=oy+2;y<oy+H-2;y++) for(let x=ox+2;x<ox+W-2;x++){
+    if(!M[y]||(M[y][x]!=='.'&&M[y][x]!=='b'&&M[y][x]!=='r')) continue;
+    const d=Math.hypot(x+0.5-sx,y+0.5-sy);
+    if(d<14) continue;
+    let blocked=false;
+    for(const h of houses){ if(x>=h.hx&&x<h.hx+h.hw&&y>=h.hy&&y<h.hy+h.hh){ blocked=true; break; } }
+    if(Math.hypot(x+0.5-castle.x,y+0.5-castle.y)<4) continue;
+    if(!blocked) far.push({x:x+0.5,y:y+0.5,d});
+  }
+  far.sort((a,b)=>b.d-a.d);
+  const key=far[0]||{x:40.5,y:40.5};
+  const st=far[Math.floor(far.length*0.3)]||{x:42.5,y:8.5};
+  let s2={x:st.x+2,y:st.y}; if(!(M[Math.floor(s2.y)]&&(M[Math.floor(s2.y)][Math.floor(s2.x)]==='.'||M[Math.floor(s2.y)][Math.floor(s2.x)]==='b'||M[Math.floor(s2.y)][Math.floor(s2.x)]==='r'))) s2={x:st.x,y:st.y+2};
+  const pack={
+    M, sx, sy,
+    levelKey:key, slideLeave:st, slideExplore:s2,
+    props:[{k:'tower',x:tower.x,y:tower.y},{k:'castle',x:castle.x,y:castle.y}],
+    houses, arcades, fences, hills, suburb,
+    _motTower:tower, _motCastle:castle, _motGlass:glass
+  };
+  return pack;
+}
+
+{ const _g=typeof s43GenMotion==='function'?s43GenMotion:null;
+  s43GenMotion=function(seed){ return mot82BuildOutdoor(seed); };
+}
+
+// stash landmarks on enter / gen
+{ const _zg=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg) brGenZone=function(id, seed){
+    const pack=_zg(id, seed);
+    if(id==='motion'&&pack){
+      if(BR){
+        BR._motHouses=pack.houses||[];
+        BR._motTower=pack._motTower;
+        BR._motCastle=pack._motCastle;
+        BR._motGlass=pack._motGlass;
+        BR._motFences=pack.fences||[];
+        BR._motHills=pack.hills||[];
+        BR._motArcades=pack.arcades||[];
+        BR._motSuburb=pack.suburb||[];
+        BR._motOut=null;
+      }
+    }
+    return pack;
+  };
+}
+
+// ---------- interiors ----------
+function mot82MkMap(n, fill){
+  // maps must be BR_N square so the minimap / raycaster never index off the edge
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); }
+  if(fill) for(let y=1;y<n-1;y++) for(let x=1;x<n-1;x++) M[y][x]=fill;
+  return M;
+}
+function mot82HouseInterior(v){
+  const n=16, M=mot82MkMap(n,'#');
+  for(let y=4;y<=11;y++) for(let x=4;x<=11;x++) M[y][x]='.';
+  for(let y=4;y<=11;y++){ M[y][4]='y'; M[y][11]='y'; }
+  for(let x=4;x<=11;x++){ M[4][x]='y'; M[11][x]='y'; }
+  M[11][7]='.'; M[11][8]='.'; // south door
+  const props=v?
+    [{k:'table',x:8.0,y:7.5},{k:'chair',x:7.2,y:7.5},{k:'chair',x:8.8,y:7.5},{k:'lamp',x:6.0,y:6.0},{k:'bed',x:6.3,y:9.2}]:
+    [{k:'table',x:7.5,y:7.0},{k:'chair',x:6.7,y:7.0},{k:'couch',x:9.3,y:6.5},{k:'lamp',x:9.5,y:9.2},{k:'shelf',x:6.0,y:5.5}];
+  return {M,n, sx:8.0, sy:10.2, sa:-Math.PI/2, door:{x:8.0,y:11.0}, kind:'house', var:v, props, tex:'house'};
+}
+function mot82ArcadeInterior(){
+  const n=22, M=mot82MkMap(n,'#');
+  for(let y=3;y<=18;y++) for(let x=3;x<=18;x++) M[y][x]='.';
+  // red-white stripe path down the middle to a star circle
+  for(let y=8;y<=18;y++){ M[y][10]='r'; M[y][11]='r'; }
+  for(let y=8;y<=11;y++) for(let x=8;x<=13;x++) M[y][x]='b'; // star plaza
+  // porthole pillars (solid)
+  for(const [px,py] of [[6,7],[15,7],[6,14],[15,14]]){
+    M[py][px]='y'; M[py][px+1]='y'; M[py+1][px]='y'; M[py+1][px+1]='y';
+  }
+  for(let x=3;x<=18;x++){ M[3][x]='y'; M[18][x]='y'; }
+  for(let y=3;y<=18;y++){ M[y][3]='y'; M[y][18]='y'; }
+  M[18][10]='.'; M[18][11]='.'; // door
+  const props=[];
+  // arcade cabinets along the sides
+  for(let i=0;i<5;i++){
+    props.push({k:'cabinet',x:5.0,y:6.5+i*2.0});
+    props.push({k:'cabinet',x:16.5,y:6.5+i*2.0});
+  }
+  props.push({k:'star',x:10.5,y:9.5});
+  return {M,n, sx:10.5, sy:16.8, sa:-Math.PI/2, door:{x:10.5,y:18.0}, kind:'arcade', props, tex:'arcade'};
+}
+function mot82CastleInterior(){
+  const n=18, M=mot82MkMap(n,'#');
+  for(let y=4;y<=13;y++) for(let x=4;x<=13;x++) M[y][x]='.';
+  for(let y=4;y<=13;y++){ M[y][4]='y'; M[y][13]='y'; }
+  for(let x=4;x<=13;x++){ M[4][x]='y'; M[13][x]='y'; }
+  M[13][8]='.'; M[13][9]='.';
+  // a couple of inner pillars
+  M[7][7]='y'; M[7][10]='y';
+  const props=[{k:'throne',x:8.5,y:6.5},{k:'lamp',x:6.0,y:6.0},{k:'lamp',x:11.0,y:6.0}];
+  return {M,n, sx:8.5, sy:12.0, sa:-Math.PI/2, door:{x:8.5,y:13.0}, kind:'castle', props, tex:'castle'};
+}
+
+function mot82Enter(b){
+  const S=MCS&&MCS.br; if(!S||!BR||S._motInside) return;
+  const kind=b.enter||b.kind;
+  const inn=kind==='arcade'?mot82ArcadeInterior(): kind==='castle'?mot82CastleInterior(): mot82HouseInterior(b.var||0);
+  S._motInside={kind:inn.kind, outX:S.x, outY:S.y, outA:S.a, doorOut:b.door, b};
+  BR._motOutM=BR.M; BR._motOutT=BR.T;
+  BR.M=inn.M; S.x=inn.sx; S.y=inn.sy; S.a=inn.sa; S._motInn=inn;
+  if(inn.tex==='arcade') BR.T=mot82ArcadeTex();
+  else if(inn.tex==='castle') BR.T=mot82CastleTex();
+  else BR.T=mot82HouseTex();
+  if(typeof brApplyBlueExit==='function') brApplyBlueExit(BR.T);
+  if(typeof beep==='function') beep(520,0.06,'square',0.03);
+  const lines=inn.kind==='arcade'
+    ?['* An abandoned arcade. Checkered floors, candy-colored pillars, green ducts.','* The cabinets still hum, but nobody is playing.']
+    :inn.kind==='castle'
+    ?['* The castle on the glass hill. White walls, red roofs, quiet halls.','* From up here the whole of MOTION is a toy town.','* (You are safe inside at night.)']
+    :['* A little yellow house. The kettle is out, a chair is pushed back.','* Through the window the hills go on and on.','* (You are safe inside at night.)'];
+  if(typeof say==='function') say(lines);
+}
+function mot82Leave(){
+  const S=MCS&&MCS.br; if(!S||!S._motInside||!BR) return;
+  const inn=S._motInside;
+  BR.M=BR._motOutM||BR.M;
+  BR.T=BR._motOutT||BR.T;
+  mot82ApplyOutdoorTex();
+  if(typeof motApplyHouseTex==='function') motApplyHouseTex();
+  S.x=(inn.doorOut&&inn.doorOut.x)||inn.outX;
+  S.y=(inn.doorOut&&inn.doorOut.y)||(inn.outY+0.8);
+  S.a=Math.PI/2; // face out
+  S._motInside=null; S._motInn=null;
+  S._motDoorGrace=0.9;
+  S._motDoorFrom={x:S.x,y:S.y};
+  BR._motOutM=null; BR._motOutT=null;
+  if(dialog) dialog=null;
+  if(typeof beep==='function') beep(360,0.06,'square',0.03);
+}
+
+function mot82NearDoor(x,y){
+  if(mot82Inside()){
+    const inn=MCS.br._motInn; if(!inn||!inn.door) return null;
+    if(Math.hypot(x-inn.door.x,y-inn.door.y)<0.7) return {leave:1};
+    return null;
+  }
+  const list=(BR&&BR._motHouses)||[];
+  for(const h of list){
+    if(!h.enter||!h.door) continue;
+    if(Math.hypot(x-h.door.x,y-h.door.y)<0.7) return h;
+  }
+  const C=BR&&BR._motCastle;
+  if(C&&C.door&&Math.hypot(x-C.door.x,y-C.door.y)<0.85) return C;
+  return null;
+}
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const r=_bu(dt);
+    if(!mot82Z()) return r;
+    const S=MCS&&MCS.br; if(!S||MENU) return r;
+    S._motDoorGrace=Math.max(0,(S._motDoorGrace||0)-dt);
+    const d=mot82NearDoor(S.x,S.y);
+    if(d&&d.leave){ mot82Leave(); return r; }
+    if(d&&d.enter&&!S._motInside){
+      const fr=S._motDoorFrom, same=fr&&Math.hypot(S.x-fr.x,S.y-fr.y)<1.0 && (S._motDoorGrace||0)>0;
+      if(!same){ mot82Enter(d); return r; }
+    }
+    if(pressed.a&&!dialog){
+      const look=mot82NearDoor(S.x+Math.cos(S.a)*0.7, S.y+Math.sin(S.a)*0.7)||d;
+      if(look&&look.leave){ mot82Leave(); return r; }
+      if(look&&look.enter&&!S._motInside){
+        const fr=S._motDoorFrom, same=fr&&Math.hypot(S.x-fr.x,S.y-fr.y)<1.0 && (S._motDoorGrace||0)>0;
+        if(!same){ mot82Enter(look); return r; }
+      }
+    }
+    return r;
+  };
+}
+
+// ---------- sprites ----------
+function mot82Imgs(){
+  if(window.__mot82im) return window.__mot82im;
+  const mk=typeof labTiny==='function'?labTiny:null; if(!mk) return {};
+  const im={};
+  im.tower=mk([
+    '.....wwwwww.....','....w......w....','...w.wwwwww.w...','...w........w...','....w.wwww.w....','....w......w....','.....wwwwww.....','.......ii.......','.......ii.......','.......ii.......','......i..i......','......i..i......','.....i....i.....','....i......i....','...i........i...'
+  ],{w:[236,236,240],i:[210,212,218]});
+  im.house=mk([
+    '......rrrr......','.....rrrrrr.....','....rrrrrrrr....','...rwwwwwwwwr...','..rwwywwywww wr.','..rwwwwwwwwwwr..','..rwwywwywwwwr..','..rwwwwwwwwwwr..','..rwwywwywwdwr..','..rrrrrrrrrrrr..','..bbbbbbbbbbbb..'
+  ].map(s=>s.replace(' wr.','wr..')),{r:[70,55,55],w:[236,220,170],y:[40,50,70],d:[80,50,35],b:[60,70,110]});
+  im.house2=mk([
+    '.....rrrrr.....','....rrrrrrr....','...rwwwwwwwr...','..rwwywwwywwr..','..rwwwwwwwwwr..','..rwwywwwywwr..','..rwwwwwwdwwr..','..rrrrrrrrrrr..','..bbbbbbbbbbb..'
+  ],{r:[80,58,50],w:[240,226,180],y:[40,50,70],d:[80,50,35],b:[50,60,100]});
+  im.arcade=mk([
+    '....pppppppp....','...pyyyyyyyyp...','..pybypypybyyp..','..pyyyyyyyyyyp..','..pybypypybyyp..','..pyyyyyydyyyp..','..pppppppppppp..'
+  ],{p:[240,90,150],y:[255,210,70],b:[70,150,230],d:[40,30,30]});
+  im.castle=mk([
+    '..r..r..r..r..','..rwwrwwrwwr..','rwwwwwwwwwww wr'.replace(' wr','r.'),'rwywwywwywwywr','rwwwwwwwwwwwwr','rwywwywwywwywr','rwwwwwwdwwwwwr','rwwwwwwwwwwwwr','wwwwwwwwwwwwww'
+  ],{r:[180,36,36],w:[240,240,236],y:[40,50,70],d:[90,70,50]});
+  // bigger castle
+  im.castle=mk([
+    '.r.r.....r.r.r.','rrrrr...rrrrrrr','rwwwr...rwwwwwr','rwywr.r.rwywywr','rwwwrrrrrwwwwwr','rwywwwwwwwywywr','rwwwwwwwwwwwwwr','rwywywdywywyw wr'.replace(' wr','r'),'rwwwwwwwwwwwwwr','rwwwwwwwwwwwwwr'
+  ],{r:[190,32,36],w:[242,242,238],y:[36,44,64],d:[80,60,45]});
+  im.fence=mk(['w.w.w.w.w','w.w.w.w.w','wwwwwwwww','w.w.w.w.w','w.w.w.w.w'],{w:[236,236,232]});
+  im.hill=mk(['...ggggg...','..ggggggg..','.ggggggggg.','ggggggggggg'],{g:[70,130,45]});
+  im.cabinet=mk(['kkkkkk','kyyyyk','kybbyk','kyyyyk','kybbyk','kddddk'],{k:[30,24,28],y:[40,40,48],b:[80,220,120],d:[20,16,18]});
+  im.table=mk(['......','.wwww.','.w..w.','.wwww.','..ii..','..ii..'],{w:[160,110,60],i:[100,70,40]});
+  im.chair=mk(['..w..','.www.','..w..','.w.w.'],{w:[140,90,50]});
+  im.lamp=mk(['.yyy.','.ywy.','.www.','..i..','..i..'],{y:[255,220,80],w:[230,220,200],i:[80,70,50]});
+  im.couch=mk(['wwwwww','wyyyww','wwwwww'],{w:[140,50,50],y:[180,80,80]});
+  im.bed=mk(['wwwww','wbbbw','wwwww'],{w:[220,220,210],b:[80,100,160]});
+  im.shelf=mk(['wwwww','w.k.w','w.k.w','wwwww'],{w:[150,100,55],k:[60,40,30]});
+  im.throne=mk(['.r.r.','.www.','.wyw.','.www.','.w.w.'],{r:[180,30,30],w:[230,230,220],y:[220,180,60]});
+  im.star=mk(['..y..','.yyy.','yyyyy','.yyy.','..y..'],{y:[255,230,80]});
+  window.__mot82im=im; return im;
+}
+
+// ---------- original night creatures (similar to the sheet, but different) ----------
+function mot82CritterFrames(){
+  if(window.__mot82cr) return window.__mot82cr;
+  const mk=typeof labTiny==='function'?labTiny:null; if(!mk) return {};
+  const cr={};
+  // Bow Shade — one face, dusty lilac, rust bow (not the multi-face "Anime Freak")
+  cr.bow=mk(['..RRRR..','.RllllR.','.lewwel.','Rl....lR','.RllllR.','..l..l..','.ll..ll.','ll....ll'],
+    {R:[150,70,50],l:[170,150,190],e:[20,16,24],w:[240,236,230]});
+  // Sash Warden — mustard cloak, long teal sleeve (not a dripping pink tentacle)
+  cr.sash=mk(['...mm...','..mmmm..','.m.ee.m.','.mmmmmm.','.mtttmm.','tmt..mm.','tt...m..','t....mm.'],
+    {m:[196,150,50],e:[20,16,12],t:[60,140,130]});
+  // Plush Duke — peach bear, tin crown, button eyes, stitched frown (not a zipper maw)
+  cr.plush=mk(['..yy..','.yccy.','.ceec.','cccccc','.c..c.','.c..c.','cc..cc'],
+    {y:[200,180,70],c:[232,190,150],e:[30,24,20]});
+  // Glove Skip — olive rubber-hose critter, white gloves, pie eyes (not the purple mouse)
+  cr.glove=mk(['...gg...','..gwwg..','.ge..eg.','gggggggg','gWW..WWg','..g..g..','.Wg..gW.','Wg....gW'],
+    {g:[90,120,60],e:[16,16,16],w:[240,240,230],W:[236,236,236]});
+  // Scroll Fox — terracotta stylized fox, rolled map on its back (not the wolf + bow + pal)
+  cr.fox=mk(['t....t..','.ttttt..','.tewet..','.ttttt..','ss.tt...','ss.tt.t.','...t.t..','...t..t.'],
+    {t:[176,86,48],e:[16,12,10],w:[240,230,210],s:[210,200,160]});
+  // Stack Puppet — cream felt body, one head, stiff coat (not the many-headed beast)
+  cr.stack=mk(['..hh..','.heeh.','.hhhh.','.GGGG.','.GnnG.','.GnnG.','.n..n.','nn..nn'],
+    {h:[220,200,160],e:[20,16,14],G:[90,120,90],n:[60,70,55]});
+  // Long Stretch — inspired by the suburb stretcher photo, but teal, not a copy
+  cr.stretch=mk(['......ee......','......hh......','....hhhhhh....','..aa......aa..','aa..........aa','h............h','.....ssss.....','....s....s....','....s....s....','...s......s...'],
+    {e:[230,230,200],h:[40,70,70],a:[30,55,58],s:[28,48,50]});
+  window.__mot82cr=cr; return cr;
+}
+
+// ---------- night: swarm, speed, grins, shelters ----------
+function mot82SpawnNight(){
+  const S=MCS&&MCS.br; if(!S||mot82Inside()) return;
+  if(typeof motSpawnClay==='function') motSpawnClay();
+  const spots=(typeof motFarFloor==='function')?motFarFloor(S.x,S.y,7):[];
+  const kinds=['bow','sash','plush','glove','fox','stack'];
+  const types=[];
+  const n=Math.min(6, Math.max(3, spots.length?6:3));
+  for(let i=0;i<n;i++){
+    const p=spots[Math.floor(i*(spots.length/Math.max(1,n)))]||{x:S.x+10,y:S.y-8};
+    types.push({x:p.x,y:p.y, kind:kinds[i%kinds.length], fr:0, snap:0, melt:0, wait:0.1*i});
+  }
+  // stretcher patrols the suburb road
+  types.push({x:32.5,y:20.5, kind:'stretch', fr:0, snap:0, melt:0, wait:0, stretch:1});
+  S._motTypes=types;
+  if(typeof mcToast==='function') mcToast('* Night falls on MOTION. Get inside. The hills are not safe after dark.',3.0);
+}
+function mot82MeltTypes(){
+  const S=MCS&&MCS.br; if(!S||!S._motTypes) return;
+  for(const c of S._motTypes) c.melt=0.01;
+}
+
+{ const _sp=typeof motSpawnClay==='function'?motSpawnClay:null;
+  // motSpawnClay is still used; we hook the night flip instead
+}
+
+{ const _tick=typeof s43MotionTick==='function'?s43MotionTick:null;
+  if(_tick) s43MotionTick=function(dt){
+    _tick(dt);
+    if(!mot82Z()) return;
+    const S=MCS&&MCS.br; if(!S) return;
+    const night=(typeof motIsNight==='function')?motIsNight():false;
+    // spawn types when clay would have spawned (clock just flipped)
+    if(night && !S._motTypesSaid){ mot82SpawnNight(); S._motTypesSaid=1; }
+    if(!night && S._motTypesSaid){ mot82MeltTypes(); S._motTypesSaid=0; }
+    // boost clay aggression at night (faster snap / longer step) unless we are inside
+    if(night && !mot82Inside()){
+      for(const c of (S._motClay||[])){
+        if(c.melt>0||c.wait>0) continue;
+        // extra half-step so night is highly dangerous
+        const a=Math.atan2(S.y-c.y,S.x-c.x);
+        const step=0.16;
+        const nx=c.x+Math.cos(a)*step, ny=c.y+Math.sin(a)*step;
+        if(typeof brFloor==='function'&&brFloor(brCell(nx,ny))){ c.x=nx; c.y=ny; }
+      }
+    }
+    // step animation types
+    const types=S._motTypes||[];
+    for(const c of types){
+      if(c.melt>0){ c.melt+=dt; continue; }
+      if(c.wait>0){ c.wait-=dt; continue; }
+      if(mot82Inside()) continue; // they do not enter shelters
+      c.snap=(c.snap||0)+dt;
+      const interval=c.stretch?0.10:0.12;
+      if(c.snap<interval) continue;
+      c.snap=0; c.fr=((c.fr||0)+1)%3;
+      const a=Math.atan2(S.y-c.y,S.x-c.x);
+      const step=c.stretch?0.55:0.36;
+      let nx=c.x+Math.cos(a)*step, ny=c.y+Math.sin(a)*step;
+      if(typeof brFloor==='function'&&brFloor(brCell(nx,ny))){ c.x=nx; c.y=ny; }
+    }
+    S._motTypes=types.filter(c=>!(c.melt>0&&c.melt>0.9));
+    if(S._motGrace>0||mot82Inside()||!night) return;
+    for(const c of S._motTypes){
+      if(c.melt>0) continue;
+      const reach=c.stretch?1.05:0.72;
+      if(Math.hypot(c.x-S.x,c.y-S.y)<reach){
+        if(typeof poiKick==='function') poiKick(['* Something from the night caught you.','* You are back at the start of MOTION.','* (Your items are still with you. Try a house, the arcade, or the castle.)']);
+        S._motGrace=2.0;
+        for(const k of S._motTypes){ if(Math.hypot(k.x-S.x,k.y-S.y)<8){ k.x=S.x+10; k.y=S.y-8; } }
+        break;
+      }
+    }
+  };
+}
+
+// more clay at night
+{ const _sc=typeof motSpawnClay==='function'?motSpawnClay:null;
+  if(_sc) motSpawnClay=function(){
+    _sc();
+    const S=MCS&&MCS.br; if(!S) return;
+    const spots=(typeof motFarFloor==='function')?motFarFloor(S.x,S.y,6):[];
+    const extra=Math.min(4, spots.length);
+    S._motClay=S._motClay||[];
+    for(let i=0;i<extra;i++){
+      const p=spots[Math.floor((i+1)*(spots.length/Math.max(1,extra+1)))];
+      if(p) S._motClay.push({x:p.x,y:p.y, fr:i%3, snap:0, melt:0, wait:0.05*i});
+    }
+  };
+}
+
+// ---------- draw ----------
+function mot82DrawOutdoor(){
+  if(!mot82Z()||mot82Inside()) return;
+  const im=mot82Imgs(), blit=(typeof s43Blit==='function')?s43Blit:(typeof brBlitSprite==='function'?((i,x,y,h)=>brBlitSprite(i,x,y,h||0.4,false,false)):null);
+  if(!blit) return;
+  // green hill mounds (behind buildings)
+  for(const h of (BR._motHills||[])) if(im.hill) blit(im.hill, h.x, h.y, Math.min(1.8, 0.7+h.r*0.12), false);
+  // picket fences
+  for(const f of (BR._motFences||[])) if(im.fence) blit(im.fence, f.x, f.y, 0.35, false);
+  // houses / arcades (style43 also blits generic houses; we redraw with better art)
+  for(const h of (BR._motHouses||[])){
+    if(h.kind==='arcade'&&im.arcade) blit(im.arcade, h.x, h.y+0.1, 1.15, false);
+    else blit((h.var?im.house2:im.house)||im.house, h.x, h.y, 1.05, false);
+  }
+  // water tower
+  const tw=BR._motTower; if(tw&&im.tower) blit(im.tower, tw.x, tw.y, 2.15, false);
+  // GIANT castle on the glass hill — landmark, tall enough to see across Motion
+  const C=BR._motCastle; if(C&&im.castle) blit(im.castle, C.x, C.y, 2.8, false);
+}
+
+function mot82DrawGlassHill(){
+  if(!mot82Z()||mot82Inside()||!BR||!BR.img) return;
+  const G=BR._motGlass, S=MCS&&MCS.br; if(!G||!S) return;
+  // reflective dome: a wide cylinder of glass-blue, only the mound silhouette
+  const rad=G.r*0.85, W=BR_W, H=BR_H, buf=BR.img.data;
+  const hz=H/2+(Math.sin(S.bob||0)*1.2);
+  const dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66;
+  const night=(typeof motNight01==='function')?motNight01():0;
+  const fog=(BR._fx&&BR._fx.fogC)||[170,198,224], fogK=(BR._fx&&BR._fx.fogK)||0.042, fl=(BR._fx&&BR._fx.fl)||1;
+  for(let x=0;x<W;x++){
+    const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam;
+    const ox=S.x-G.x, oy=S.y-G.y, a=rx*rx+ry*ry, b=2*(ox*rx+oy*ry), c=ox*ox+oy*oy-rad*rad, disc=b*b-4*a*c;
+    if(disc<0||a===0) continue;
+    let t=(-b-Math.sqrt(disc))/(2*a); if(t<0.4) t=(-b+Math.sqrt(disc))/(2*a);
+    if(t<0.4||t>=(BR.z[x]||1e9)+2) continue;
+    const ix=S.x+rx*t, iy=S.y+ry*t, ang=Math.atan2(iy-G.y,ix-G.x);
+    // a squat dome: shorter than a wall, sitting on the horizon
+    const lh=(H/t)*0.85, y0=hz-lh*0.15;
+    for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){
+      const v=(y-y0)/lh;
+      // sky reflection: blue with soft cloud streaks, darker at night
+      const cloud=(((Math.floor((ang+Math.PI)*8)+Math.floor(v*6))%5)===0);
+      let cr=cloud?210:90, cg=cloud?220:150, cb=cloud?235:210;
+      if(night>0.4){ cr=20+cloud*40; cg=24+cloud*40; cb=50+cloud*50; }
+      const shine=0.75+0.25*Math.max(0,Math.cos(ang-S.a));
+      const f=Math.min(0.9,1-1/(1+t*t*fogK*0.6));
+      const i=(y*W+x)*4;
+      buf[i]=(cr*shine*fl)*(1-f)+fog[0]*f*fl;
+      buf[i+1]=(cg*shine*fl)*(1-f)+fog[1]*f*fl;
+      buf[i+2]=(cb*shine*fl)*(1-f)+fog[2]*f*fl;
+      buf[i+3]=255;
+    }
+  }
+}
+
+function mot82DrawInteriorProps(){
+  if(!mot82Inside()) return;
+  const inn=MCS.br._motInn, im=mot82Imgs(); if(!inn||!inn.props) return;
+  const blit=(typeof s43Blit==='function')?s43Blit:null; if(!blit) return;
+  for(const p of inn.props){
+    const spr=im[p.k]; if(!spr) continue;
+    const hh=p.k==='cabinet'?0.7:p.k==='couch'||p.k==='bed'?0.45:p.k==='throne'?0.7:0.35;
+    blit(spr, p.x, p.y, hh, p.k==='lamp'||p.k==='star');
+  }
+}
+
+function mot82DrawCreatures(){
+  if(!mot82Z()||mot82Inside()) return;
+  const S=MCS&&MCS.br, cr=mot82CritterFrames(); if(!S) return;
+  for(const c of (S._motTypes||[])){
+    const im=cr[c.kind]; if(!im) continue;
+    const hh=c.melt>0?Math.max(0.12,(c.stretch?1.5:0.85)*(1-c.melt/0.9)):(c.stretch?1.6:0.85);
+    if(typeof brBlitSprite==='function') brBlitSprite(im,c.x,c.y,hh,false,!!c.stretch);
+  }
+}
+
+function mot82DrawGrins(){
+  if(!mot82Z()||mot82Inside()||typeof g==='undefined') return;
+  const n=(typeof motNight01==='function')?motNight01():0; if(n<0.35) return;
+  const S=MCS&&MCS.br, t=(S&&S.t)||0;
+  const faces=[
+    {x:0.22,y:0.16,s:0.9},{x:0.48,y:0.10,s:0.7},{x:0.72,y:0.14,s:1.3},
+    {x:0.38,y:0.22,s:0.6},{x:0.86,y:0.20,s:0.7}
+  ];
+  g.save();
+  g.globalAlpha=Math.min(1,(n-0.35)/0.3)*0.95;
+  for(const f of faces){
+    const cx=VW*f.x+Math.sin(t*0.25+f.x)*6, cy=VH*f.y+Math.cos(t*0.2+f.y)*4, sc=28*f.s;
+    // eyes
+    g.fillStyle='#f4f4ea';
+    g.beginPath(); g.ellipse(cx-sc*0.28, cy-sc*0.15, sc*0.22, sc*0.26, 0,0,7); g.fill();
+    g.beginPath(); g.ellipse(cx+sc*0.28, cy-sc*0.15, sc*0.22, sc*0.26, 0,0,7); g.fill();
+    g.fillStyle='#101018';
+    g.beginPath(); g.ellipse(cx-sc*0.28, cy-sc*0.12, sc*0.07, sc*0.09, 0,0,7); g.fill();
+    g.beginPath(); g.ellipse(cx+sc*0.28, cy-sc*0.12, sc*0.07, sc*0.09, 0,0,7); g.fill();
+    // grin of teardrop teeth
+    g.fillStyle='#f4f4ea';
+    const teeth=10;
+    for(let i=0;i<teeth;i++){
+      const u=i/(teeth-1), ang=Math.PI*0.15+u*Math.PI*0.7;
+      const tx=cx+Math.cos(ang)*sc*0.85, ty=cy+Math.sin(ang)*sc*0.55+sc*0.15;
+      g.beginPath(); g.moveTo(tx,ty-sc*0.12); g.lineTo(tx-sc*0.07,ty+sc*0.1); g.lineTo(tx+sc*0.07,ty+sc*0.1); g.closePath(); g.fill();
+    }
+  }
+  g.restore();
+}
+
+{ const _dz=typeof s43DrawZoneProps==='function'?s43DrawZoneProps:null;
+  if(_dz) s43DrawZoneProps=function(){
+    if(mot82Z()&&!mot82Inside()) mot82DrawGlassHill();
+    _dz();
+    if(mot82Z()&&!mot82Inside()) mot82DrawOutdoor();
+    if(mot82Z()&&mot82Inside()) mot82DrawInteriorProps();
+    if(mot82Z()) mot82DrawCreatures();
+  };
+}
+{ const _ov=typeof s43Overlay==='function'?s43Overlay:null;
+  if(_ov) s43Overlay=function(){
+    _ov();
+    mot82DrawGrins();
+    if(!mot82Z()||typeof txt!=='function') return;
+    const S=MCS&&MCS.br; if(!S||dialog||MENU) return;
+    if(mot82Inside()){
+      txt('A: leave', 200, 214, '#ffe14a', 9, 'center');
+    } else {
+      const d=mot82NearDoor(S.x,S.y)||mot82NearDoor(S.x+Math.cos(S.a)*0.7,S.y+Math.sin(S.a)*0.7);
+      if(d&&d.enter){
+        const name=d.enter==='arcade'?'the arcade':d.enter==='castle'?'the castle':'the house';
+        txt('walk in / A: enter '+name, 200, 214, '#ffe14a', 9, 'center');
+      }
+    }
+  };
+}
+
+// enter zone: outdoor tex, clear interior, start day
+{ const _ez=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez) brEnterZone=function(id){
+    const r=_ez(id);
+    const S=MCS&&MCS.br;
+    if(S&&id==='motion'){
+      S._motInside=null; S._motInn=null; S._motTypes=[]; S._motTypesSaid=0;
+      BR._motOutM=null; BR._motOutT=null;
+      mot82ApplyOutdoorTex();
+      if(typeof motApplyHouseTex==='function') motApplyHouseTex();
+    }
+    return r;
+  };
+}
+
+{ const _ht=typeof motApplyHouseTex==='function'?motApplyHouseTex:null;
+  if(_ht) motApplyHouseTex=function(){ if(mot82Inside()) return; return _ht(); };
+}
+
+// interiors are safe; only the hills are hostile at night
+{ const _hs=typeof poiHostile==='function'?poiHostile:null;
+  if(_hs) poiHostile=function(){
+    if(mot82Z()) return !!(!mot82Inside() && typeof motIsNight==='function' && motIsNight());
+    return _hs();
+  };
+}
+
+if(typeof window!=='undefined') window.__MOTION82={
+  inside:mot82Inside, castle:()=>BR&&BR._motCastle, tower:()=>BR&&BR._motTower,
+  houses:()=>((BR&&BR._motHouses)||[]).length, types:()=>((MCS&&MCS.br&&MCS.br._motTypes)||[]).length
+};
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='ede9f5c5ef3d9d8b';
+const GAME_BUILD='db11558469802171';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
