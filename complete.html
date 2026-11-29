@@ -5553,7 +5553,7 @@ function brGen(){ let seed=4242; const rnd=()=>((seed=(seed*16807)%2147483647)/2
   M[2][2]='.'; M[2][3]='.'; M[3][2]='.'; M[3][3]='.';
   return {M,N,key:{x:origKey[0]+0.5,y:origKey[1]+0.5},exit:{x:EX+1,y:ex[1],fx:ex[0]+0.5,fy:ex[1]+0.5},d0,poolKey:poolKey,slideLeave:poolSlideLeave,slideExplore:poolSlideExplore,props:poolProps||[]}; }
 function brCell(x,y){ const r=BR.M[Math.floor(y)]; return r?(r[Math.floor(x)]||'#'):'#'; }
-function brFloor(c){ return c==='.'||c==='~'||c==='t'||(c!==undefined&&c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
+function brFloor(c){ return c==='.'||c==='~'||c==='t'||c==='H'||(c!==undefined&&c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
 function brPool(x,y){ const c=brCell(x,y); if(c==='~'||c==='p'||c==='t'||c==='X') return true; return x>=15.5&&x<BR_OLD&&y<BR_OLD&&c!=='.'&&c!=='y'&&!(c.length===1&&'rkeEnbo'.indexOf(c)>=0); }
 function brPickSpots(){ const N=BR_N, M=BR.M, spots=[];
   const fl=(x,y)=>M[y]&&(M[y][x]==='.'||M[y][x]==='~'||M[y][x]==='t');
@@ -5720,12 +5720,12 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   // fluorescent flicker: rare dips, the whole level breathes with the hum
   let fl=1; const ft=S.t%11, hard=(S.run|0)>=1;
   if(pool){
-    // slightly over-bright, sterile, a hair too clean — never a dark scare dip
-    fl=1.03+0.02*Math.sin((S.t||0)*0.55);
+    // v43: soft hazy bright Poolrooms light, never a dark scare dip
+    fl=1.08+0.03*Math.sin((S.t||0)*0.55);
   } else {
     if(ft>7.0&&ft<7.25&&Math.floor(S.t*30)%3===0) fl=0.45; if(Math.random()<(hard?0.03:0.004)) fl=hard?0.35:0.7; if(hard&&Math.floor(S.t*8)%13===0) fl=0.4;
   }
-  let fogC=pool?[188,210,204]:[118,104,44], fogK=pool?0.058:0.11;
+  let fogC=pool?[200,228,222]:[118,104,44], fogK=pool?0.042:0.11;
   if(BR.zone==='office'){ fogC=[20,18,16]; fogK=0.16; }
   else if(BR.zone==='red'){
     const al=0.5+0.5*Math.sin((S.t||0)*7.4);
@@ -5733,12 +5733,14 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
     fl=(0.78+0.22*al)*flick;
     fogC=[42+36*al, 8, 10]; fogK=0.055+0.018*al;
   }
-  else if(BR.zone==='garage'){ fogC=[50,50,44]; fogK=0.1; }
-  else if(BR.zone==='fields'){ fogC=[140,180,210]; fogK=0.05; }
-  else if(BR.zone==='thalasso'){ fogC=[2,8,18]; fogK=0.05; }
+  else if(BR.zone==='garage'){ fogC=[90,96,98]; fogK=0.055; const flick=((Math.floor((S.t||0)*7)%17)===0)?0.7:1; fl=(0.95+0.08*Math.sin((S.t||0)*9))*flick; }
+  else if(BR.zone==='fields'){ fogC=[214,216,200]; fogK=0.048; fl=1.05; }
+  else if(BR.zone==='motion'){ fogC=[170,198,224]; fogK=0.042; fl=1.05; }
+  else if(BR.zone==='pits'){ fogC=[118,104,44]; fogK=0.09; fl=1.02; }
+  else if(BR.zone==='thalasso'){ fogC=[150,152,154]; fogK=0.095; fl=0.94+0.03*Math.sin((S.t||0)*0.28); }
   else if(BR.zone==='lights'){ fogC=[0,0,0]; fogK=0.32; }
-  else if(BR.zone==='fun'){ fogC=[255,210,230]; fogK=0.04; }
-  else if(BR.zone==='pipe'){ fogC=[36,16,6]; fogK=0.2; }
+  else if(BR.zone==='fun'){ fogC=[255,236,200]; fogK=0.028; fl=1.02+0.02*Math.sin((S.t||0)*0.8); }
+  else if(BR.zone==='pipe'){ fogC=[42,36,30]; fogK=0.085; fl=(0.86+0.08*Math.sin((S.t||0)*1.2))*((((Math.floor((S.t||0)*8)%19)===0)?0.7:1)); }
   else if(BR.zone==='grocery'){
     // calm fluorescent aisles, not a scare flicker
     fl=0.96+0.035*Math.sin((S.t||0)*58);
@@ -5750,10 +5752,17 @@ function brDraw(){ brInit(); const S=MCS.br, W=BR_W, H=BR_H, buf=BR.img.data, TX
   const bob=Math.sin(S.bob||0)*1.2, hz=H/2+bob;
   for(let y=0;y<H;y++){ if(Math.abs(y-hz)<1) continue; const floor=y>hz, rd=(H/2)/Math.abs(y-hz), rx0=dx-px, ry0=dy-py, sx=(2*px)*rd/W, sy=(2*py)*rd/W; let fx=S.x+rd*rx0, fy=S.y+rd*ry0;
     for(let x=0;x<W;x++,fx+=sx,fy+=sy){ const cx=Math.floor(fx), cy=Math.floor(fy), c=(M[cy]&&M[cy][cx])||'#', tx=Math.floor((fx-cx)*16)&15, ty=Math.floor((fy-cy)*16)&15, ti=(ty*16+tx)*4, i=(y*W+x)*4;
-      let t; if(floor){ if(c==='~'){ // water: tiles seen through blue water + moving caustics + reflection of the lights
-          t=TX.pt; const w=Math.sin(fx*5+T*1.6)*Math.sin(fy*4.3-T*1.2), k=0.55; shade(t[ti]*k*0.7+20+w*16,t[ti+1]*k+60+w*18,t[ti+2]*k+90+w*20,rd,i); continue; }
+      let t; if(floor){ if(c==='H'){ const pit=TX.H||TX.c; shade((pit[ti]||8)*0.25,(pit[ti+1]||8)*0.25,(pit[ti+2]||8)*0.25,rd*0.3,i); continue; }
+        if(c==='~'){ // water: tiles seen through blue water + moving caustics + reflection of the lights
+          t=TX.pt; const w=Math.sin(fx*5+T*1.6)*Math.sin(fy*4.3-T*1.2);
+          if(BR.zone==='thalasso'){ const k=0.9; shade(t[ti]*k+6+w*8,t[ti+1]*k+6+w*8,t[ti+2]*k+8+w*8,rd*0.55,i); continue; }
+          const k=0.82; shade(t[ti]*k*0.5+16+w*12,t[ti+1]*k*0.85+100+w*18,t[ti+2]*k*0.7+108+w*16,rd,i); continue; }
         t=(TX.fl&&TX.fl[c])?TX.fl[c]:(c==='~'||c==='t'||((!BR.zone||BR.zone==='home')&&cx>=16&&c!=='.'&&c!=='y'))?TX.pt:TX.c; }
-      else { if(BR.zone&&BR.zone!=='home'){ if((c==='t'||(TX.fl&&TX.fl[c]))&&TX.ihce){ t=TX.ihce; shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; } const lpz=(cx+cy)%5===0; t=lpz&&TX.lp?TX.lp:(TX.ce||TX.pc); shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; }
+      else { if(BR.zone&&BR.zone!=='home'){ if((c==='t'||(TX.fl&&TX.fl[c]))&&TX.ihce){ t=TX.ihce; shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; }
+        if(BR.zone==='thalasso'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.55))); shade(132+u*42,134+u*40,138+u*36,rd*0.28,i); continue; }
+        if(BR.zone==='fields'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.7))); shade(200+u*30, 208+u*28, 214+u*26, rd*0.2, i); continue; }
+        if(BR.zone==='motion'){ const u=Math.max(0,Math.min(1,(hz-y)/(H*0.75))); shade(120+u*90, 170+u*60, 210+u*40, rd*0.22, i); continue; }
+        const lpz=(cx+cy)%5===0; t=lpz&&TX.lp?TX.lp:(TX.ce||TX.pc); shade(t[ti],t[ti+1],t[ti+2],rd,i); continue; }
         const lp=cx<15?((cx%3===1&&cy%3===1)&&tx>1&&tx<14):((cx+cy)%4===0); t=lp?TX.lp:(cx<15?TX.ce:(TX.pcv?TX.pcv[(cx*7+cy*13+((cx*cy)&3))&3]:TX.pc)); if(lp){ buf[i]=255*fl; buf[i+1]=252*fl; buf[i+2]=232*fl; buf[i+3]=255; continue; } }
       shade(t[ti],t[ti+1],t[ti+2],rd,i); } }
   for(let x=0;x<W;x++){ const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam; let mx=Math.floor(S.x), my=Math.floor(S.y);
@@ -5799,7 +5808,7 @@ function brAudioStart(){ if(!AC||BRAU) return; try{ const t=AC.currentTime, m=AC
 function brAudioStop(){ if(!BRAU) return; const A=BRAU; BRAU=null; try{ const t=AC.currentTime; A.m.gain.cancelScheduledValues(t); A.m.gain.setValueAtTime(A.m.gain.value,t); A.m.gain.linearRampToValueAtTime(0,t+0.4); setTimeout(()=>{ for(const n of A.nodes) try{ n.stop(); }catch(e){} try{ A.m.disconnect(); }catch(e){} },600); }catch(e){} }
 function brTone(f,dur,vol,type,dest){ const t=AC.currentTime, o=AC.createOscillator(), gn=AC.createGain(); o.type=type||'sine'; o.frequency.value=f; gn.gain.setValueAtTime(0.0001,t); gn.gain.linearRampToValueAtTime(vol,t+0.04); gn.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(gn); gn.connect(dest||BRAU.dry); o.start(t); o.stop(t+dur+0.05); }
 function brStep(wet){ if(!AC||!BRAU) return; const A=BRAU, t=AC.currentTime, s=AC.createBufferSource(); s.buffer=A.nb; const f=AC.createBiquadFilter(); f.type=wet?'bandpass':'lowpass'; f.frequency.value=wet?900+Math.random()*500:260; f.Q.value=wet?1.5:0.7; const gn=AC.createGain(); gn.gain.setValueAtTime(0.0001,t); gn.gain.linearRampToValueAtTime(wet?0.16:0.07,t+0.02); gn.gain.exponentialRampToValueAtTime(0.0001,t+(wet?0.35:0.12)); s.connect(f); f.connect(gn); gn.connect(A.dry); s.start(t,Math.random()); s.stop(t+0.4); }
-function brAudioTick(){ if(!AC) return; if(!BRAU) brAudioStart(); const A=BRAU; if(!A||!MCS.br) return; A.last=performance.now(); const t=AC.currentTime, pool=brPool(MCS.br.x,MCS.br.y);
+function brAudioTick(){ if(!AC) return; if(!MCS||!MCS.br){ if(BRAU) brAudioStop(); return; } if(!BRAU) brAudioStart(); const A=BRAU; if(!A||!MCS.br) return; A.last=performance.now(); const t=AC.currentTime, pool=brPool(MCS.br.x,MCS.br.y);
   if(pool!==A.pool){ A.pool=pool; A.wet.gain.setTargetAtTime(pool?0.95:0.3,t,0.8); A.dry.gain.setTargetAtTime(pool?0.55:0.8,t,0.8); A.hg.gain.setTargetAtTime(pool?0.007:0.018,t,0.8); A.lp.frequency.setTargetAtTime(pool?520:300,t,1.2); }
   if(dialog) return;
   if(t>A.next){ A.next=t+(pool?5:7)+Math.random()*7; const f=[146.8,174.6,207.7,220,261.6,311.1][Math.floor(Math.random()*6)]*(Math.random()<0.3?2:1); brTone(f,pool?4:2.6,pool?0.05:0.035,'sine',A.rv); if(Math.random()<0.5) setTimeout(()=>BRAU&&brTone(f*1.498,3,0.025,'triangle',BRAU.rv),700); }   // sparse far-away tones
@@ -9074,8 +9083,8 @@ function mcTravelList(){
     list.push({k:'ch', ch:i, name:(i===0?'CH0  ':'CH'+i+'  ')+((MC_CH[i]&&MC_CH[i].title)||('CHAPTER '+i))});
   if(MCS.visited&&MCS.visited.br) list.push({k:'br', name:'THE BACKROOMS'});
   const zones=MCS.visited&&MCS.visited.zones||{};
-  const order=['pool','office','red','garage','fields','thalasso','lights','fun','pipe','grocery'];
-  const names={pool:'THE POOLROOMS',office:'THE OFFICES',red:'THE RED HALLS',garage:'THE GARAGE',fields:'THE FIELDS',thalasso:'THALASSOPHOBIA',lights:'LIGHTS OUT',fun:'LEVEL FUN',pipe:'PIPE DREAMS',grocery:'THE ENDLESS GROCERY STORE'};
+  const order=['pool','office','red','garage','fields','thalasso','lights','fun','pipe','grocery','motion','pits'];
+  const names={pool:'THE POOLROOMS',office:'THE OFFICES',red:'THE RED HALLS',garage:'THE GARAGE',fields:'THE FIELDS',thalasso:'THALASSOPHOBIA',lights:'LIGHTS OUT',fun:'LEVEL FUN',pipe:'PIPE DREAMS',grocery:'THE ENDLESS GROCERY STORE',motion:'MOTION',pits:'THE PITS'};
   for(const id of order) if(zones[id]) list.push({k:'zone', id, name:names[id]||id.toUpperCase()});
   return list;
 }
@@ -12444,12 +12453,1007 @@ if(ADMIN_NOCLIP_ENABLED){
   if(document.body) adminNcMakeBtn(); else window.addEventListener('DOMContentLoaded',adminNcMakeBtn);
 }
 
+// ======================= v43: Backrooms restyles + MOTION + THE PITS =======================
+// A Poolrooms  B Red Halls  C Thalassophobia (big safe lighthouse, no "looked too long")
+// D Pipe Dreams  E Level Fun  F The Garage  G The Fields  (Lights Out too)
+// H MOTION (new)  J THE PITS (new; holes drop you into another level, never death)
+function s43mk(fn){ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255; } return a; }
+function s43rnd(s0){ let s=s0||1; return ()=>((s=(s*16807)%2147483647)/2147483647); }
+
+(function s43Register(){
+  if(typeof BR_LEVELS!=='undefined'){
+    if(!BR_LEVELS.some(z=>z.id==='motion')) BR_LEVELS.push({id:'motion',name:'MOTION',safe:false});
+    if(!BR_LEVELS.some(z=>z.id==='pits')) BR_LEVELS.push({id:'pits',name:'THE PITS',safe:true});
+  }
+  if(typeof BR_EXPLORE!=='undefined'){
+    if(!BR_EXPLORE.includes('motion')) BR_EXPLORE.push('motion');
+    if(!BR_EXPLORE.includes('pits')) BR_EXPLORE.push('pits');
+  }
+})();
+
+function s43Z(){ return (typeof brZoneId==='function'?brZoneId():((BR&&BR.zone)||'home')); }
+
+// ---------- TEXTURES ----------
+function s43PoolTiles(T){
+  const r=s43rnd(9);
+  const tile=(x,y,dirt)=>{
+    const gx=x%4===0, gy=y%4===0, grout=gx||gy;
+    let c=[236-dirt*8, 238-dirt*10, 232-dirt*6];
+    if((x+y)%11===0){ c[0]-=8; c[1]-=10; c[2]-=6; }          // subtle yellowing
+    if(grout) c=[188-dirt*6, 194-dirt*8, 186-dirt*6];         // fine light grout, not heavy mold
+    return [Math.max(0,c[0]),Math.max(0,c[1]),Math.max(0,c[2])];
+  };
+  T.pv=[0,1,2,3].map(v=>s43mk((x,y)=>tile(x,y,(v%3===0)?2:0)));
+  T.p=T.pv[1];
+  T.pt=s43mk((x,y)=>{ const gr=x%4===0||y%4===0; return gr?[160,186,190]:[214,232,236]; }); // clean floor tiles under water
+  T.pcv=[0,1,2,3].map(v=>s43mk((x,y)=>{
+    const d=(v===2)?2:0; const c=tile(x,y,d);
+    if((x*11+v)%13===0&&y>2) return [c[0]-16,c[1]-18,c[2]-10]; // faint drip
+    return c;
+  }));
+  T.pc=T.pcv[1];
+}
+function s43TexRed(T){
+  const r=s43rnd(21);
+  T.y=s43mk((x,y)=>{
+    const n=r()*8;
+    if(y>13) return [40+n,4,6];                               // dark baseboard
+    if(x%5===0) return [90+n,10,12];                          // locker/door seam
+    return [110+n,12,16];
+  });
+  T.c=s43mk((x,y)=>[36,6,8]); T.ce=s43mk((x,y)=>[28,4,6]); T.lp=s43mk((x,y)=>[220,50,50]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexThalasso(T){
+  const r=s43rnd(33);
+  T.y=s43mk((x,y)=>{ const n=r()*8; return [70+n,72+n,74+n]; });          // grey rock
+  T.c=s43mk((x,y)=>{ const plank=y%3===0; const n=r()*10; return plank?[72+n,60+n,48]:[96+n,82+n,64]; }); // weathered dock
+  T.pt=s43mk((x,y)=>{ const w=r()*10; return [90+w,94+w,98+w]; });         // grey water
+  T.ce=s43mk((x,y)=>[150,154,158]); T.lp=s43mk((x,y)=>[180,184,186]);
+  T.p=T.y; T.pc=T.ce;
+  // grey the lighthouse stripes if present
+  T.L=s43mk((x,y)=>{ const band=Math.floor(y/2)%2; return band?[70,72,78]:[210,212,216]; });
+  T.l=s43mk((x,y)=>{ if(x===0||y===0||x===15) return [48,50,52]; return [88,90,94]; });
+}
+function s43TexPipe(T){
+  const r=s43rnd(17);
+  T.y=s43mk((x,y)=>{ const rust=r()*28; const seam=x%6===0; return seam?[30,22,16]:[48+rust,36+rust*0.4,28]; });
+  T.c=s43mk((x,y)=>{ const line=(x>=7&&x<=8); const n=r()*8; return line?[150+n,120,28]:[70+n,66,60]; }); // faded yellow mid line
+  T.ce=s43mk((x,y)=>{ const pipe=(y%5===0||y%5===1); return pipe?[40,38,36]:[22,20,18]; });
+  T.lp=s43mk((x,y)=>[80,70,40]); T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexFun(T){
+  const r=s43rnd(5);
+  T.y=s43mk((x,y)=>{
+    if(y>=13){ const t=(Math.floor(x/2)+Math.floor(y/2))%2; return t?[236,236,230]:[210,210,204]; } // white tile baseboard
+    return [255, 230+r()*6, 140];                               // pale yellow
+  });
+  T.c=s43mk((x,y)=>{                                           // red carpet, colorful shapes
+    const n=r()*10; let c=[170+n,28,32];
+    if(((x*3+y*5)%11)===0) c=[40,90,200];
+    if(((x*5+y*3)%13)===0) c=[230,180,40];
+    if(((x+y*2)%9)===0) c=[40,150,70];
+    if(y%4===0||x%7===0) c=[c[0]*0.85,c[1],c[2]];
+    return c;
+  });
+  T.ce=s43mk((x,y)=>[255,248,220]); T.lp=s43mk((x,y)=>[255,255,230]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexGarage(T){
+  const r=s43rnd(27);
+  T.y=s43mk((x,y)=>{
+    if(y>12){ const hz=Math.floor((15-y)/2)%2; return hz?[210,180,30]:[16,16,14]; } // hazard stripe base
+    const n=r()*10; return [70+n,72+n,74+n];
+  });
+  T.c=s43mk((x,y)=>{
+    const n=r()*8; let c=[80+n,82+n,84+n];
+    if(y===4||y===11) c=[230,230,220];                         // parking lines
+    if((x+y*3)%17===0) c=[50,55,58];                           // puddle
+    return c;
+  });
+  T.ce=s43mk((x,y)=>{ const pipe=y===6||y===7; return pipe?[40,42,44]:[48,50,52]; });
+  T.lp=s43mk((x,y)=>[220,220,200]); T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexFields(T){
+  const r=s43rnd(11);
+  T.y=s43mk((x,y)=>{ const n=r()*16; return [150+n,140+n*0.6,50+n*0.3]; }); // wheat walls (crop clumps)
+  T.c=s43mk((x,y)=>{ const n=r()*18; const row=y%3; return row===0?[160+n,140,40]:[120+n,130,36]; });
+  T.ce=s43mk((x,y)=>[210,220,230]); T.lp=s43mk((x,y)=>[255,250,230]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexLights(T){
+  T.y=s43mk((x,y)=>[6,6,8]); T.c=s43mk((x,y)=>[4,4,6]); T.ce=s43mk((x,y)=>[1,1,2]);
+  T.lp=s43mk((x,y)=>[20,20,24]); T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexMotion(T){
+  const r=s43rnd(15);
+  T.y=s43mk((x,y)=>{                                          // cream house siding / wrong windows
+    if(x===0||x===15||y===0) return [90,80,70];
+    if(y>=3&&y<=6&&((x>=3&&x<=6)||(x>=9&&x<=12))) return [30,40,55]; // windows
+    return [235, 224, 190];
+  });
+  T.c=s43mk((x,y)=>{ const n=r()*14; return [70+n,120+n*0.4,40]; }); // grass
+  T.ce=s43mk((x,y)=>[130,180,230]); T.lp=s43mk((x,y)=>[255,250,220]);
+  T.p=T.y; T.pt=T.c; T.pc=T.ce;
+}
+function s43TexPits(T){
+  const r=s43rnd(7);
+  T.y=s43mk((x,y)=>{ const st=(x%4===0)?-10:0, n=r()*8; return [210+st+n, 190+st+n, 110+st*0.5+n]; }); // yellow wallpaper
+  T.c=s43mk((x,y)=>{ const n=r()*10; return [196+n, 176+n*0.7, 140]; }); // beige carpet
+  T.H=s43mk((x,y)=>{                                           // black pit, rim
+    if(x===0||y===0||x===15||y===15) return [70,60,40];
+    const d=Math.min(x,15-x,y,15-y);
+    return d<2?[20,16,12]:[4,4,4];
+  });
+  T.ce=s43mk((x,y)=>{ const g=x%8===0||y%8===0; return g?[160,150,110]:[220,210,170]; });
+  T.lp=s43mk((x,y)=>{ const e=x<1||x>14||y<3||y>12; return e?[160,150,110]:[255,255,236]; });
+  T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y;
+  return T;
+}
+
+{ const _tex=typeof brTex==='function'?brTex:null;
+  if(_tex) brTex=function(){ const T=_tex(); s43PoolTiles(T); const tmp=s43TexPits({}); if(tmp&&tmp.H) T.H=tmp.H; return T; };
+}
+{ const _zt=typeof brZoneTex==='function'?brZoneTex:null;
+  if(_zt) brZoneTex=function(id){
+    const T=_zt(id)||{};
+    if(id==='red') s43TexRed(T);
+    else if(id==='thalasso') s43TexThalasso(T);
+    else if(id==='pipe') s43TexPipe(T);
+    else if(id==='fun') s43TexFun(T);
+    else if(id==='garage') s43TexGarage(T);
+    else if(id==='fields') s43TexFields(T);
+    else if(id==='lights') s43TexLights(T);
+    else if(id==='motion') s43TexMotion(T);
+    else if(id==='pits') s43TexPits(T);
+    return T;
+  };
+}
+
+// ---------- GENERATORS ----------
+function s43WalkFill(M,N,fl){
+  const d=new Array(N*N).fill(-1), q=[];
+  for(let y=1;y<N-1;y++) for(let x=1;x<N-1;x++) if(M[y][x]===fl){ q.push([x,y]); d[y*N+x]=0; break; }
+  if(!q.length) return d;
+  d[q[0][1]*N+q[0][0]]=0;
+  for(let h=0;h<q.length;h++){ const [x,y]=q[h];
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+a,ny=y+b; if(nx>0&&ny>0&&nx<N-1&&ny<N-1&&M[ny][nx]===fl&&d[ny*N+nx]<0){ d[ny*N+nx]=d[y*N+x]+1; q.push([nx,ny]); } } }
+  return d;
+}
+function s43FarOn(M,N,fl,sx,sy,avoid){
+  const d=s43WalkFill(M,N,fl); let best=[sx,sy], bd=-1;
+  for(let y=2;y<N-2;y++) for(let x=2;x<N-2;x++) if(M[y][x]===fl&&d[y*N+x]>bd){
+    if(avoid&&avoid.some(p=>Math.hypot(p[0]-x,p[1]-y)<3)) continue;
+    bd=d[y*N+x]; best=[x,y];
+  }
+  return best;
+}
+
+function s43GenMotion(seed){
+  let s=seed||4242; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); }
+  const ox=2,oy=2,W=41,H=41;
+  for(let y=oy;y<oy+H&&y<N-1;y++) for(let x=ox;x<ox+W&&x<N-1;x++) M[y][x]='.';
+  const houses=[];
+  // scattered slightly-wrong houses (wall clusters with a door gap)
+  for(let k=0;k<14;k++){
+    const hx=ox+3+Math.floor(rnd()*(W-10)), hy=oy+3+Math.floor(rnd()*(H-10));
+    const hw=3+Math.floor(rnd()*2), hh=3+Math.floor(rnd()*2);
+    if(hx<4&&hy<4) continue;
+    for(let y=hy;y<hy+hh;y++) for(let x=hx;x<hx+hw;x++) if(M[y]) M[y][x]='y';
+    const doorx=hx+1, doory=hy+hh-1;
+    if(M[doory]) M[doory][doorx]='.';
+    houses.push({x:hx+hw/2,y:hy,hx,hy,hw,hh,ph:rnd()*6, homeX:hx, homeY:hy});
+  }
+  // start pad
+  for(let y=oy+1;y<=oy+4;y++) for(let x=ox+1;x<=ox+5;x++) M[y][x]='.';
+  const key=s43FarOn(M,N,'.',ox+2,oy+2,[[ox+2,oy+2]]);
+  const st=s43FarOn(M,N,'.',ox+2,oy+2,[key]);
+  let s2=[st[0]+2,st[1]]; if(!(M[s2[1]]&&M[s2[1]][s2[0]]==='.')) s2=[st[0],st[1]+2];
+  if(M[s2[1]]) M[s2[1]][s2[0]]='.';
+  if(M[key[1]]) M[key[1]][key[0]]='.';
+  const props=[{k:'tower',x:ox+W*0.55,y:oy+H*0.35},{k:'fence',x:ox+8,y:oy+10}];
+  return {M,sx:ox+2.5,sy:oy+2.5,levelKey:{x:key[0]+0.5,y:key[1]+0.5},slideLeave:{x:st[0]+0.5,y:st[1]+0.5},slideExplore:{x:s2[0]+0.5,y:s2[1]+0.5},props,houses};
+}
+
+function s43GenPits(seed){
+  let s=seed||4242; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); }
+  const ox=2,oy=2,W=29,H=25;
+  for(let y=oy;y<oy+H&&y<N-1;y++) for(let x=ox;x<ox+W&&x<N-1;x++) M[y][x]='y';
+  for(let y=oy+1;y<oy+H-1;y++) for(let x=ox+1;x<ox+W-1;x++) M[y][x]='.';
+  // yellow pillars like the photo
+  for(const [px,py] of [[ox+8,oy+1],[ox+8,oy+H-4],[ox+W-6,oy+8]]){
+    for(let y=py;y<py+3;y++) for(let x=px;x<px+2;x++) if(M[y]&&x<N-1) M[y][x]='y';
+  }
+  const sx=ox+2, sy=oy+2;
+  for(let y=sy;y<=sy+2;y++) for(let x=sx;x<=sx+3;x++) M[y][x]='.';
+  // grid of missing tiles with walkable rims (every other cell), keep paths
+  for(let y=oy+5;y<oy+H-4;y+=2) for(let x=ox+4;x<ox+W-4;x+=2){
+    if(Math.hypot(x-sx,y-sy)<5) continue;
+    if(M[y]&&M[y][x]==='.') M[y][x]='H';
+  }
+  function reach(tx,ty){
+    const seen=new Uint8Array(N*N), q=[[sx,sy]]; seen[sy*N+sx]=1;
+    for(let i=0;i<q.length;i++){ const [x,y]=q[i]; if(x===tx&&y===ty) return true;
+      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+a,ny=y+b; if(!M[ny]||M[ny][nx]!=='.'||seen[ny*N+nx]) continue; seen[ny*N+nx]=1; q.push([nx,ny]); } }
+    return false;
+  }
+  const key=s43FarOn(M,N,'.',sx,sy,[[sx,sy]]);
+  if(M[key[1]]) M[key[1]][key[0]]='.';
+  // if a hole blocked the key path, punch a corridor
+  if(!reach(key[0],key[1])){
+    for(let x=sx;x<=key[0];x++) if(M[sy][x]==='H') M[sy][x]='.';
+    for(let y=sy;y<=key[1];y++) if(M[y][key[0]]==='H') M[y][key[0]]='.';
+  }
+  const st=s43FarOn(M,N,'.',sx,sy,[key]);
+  let s2=[st[0]+2,st[1]]; if(!(M[s2[1]]&&M[s2[1]][s2[0]]==='.')) s2=[st[0]-2,st[1]];
+  if(!(M[s2[1]]&&M[s2[1]][s2[0]]==='.')) s2=[st[0],st[1]+2];
+  M[st[1]][st[0]]='.'; if(M[s2[1]]) M[s2[1]][s2[0]]='.';
+  if(!reach(st[0],st[1])){ for(let x=Math.min(sx,st[0]);x<=Math.max(sx,st[0]);x++) if(M[sy][x]==='H') M[sy][x]='.'; }
+  return {M,sx:sx+0.5,sy:sy+0.5,levelKey:{x:key[0]+0.5,y:key[1]+0.5},slideLeave:{x:st[0]+0.5,y:st[1]+0.5},slideExplore:{x:s2[0]+0.5,y:s2[1]+0.5},props:[]};
+}
+
+function s43AddLevel0Holes(pack){
+  const M=pack&&pack.M; if(!M) return;
+  const N=M.length, holes=[];
+  // far yellow-hall spots, never near spawn or the pool door
+  const cands=[];
+  for(let y=6;y<28;y++) for(let x=4;x<13;x++){
+    if(M[y][x]!=='.') continue;
+    if(Math.hypot(x-2.5,y-2.5)<8) continue;
+    if(x>=14&&y>=14&&y<=17) continue;
+    let n=0; for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) if(M[y+b]&&M[y+b][x+a]==='.') n++;
+    if(n>=3) cands.push([x,y]);
+  }
+  // pick a small cluster of 4 holes with rims
+  if(cands.length){
+    const [cx,cy]=cands[Math.floor(cands.length*0.7)]||cands[cands.length-1];
+    for(const [dx,dy] of [[0,0],[2,0],[0,2],[2,2]]){
+      const x=cx+dx, y=cy+dy;
+      if(M[y]&&M[y][x]==='.'&&Math.hypot(x-2.5,y-2.5)>8){ M[y][x]='H'; holes.push({x:x+0.5,y:y+0.5}); }
+    }
+  }
+  pack._level0Holes=holes;
+  if(BR) BR._level0Holes=holes;
+}
+
+function s43FindAtrium(pack){
+  const M=pack&&pack.M; if(!M) return;
+  const N=M.length, OLD=typeof BR_OLD==='number'?BR_OLD:31;
+  let best=null,bs=-1;
+  for(let y=OLD+4;y<N-6;y++) for(let x=OLD+4;x<N-6;x++){
+    if(M[y][x]!=='~') continue;
+    let open=0; for(let yy=y-3;yy<=y+3;yy++) for(let xx=x-3;xx<=x+3;xx++) if(M[yy]&&M[yy][xx]==='~') open++;
+    if(open>bs){ bs=open; best={x:x+0.5,y:y+0.5}; }
+  }
+  // keep off key / slides / likely glubbb water
+  if(best && pack.poolKey && Math.hypot(best.x-pack.poolKey.x,best.y-pack.poolKey.y)<6) best=null;
+  if(best && pack.slideLeave && Math.hypot(best.x-pack.slideLeave.x,best.y-pack.slideLeave.y)<6) best=null;
+  if(best){ pack._atrium=best; if(BR) BR._atrium=best; }
+}
+
+{ const _g=typeof brGen==='function'?brGen:null;
+  if(_g) brGen=function(){ const pack=_g(); s43AddLevel0Holes(pack); s43FindAtrium(pack); return pack; };
+}
+{ const _zg=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg) brGenZone=function(id, seed){
+    if(id==='motion') return s43GenMotion(seed);
+    if(id==='pits') return s43GenPits(seed);
+    const pack=_zg(id, seed);
+    if(id==='thalasso') s43FixThalasso(pack);
+    if(id==='red') s43FixRed(pack);
+    if(id==='fun') s43FixFun(pack);
+    if(id==='pipe') s43FixPipe(pack);
+    if(id==='garage') s43FixGarage(pack);
+    if(id==='fields') s43FixFields(pack);
+    return pack;
+  };
+}
+
+function s43FixThalasso(pack){
+  const L=BR&&BR._lh; if(!L||!pack) return;
+  // spawn INSIDE the lighthouse, ground floor, just inside the west door, facing the door
+  pack.sx=(L.doorX|| (L.x0+1.4))+0.9; pack.sy=L.doorY||(L.y+0);
+  if(pack.sx<L.x0+1.1) pack.sx=L.x0+1.6;
+  // longer weathered dock westward
+  const M=pack.M, ly=Math.floor(L.y);
+  if(M[ly]) for(let x=Math.floor(L.x0)-1; x>=Math.max(3, Math.floor(L.x0)-22); x--){ M[ly][x]='.'; if(M[ly-1]) M[ly-1][x]='.'; if(M[ly+1]&&x%3===0) M[ly+1][x]='.'; }
+  L.big=1;
+}
+
+function s43FixRed(pack){
+  const H=BR&&BR._redHall; if(!H||!pack) return;
+  const props=pack.props||[];
+  // repeating EXIT signs down the hall; the real exit (slides) is green
+  for(let x=H.x0+4; x<H.x1-4; x+=4){
+    props.push({k:'exit',x:x+0.5,y:H.y0+0.12,green:false});
+    if(x%8===0) props.push({k:'exit',x:x+0.5,y:H.y1-0.12,green:false});
+  }
+  props.push({k:'exit',x:(pack.slideLeave&&pack.slideLeave.x)|| (H.x1-2.6), y:H.y0+0.12, green:true});
+  // lockers along both walls, not blocking the weave
+  for(let x=H.x0+5; x<H.x1-6; x+=3.2){
+    props.push({k:'locker',x:x,y:H.y0+0.22,noBlock:true});
+    props.push({k:'locker',x:x+1.4,y:H.y1-0.22,noBlock:true});
+  }
+  pack.props=props; if(BR) BR._redProps=props;
+}
+
+function s43FixFun(pack){
+  const M=pack.M; if(!M) return;
+  pack.props=pack.props||[];
+  // wooden corner benches in a few rooms
+  const N=M.length;
+  for(let y=4;y<N-4;y++) for(let x=4;x<N-4;x++){
+    if(M[y][x]!=='.') continue;
+    const wall=(M[y-1][x]==='y')+(M[y][x-1]==='y');
+    if(wall>=2 && (x+y)%17===0) pack.props.push({k:'bench',x:x+0.5,y:y+0.5});
+  }
+  pack.props.push({k:'mural',kind:'mouse',x:pack.sx+6,y:pack.sy});
+  pack.props.push({k:'mural',kind:'man',x:pack.sx+10,y:pack.sy+2});
+  pack.props.push({k:'mural',kind:'cracker',x:pack.sx+8,y:pack.sy+8});
+  pack.props.push({k:'mural',kind:'bird',x:pack.sx+14,y:pack.sy+4});
+}
+
+function s43FixPipe(pack){
+  pack.props=pack.props||[];
+  const M=pack.M, N=M.length;
+  for(let y=3;y<N-3;y+=5) for(let x=3;x<N-3;x+=7){
+    if(M[y]&&M[y][x]==='.') pack.props.push({k:'boiler',x:x+0.5,y:y+0.5});
+  }
+}
+
+function s43FixGarage(pack){
+  pack.props=pack.props||[];
+  const M=pack.M, N=M.length;
+  let n=0;
+  for(let y=4;y<N-4;y+=4) for(let x=5;x<N-4;x+=5){
+    if(M[y]&&M[y][x]==='.'){ pack.props.push({k:'stopper',x:x+0.5,y:y+0.5}); n++; if(n>=40) break; }
+  }
+  pack.props.push({k:'zoneA',x:(pack.sx||6)+12,y:(pack.sy||6)+2});
+}
+
+function s43FixFields(pack){
+  pack.props=pack.props||[];
+  const M=pack.M, N=M&&M.length||0;
+  let best=null, bd=-1;
+  const sx=pack.sx||6, sy=pack.sy||6;
+  for(let y=3;y<N-3;y++) for(let x=3;x<N-3;x++){
+    if(!M[y]||M[y][x]!=='.') continue;
+    if(typeof houseIn==='function'&&houseIn(x+0.5,y+0.5)) continue;
+    const d=Math.hypot(x-sx,y-sy);
+    if(d>12&&d<36&&d>bd){ bd=d; best=[x+0.5,y+0.5]; }
+  }
+  pack.props.push({k:'pylon',x:(best&&best[0])||(sx+18),y:(best&&best[1])||(sy+16)});
+}
+
+// after enter: face the lighthouse door, start inside
+{ const _ez=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez) brEnterZone=function(id){
+    const r=_ez(id);
+    const S=MCS&&MCS.br;
+    if(S&&id==='thalasso'&&typeof lhIn==='function'){
+      const L=BR&&BR._lh;
+      if(L){ S.x=L.x0+1.7; S.y=L.doorY|| (L.y0+(L.y1-L.y0)/2); S.a=Math.PI; } // face west door
+      // clear the "looked too long" still entity so it can never fire here
+      if(S.poi) S.poi.still=null;
+    }
+    if(S&&id==='pits'){ S._pitGrace=1.2; }
+    if(S&&id==='motion'){ S._motGrace=1.4; }
+    return r;
+  };
+}
+
+// ---------- SAFETY: lighthouse is a safe zone; no "you looked too long" in Thalassophobia ----------
+{ const _still=typeof poiStillTick==='function'?poiStillTick:null;
+  if(_still) poiStillTick=function(dt){ if(s43Z()==='thalasso') return; return _still(dt); };
+}
+{ const _swipe=typeof poiFigSwipe==='function'?poiFigSwipe:null;
+  if(_swipe) poiFigSwipe=function(){
+    const S=MCS&&MCS.br;
+    if(S&&typeof lhIn==='function'&&lhIn(S.x,S.y)) return;
+    return _swipe();
+  };
+}
+{ const _fig=typeof poiFigTick==='function'?poiFigTick:null;
+  if(_fig) poiFigTick=function(dt){
+    const S=MCS&&MCS.br;
+    if(S&&typeof lhIn==='function'&&lhIn(S.x,S.y)){
+      const F=S.poi&&S.poi.fig; if(F){ if(Math.hypot(F.x-S.x,F.y-S.y)<12){ F.x=S.x-20; F.y=S.y-10; F.mode='lurk'; } }
+      return;
+    }
+    return _fig(dt);
+  };
+}
+{ const _scare=typeof poiScareTick==='function'?poiScareTick:null;
+  if(_scare) poiScareTick=function(dt){
+    const S=MCS&&MCS.br;
+    if(S&&s43Z()==='thalasso'&&typeof lhIn==='function'&&lhIn(S.x,S.y)) return;
+    // never let a leftover "looked too long" kick fire in thalasso
+    if(S&&s43Z()==='thalasso'&&S.poiJS&&S.poiJS.kind==='still'){ S.poiJS=null; return; }
+    return _scare(dt);
+  };
+}
+
+// ---------- TICK: pits fall, motion shift, atrium collision ----------
+function s43InView(wx,wy){
+  const S=MCS&&MCS.br; if(!S) return false;
+  const dx=wx-S.x, dy=wy-S.y, d=Math.hypot(dx,dy); if(d<0.2) return true;
+  const fx=Math.cos(S.a), fy=Math.sin(S.a);
+  return (dx*fx+dy*fy)/d>0.25;
+}
+
+function s43PitTick(dt){
+  const S=MCS&&MCS.br; if(!S||!BR||S.slideAnim||dialog||MENU||MCS.cut) return;
+  const c0=typeof brCell==='function'?brCell(S.x,S.y):'.';
+  if(!S._pitNudged){
+    S._pitNudged=1;
+    if(c0==='H'){
+      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+        if(typeof brCell==='function'&&brCell(S.x+a,S.y+b)!=='H'&&typeof brFloor==='function'&&brFloor(brCell(S.x+a,S.y+b))){ S.x+=a; S.y+=b; break; }
+      }
+      S._pitGrace=1.5; return;
+    }
+  }
+  S._pitGrace=Math.max(0,(S._pitGrace||0)-dt);
+  if(S._pitGrace>0) return;
+  const c=typeof brCell==='function'?brCell(S.x,S.y):'.';
+  if(c!=='H') return;
+  const z=s43Z();
+  // falling is a transfer, never a death or a soft lock
+  S._pitGrace=2.5;
+  if(typeof beep==='function'){ beep(180,0.2,'sine',0.06); setTimeout(()=>beep(90,0.3,'sine',0.05),180); }
+  if(z==='pits'){
+    if(typeof brEnterZone==='function') brEnterZone('office');
+    if(typeof say==='function') say(['* The floor is gone. You drop into the dark...','* ...and land in THE OFFICES.','* (You are okay. Your items are still with you.)']);
+  } else {
+    if(typeof brEnterZone==='function') brEnterZone('pits');
+    if(typeof say==='function') say(['* The carpet tile was missing. You fall...','* ...and land in THE PITS. Watch your step.','* (You are okay. Your items are still with you.)']);
+  }
+}
+
+function s43MotionTick(dt){
+  if(s43Z()!=='motion') return;
+  const S=MCS&&MCS.br; if(!S||dialog||MENU||S.slideAnim) return;
+  S._motGrace=Math.max(0,(S._motGrace||0)-dt);
+  const houses=(BR&&BR._motHouses)||[];
+  for(const h of houses){
+    if(s43InView(h.x,h.y)) continue;
+    // things subtly move or shift when you aren't looking
+    if(Math.random()<0.015){ h.x+=(Math.random()-0.5)*0.35; h.y+=(Math.random()-0.5)*0.25; }
+  }
+  // a shy silhouette that only creeps closer when you look away
+  if(!S._motShade){ S._motShade={x:S.x+8,y:S.y+6,t:0}; }
+  const sh=S._motShade;
+  if(S._motGrace>0) return;
+  if(!s43InView(sh.x,sh.y)){
+    const a=Math.atan2(S.y-sh.y,S.x-sh.x);
+    sh.x+=Math.cos(a)*0.7*dt; sh.y+=Math.sin(a)*0.7*dt;
+  }
+  if(Math.hypot(sh.x-S.x,sh.y-S.y)<0.7){
+    if(typeof poiKick==='function') poiKick(['* Something moved when you were not looking.','* You are back at the start of MOTION.','* (Your items are still with you.)']);
+    S._motShade={x:S.x+10,y:S.y-8,t:0}; S._motGrace=1.6;
+  }
+}
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const S=MCS&&MCS.br, ox=S&&S.x, oy=S&&S.y;
+    const r=_bu(dt);
+    const S2=MCS&&MCS.br;
+    if(S2){
+      s43PitTick(dt||0.016);
+      s43MotionTick(dt||0.016);
+      // atrium pillar collision (visual-only pillar should still block)
+      const A=BR&&BR._atrium;
+      if(A&&(!BR.zone||BR.zone==='home')&&typeof brPool==='function'&&brPool(S2.x,S2.y)){
+        if(Math.hypot(S2.x-A.x,S2.y-A.y)<0.85){
+          if(ox!=null&&Math.hypot(ox-A.x,oy-A.y)>=0.85){ S2.x=ox; S2.y=oy; }
+          else { const a=Math.atan2(S2.y-A.y,S2.x-A.x); S2.x=A.x+Math.cos(a)*0.9; S2.y=A.y+Math.sin(a)*0.9; }
+        }
+      }
+    }
+    return r;
+  };
+}
+
+// ---------- DRAW ----------
+function s43Imgs(){
+  if(BR&&BR._s43im) return BR._s43im;
+  const mk=typeof labTiny==='function'?labTiny:null; if(!mk) return {};
+  const im={};
+  im.exitR=mk(['yyyyyyyy','yWWWWWWy','yWrrrrWy','yWrrrrWy','yWWWWWWy','yyyyyyyy'],{y:[20,0,0],W:[255,40,40],r:[80,0,0]});
+  im.exitG=mk(['yyyyyyyy','yWWWWWWy','yWggggWy','yWggggWy','yWWWWWWy','yyyyyyyy'],{y:[0,20,0],W:[40,255,80],r:[0,80,0],g:[10,80,20]});
+  im.locker=mk(['kkkkkk','kwwwwk','kwwkwk','kwwwwk','kwwkwk','kwwwwk','kkkkkk'],{k:[80,10,12],w:[120,20,24]});
+  im.boiler=mk(['..kkkk..','.kggggk.','.kgkkgk.','kggggggk','kggkkggk','.kkkkkk.'],{k:[20,16,14],g:[70,60,50]});
+  im.stop=mk(['yyyyyyyy','kkkkkkkk','yyyyyyyy','kkkkkkkk'],{y:[220,190,30],k:[16,16,14]});
+  im.bench=mk(['..........','bbbbbbbbbb','bwwwwwwwwb','bbbbbbbbbb','.kk.....kk'],{b:[140,90,40],w:[190,140,80],k:[40,24,12]});
+  im.tower=mk(['..wwww..','.w....w.','w.wwww.w','w......w','.w.ww.w.','.w....w.','..wwww..','...ww...','...ww...','...ww...'],{w:[200,200,210]});
+  im.pylon=mk(['...kk...','..kwwk..','.k....k.','k.k..k.k','kkkkkkkk','..k..k..','..k..k..','..k..k..','..k..k..'],{k:[50,52,48],w:[90,92,88]});
+  im.house=mk(['...rrrr...','..rrrrrr..','.rwwwwwwr.','rwwywwywwr','rwwwwwwwwr','rwwywwywwr','rwwwwdwwwr','rrrrrrrrrr'],{r:[90,60,50],w:[235,224,190],y:[30,40,55],d:[60,40,30]});
+  im.shade=mk(['..kkkk..','.k....k.','k......k','k.k..k.k','k......k','.kkkkkk.'],{k:[20,24,18]});
+  im.zone=mk([
+    '....................',
+    'W.W.WWW.W.W.WWW..W.W',
+    'W.W.W.W.WW..W....WWW',
+    'WWW.W.W.W.W.WW...W.W',
+    'W.W.W.W.W.W.W....W.W',
+    'W.W.WWW.W.W.WWW..W.W',
+    '....................'
+  ],{W:[230,210,40]});
+  im.beam=mk(['....w....','...www...','..wwwww..'],{w:[255,255,230]});
+  if(BR) BR._s43im=im; return im;
+}
+
+function s43Blit(im,x,y,hh,glow){ if(im&&typeof brBlitSprite==='function') brBlitSprite(im,x,y,hh||0.4,false,!!glow); }
+
+function s43DrawAtrium(){
+  const A=BR&&BR._atrium, S=MCS&&MCS.br; if(!A||!S||!BR.img) return;
+  if(BR.zone&&BR.zone!=='home') return;
+  if(typeof brPool==='function'&&!brPool(S.x,S.y)&&Math.hypot(S.x-A.x,S.y-A.y)>28) return;
+  const T=BR.T&& (BR.T.p||BR.T.pv&&BR.T.pv[1]); if(!T) return;
+  const W=BR_W, H=BR_H, buf=BR.img.data, hz=H/2+(Math.sin(S.bob||0)*1.2);
+  const dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66, rad=0.85;
+  for(let x=0;x<W;x++){
+    const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam;
+    const ox=S.x-A.x, oy=S.y-A.y, a=rx*rx+ry*ry, b=2*(ox*rx+oy*ry), c=ox*ox+oy*oy-rad*rad, disc=b*b-4*a*c;
+    if(disc<0||a===0) continue;
+    const t=(-b-Math.sqrt(disc))/(2*a); if(t<0.2||t>=BR.z[x]) continue;
+    const ix=S.x+rx*t, iy=S.y+ry*t, ang=Math.atan2(iy-A.y,ix-A.x);
+    const u=Math.floor(((ang/Math.PI)+1)*8)&15, lh=(H/t)*1.15, y0=hz-lh*0.55, dk=0.75+0.25*Math.cos(ang-S.a);
+    for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){
+      const v=Math.floor((y-y0)*16/lh)&15, ti=(v*16+u)*4, i=(y*W+x)*4;
+      buf[i]=T[ti]*dk; buf[i+1]=T[ti+1]*dk; buf[i+2]=T[ti+2]*dk; buf[i+3]=255;
+    }
+    BR.z[x]=t;
+  }
+  // simple spiral steps around the pillar (billboards)
+  const im=s43Imgs();
+  for(let i=0;i<10;i++){
+    const ang=(i/10)*Math.PI*2+(typeof T==='number'?0:0);
+    s43Blit(im.bench||im.stop, A.x+Math.cos(ang)*1.35, A.y+Math.sin(ang)*1.35, 0.18+i*0.03, false);
+  }
+}
+
+function s43DrawLHTower(){
+  if(s43Z()!=='thalasso') return;
+  const L=BR&&BR._lh, S=MCS&&MCS.br; if(!L||!S||(typeof lhIn==='function'&&lhIn(S.x,S.y))) return;
+  const T=BR.T&&BR.T.L; if(!T||!BR.img) return;
+  const W=BR_W, H=BR_H, buf=BR.img.data, hz=H/2, rad=4.45;
+  const dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66;
+  for(let x=0;x<W;x++){
+    const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam;
+    const ox=S.x-L.x, oy=S.y-L.y, a=rx*rx+ry*ry, b=2*(ox*rx+oy*ry), c=ox*ox+oy*oy-rad*rad, disc=b*b-4*a*c;
+    if(disc<0||a===0) continue;
+    const t=(-b-Math.sqrt(disc))/(2*a); if(t<0.25) continue;
+    const ix=S.x+rx*t, iy=S.y+ry*t, ang=Math.atan2(iy-L.y,ix-L.x);
+    const sc=H/t, lh=sc*6.3, y0=hz-sc*5.8, dk=0.9+0.1*Math.cos(ang-S.a);
+    const u=(Math.floor(((ang/Math.PI)+1)*8)+4)&15;
+    for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){
+      const v=Math.floor((y-y0)*16/lh)&15, ti=(v*16+u)*4, i=(y*W+x)*4;
+      buf[i]=T[ti]*dk; buf[i+1]=T[ti+1]*dk; buf[i+2]=T[ti+2]*dk; buf[i+3]=255;
+    }
+    if(t<BR.z[x]) BR.z[x]=t;
+  }
+  // longer beam through the fog
+  const im=s43Imgs();
+  const ca=Math.cos(L.a||0), sa=Math.sin(L.a||0);
+  for(let d=5; d<36; d+=0.7) s43Blit(im.beam, L.x+ca*d, L.y+sa*d, 0.12+d*0.015, true);
+}
+
+function s43DrawZoneProps(){
+  const z=s43Z(), im=s43Imgs(), list=(BR&&BR.props)||[];
+  if(z==='red'){
+    for(const p of list){
+      if(p.k==='exit') s43Blit(p.green?im.exitG:im.exitR, p.x, p.y, p.green?0.42:0.34, true);
+      if(p.k==='locker') s43Blit(im.locker, p.x, p.y, 0.55, false);
+    }
+  }
+  if(z==='pipe'){ for(const p of list) if(p.k==='boiler') s43Blit(im.boiler,p.x,p.y,0.7,false); }
+  if(z==='fun'){ for(const p of list) if(p.k==='bench') s43Blit(im.bench,p.x,p.y,0.32,false); }
+  if(z==='garage'){ for(const p of list){ if(p.k==='stopper') s43Blit(im.stop,p.x,p.y,0.18,false); if(p.k==='zoneA') s43Blit(im.zone,p.x,p.y,0.85,true); } }
+  if(z==='fields'){ for(const p of list) if(p.k==='pylon') s43Blit(im.pylon,p.x,p.y,1.8,false); }
+  if(z==='motion'){
+    const houses=(BR&&BR._motHouses)||[];
+    for(const h of houses) s43Blit(im.house, h.x, h.y, 0.95, false);
+    s43Blit(im.tower, (BR._motTower&&BR._motTower.x)||20, (BR._motTower&&BR._motTower.y)||16, 1.7, false);
+    const sh=MCS.br&&MCS.br._motShade; if(sh) s43Blit(im.shade, sh.x, sh.y, 0.85, false);
+  }
+}
+
+function s43Overlay(){
+  if(typeof g==='undefined') return;
+  const z=s43Z(), S=MCS&&MCS.br; if(!S) return;
+  if(z==='garage'){
+    // occasional VHS chromatic glitch + flicker already in fog
+    if(Math.floor((S.t||0)*0.9)%11===0){
+      g.fillStyle='rgba(255,255,255,0.04)'; g.fillRect(0,(S.t*40)%VH,VW,2);
+      g.globalCompositeOperation='lighter';
+      g.fillStyle='rgba(80,40,255,0.03)'; g.fillRect(1,0,VW,VH);
+      g.fillStyle='rgba(255,40,40,0.03)'; g.fillRect(-1,0,VW,VH);
+      g.globalCompositeOperation='source-over';
+    }
+  }
+  if((!z||z==='home')&&typeof brPool==='function'&&brPool(S.x,S.y)){
+    if(Math.floor((S.t||0)*0.35)%17===0){
+      g.fillStyle='rgba(255,255,255,0.03)'; for(let y=0;y<VH;y+=4) g.fillRect(0,y,VW,1);
+      g.fillStyle='#c44'; g.beginPath(); g.arc(18,16,3,0,7); g.fill();
+      txt('REC',26,12,'#ddd',7);
+    }
+  }
+  if(z==='thalasso' && !(typeof lhIn==='function'&&lhIn(S.x,S.y))){
+    // slow fog drift
+    const o=Math.sin((S.t||0)*0.15)*18;
+    g.fillStyle='rgba(160,164,168,0.08)'; g.fillRect(o,0,VW,VH);
+  }
+  if(z==='fun'){
+    // slightly uncanny: murals are drawn as wall billboards already; a tiny smile flicker
+  }
+  if(z==='red'){
+    const al=0.5+0.5*Math.sin((S.t||0)*6);
+    g.fillStyle='rgba(160,0,0,'+(0.06+0.08*al)+')'; g.fillRect(0,0,VW,VH);
+  }
+}
+
+{ const _props=typeof brDrawPoolProps==='function'?brDrawPoolProps:null;
+  if(_props) brDrawPoolProps=function(){
+    s43DrawAtrium();
+    s43DrawLHTower();
+    _props();
+    s43DrawZoneProps();
+  };
+}
+{ const _bd=typeof brDraw==='function'?brDraw:null;
+  if(_bd) brDraw=function(){
+    const r=_bd.apply(this,arguments);
+    s43Overlay();
+    return r;
+  };
+}
+
+// stash motion houses when the zone is generated / entered
+{ const _ez2=typeof brEnterZone==='function'?brEnterZone:null;
+  if(_ez2) brEnterZone=function(id){
+    const r=_ez2(id);
+    if(id==='motion'&&BR){
+      // recover houses from last gen if stored on pack via props
+      if(!BR._motHouses) BR._motHouses=[];
+    }
+    return r;
+  };
+}
+
+// wrap gen to store houses on BR after enter (brGenZone returns pack, brEnterZone assigns M)
+{ const _zg2=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg2) brGenZone=function(id,seed){
+    const pack=_zg2(id,seed);
+    if(id==='motion'&&pack&&pack.houses){ if(typeof BR!=='undefined'&&BR){ BR._motHouses=pack.houses; BR._motTower={x:pack.props[0]&&pack.props[0].x, y:pack.props[0]&&pack.props[0].y}; } }
+    return pack;
+  };
+}
+
+// murals as simple colored wall decals in Level Fun (billboards)
+{ const _fun=s43DrawZoneProps;
+  s43DrawZoneProps=function(){
+    _fun();
+    if(s43Z()!=='fun') return;
+    const list=(BR&&BR.props)||[];
+    for(const p of list){
+      if(p.k!=='mural') continue;
+      const rows={
+        mouse:['...kk.....','..k..k....','.kssssk...','kskkksk...','ksssssk...','kkkkkk....','.k....k...'],
+        man:  ['...yy.....','..yyyyy...','y.k.k.y...','yyyyyyy...','ywwwwwy...','.ybbbby...','..y..y....'],
+        cracker:['.ccccc.','.ckckc.','.ccccc.','.cckcc.','.ccccc.','cc...cc','.c...c.'],
+        bird:['....pp..','...p..p.','ppppppp.','p.k.k.p.','ppppppp.','p.....p.','pp...pp.']
+      }[p.kind];
+      const pal2={k:[40,40,40],s:[160,60,50],y:[255,220,70],w:[255,255,255],b:[40,70,160],c:[200,140,70],p:[255,130,170]};
+      if(rows&&typeof labTiny==='function') s43Blit(labTiny(rows,pal2), p.x, p.y, 0.85, false);
+    }
+  };
+}
+
+// hostile for motion
+{ const _hs=typeof poiHostile==='function'?poiHostile:null;
+  if(_hs) poiHostile=function(){ if(s43Z()==='motion') return true; return _hs(); };
+}
+
+// nudge off a hole if a save loads on one (FILE 1 safety)
+{ const _rs=typeof brResumeZone==='function'?brResumeZone:null;
+  if(_rs) brResumeZone=function(){
+    const r=_rs();
+    const S=MCS&&MCS.br;
+    if(S&&typeof brCell==='function'&&brCell(S.x,S.y)==='H'){
+      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1]]){
+        if(brCell(S.x+a,S.y+b)!=='H'&&typeof brFloor==='function'&&brFloor(brCell(S.x+a,S.y+b))){ S.x+=a; S.y+=b; break; }
+      }
+      S._pitGrace=1.5;
+    }
+    return r;
+  };
+}
+
+{ const _pr=typeof poiReset==='function'?poiReset:null;
+  if(_pr) poiReset=function(id){
+    const r=_pr(id);
+    const S=MCS&&MCS.br;
+    if(id==='thalasso'&&S&&S.poi) S.poi.still=null;
+    return r;
+  };
+}
+
+// ======================= v43: original chiptune for the normal (non-Backrooms) game =======================
+// Tracks: leafy, overworld, hub, sea, town, battle. WebAudio, looping, clean crossfades.
+// Backrooms audio is forced off whenever you are not in the Backrooms (every exit, including the sea).
+let MUS43=null;
+function mus43Hz(m){ return 440*Math.pow(2,(m-69)/12); }
+
+function mus43Wanted(){
+  try{
+    if(typeof MCS!=='undefined'&&MCS&&MCS.br) return null;
+    if(typeof MCS!=='undefined'&&MCS&&MCS.lab) return null;
+    if(typeof CARDSW!=='undefined'&&CARDSW) return null;
+    if(typeof state==='undefined'||!state) return null;
+    if(state==='battle'||(typeof B!=='undefined'&&B)) return 'battle';
+    if(typeof MENU!=='undefined'&&MENU&&MENU.kind==='shop') return 'town';
+    if(state==='title'||state==='worlds'||state==='files'||state==='mcmenu') return 'hub';
+    if(state==='mc'){
+      const ch=(MCS&&MCS.ch)|0;
+      const room=(typeof mcRoom==='function')?mcRoom():null;
+      const nm=(room&&room.name)||'';
+      if(/TOWN|VILLAGE|SHOP|MARKET|PLAZA/i.test(nm)) return 'town';
+      if(ch===3) return 'sea';
+      if(ch===0) return 'leafy';
+      return 'overworld';
+    }
+    if(state==='overworld'){
+      if(typeof curA==='number'&&curA===0) return 'leafy';
+      return 'overworld';
+    }
+    if(state==='dungeon'||state==='ending'||state==='finale'||state==='reveal'||state==='soon') return 'overworld';
+    return null;
+  }catch(e){ return null; }
+}
+
+// Each track: {bpm, beats, parts:[{wave, vol, notes:[[beat, lenBeats, midi], ...]}]}
+// Notes may use midi 0 as a rest (skipped).
+function mus43Track(id){
+  const m=(beats,notes)=>({beats,notes});
+  if(id==='leafy'){
+    // warm G major walk, Undertale-ruins-but-greener
+    return {bpm:112, beats:16, parts:[
+      {wave:'triangle', vol:0.07, notes:[
+        [0,1.5,67],[1.5,0.5,64],[2,1,62],[3,1,64],
+        [4,1,67],[5,1,69],[6,1,71],[7,1,74],
+        [8,1,71],[9,1,69],[10,1.5,67],[11.5,0.5,64],
+        [12,1,62],[13,1,64],[14,2,67]
+      ]},
+      {wave:'square', vol:0.035, notes:[
+        [0,2,55],[2,2,50],[4,2,53],[6,2,50],
+        [8,2,55],[10,2,52],[12,2,50],[14,2,55]
+      ]},
+      {wave:'triangle', vol:0.03, notes:[
+        [0,0.5,59],[0.5,0.5,62],[1,0.5,67],[1.5,0.5,62],
+        [4,0.5,60],[4.5,0.5,64],[5,0.5,67],[5.5,0.5,64],
+        [8,0.5,59],[8.5,0.5,62],[9,0.5,67],[9.5,0.5,71],
+        [12,0.5,57],[12.5,0.5,62],[13,0.5,66],[13.5,0.5,69]
+      ]}
+    ]};
+  }
+  if(id==='overworld'){
+    // brighter, slightly heroic D mixolydian hop (hub of the normal game)
+    return {bpm:124, beats:16, parts:[
+      {wave:'square', vol:0.06, notes:[
+        [0,0.75,74],[0.75,0.25,76],[1,1,78],[2,1,81],[3,1,78],
+        [4,0.75,76],[4.75,0.25,74],[5,1,73],[6,1,74],[7,1,76],
+        [8,0.75,78],[8.75,0.25,81],[9,1,83],[10,1,81],[11,1,78],
+        [12,1,76],[13,1,74],[14,2,73]
+      ]},
+      {wave:'triangle', vol:0.05, notes:[
+        [0,1,50],[1,1,57],[2,1,50],[3,1,57],
+        [4,1,53],[5,1,57],[6,1,53],[7,1,57],
+        [8,1,50],[9,1,57],[10,1,50],[11,1,57],
+        [12,1,45],[13,1,52],[14,1,49],[15,1,52]
+      ]},
+      {wave:'square', vol:0.02, notes:[
+        [0.5,0.25,81],[2.5,0.25,81],[4.5,0.25,78],[6.5,0.25,81],
+        [8.5,0.25,83],[10.5,0.25,81],[12.5,0.25,78],[14.5,0.25,76]
+      ]}
+    ]};
+  }
+  if(id==='hub'){
+    // same world, quieter and slower — title / file / travel select
+    return {bpm:100, beats:16, parts:[
+      {wave:'triangle', vol:0.05, notes:[
+        [0,2,74],[2,2,78],[4,2,76],[6,2,73],
+        [8,2,74],[10,2,81],[12,2,78],[14,2,73]
+      ]},
+      {wave:'sine', vol:0.04, notes:[
+        [0,4,50],[4,4,53],[8,4,50],[12,4,45]
+      ]}
+    ]};
+  }
+  if(id==='sea'){
+    // slow E-minor tide, detuned watery fifths
+    return {bpm:88, beats:16, parts:[
+      {wave:'triangle', vol:0.06, notes:[
+        [0,2,64],[2,2,67],[4,2,71],[6,2,69],
+        [8,2,67],[10,2,66],[12,2,64],[14,2,62]
+      ]},
+      {wave:'sine', vol:0.045, notes:[
+        [0,4,40],[4,4,43],[8,4,40],[12,4,38]
+      ]},
+      {wave:'triangle', vol:0.025, detune:8, notes:[
+        [0,2,71],[2,2,74],[4,2,76],[6,2,74],
+        [8,2,71],[10,2,69],[12,2,67],[14,2,71]
+      ]},
+      {wave:'sine', vol:0.02, notes:[
+        [1,0.4,76],[3,0.4,79],[5,0.4,83],[7,0.4,79],
+        [9,0.4,76],[11,0.4,74],[13,0.4,71],[15,0.4,76]
+      ]}
+    ]};
+  }
+  if(id==='town'){
+    // cozy C major shop / village, soft "Home Town" feel
+    return {bpm:96, beats:16, parts:[
+      {wave:'triangle', vol:0.06, notes:[
+        [0,1,64],[1,1,67],[2,1,72],[3,1,69],
+        [4,1,67],[5,1,64],[6,1,62],[7,1,60],
+        [8,1,64],[9,1,67],[10,1,69],[11,1,72],
+        [12,1,76],[13,1,72],[14,2,67]
+      ]},
+      {wave:'sine', vol:0.045, notes:[
+        [0,2,48],[2,2,52],[4,2,53],[6,2,47],
+        [8,2,48],[10,2,45],[12,2,43],[14,2,48]
+      ]},
+      {wave:'square', vol:0.018, notes:[
+        [0.5,0.5,72],[2.5,0.5,76],[4.5,0.5,72],[6.5,0.5,71],
+        [8.5,0.5,72],[10.5,0.5,76],[12.5,0.5,79],[14.5,0.5,76]
+      ]}
+    ]};
+  }
+  if(id==='battle'){
+    // punchy A minor, off-beat stabs — beginner-friendly, not harsh
+    return {bpm:152, beats:16, parts:[
+      {wave:'square', vol:0.07, notes:[
+        [0,0.5,72],[0.5,0.5,75],[1,1,79],[2,0.5,77],[2.5,0.5,75],[3,1,72],
+        [4,0.5,70],[4.5,0.5,72],[5,1,75],[6,0.5,74],[6.5,0.5,72],[7,1,70],
+        [8,0.5,72],[8.5,0.5,75],[9,1,79],[10,0.5,84],[10.5,0.5,79],[11,1,77],
+        [12,1,75],[13,1,74],[14,0.5,72],[14.5,0.5,70],[15,1,69]
+      ]},
+      {wave:'square', vol:0.05, notes:[
+        [0,0.5,45],[0.5,0.5,45],[1,0.5,52],[1.5,0.5,45],
+        [2,0.5,45],[2.5,0.5,45],[3,0.5,52],[3.5,0.5,45],
+        [4,0.5,41],[4.5,0.5,41],[5,0.5,48],[5.5,0.5,41],
+        [6,0.5,43],[6.5,0.5,43],[7,0.5,50],[7.5,0.5,43],
+        [8,0.5,45],[8.5,0.5,45],[9,0.5,52],[9.5,0.5,45],
+        [10,0.5,45],[10.5,0.5,45],[11,0.5,52],[11.5,0.5,45],
+        [12,0.5,41],[12.5,0.5,41],[13,0.5,48],[13.5,0.5,41],
+        [14,0.5,38],[14.5,0.5,43],[15,0.5,45],[15.5,0.5,43]
+      ]},
+      {wave:'square', vol:0.018, notes:[
+        [0.5,0.15,96],[1.5,0.15,96],[2.5,0.15,96],[3.5,0.15,96],
+        [4.5,0.15,96],[5.5,0.15,96],[6.5,0.15,96],[7.5,0.15,96],
+        [8.5,0.15,96],[9.5,0.15,96],[10.5,0.15,96],[11.5,0.15,96],
+        [12.5,0.15,96],[13.5,0.15,96],[14.5,0.15,96],[15.5,0.15,96]
+      ]}
+    ]};
+  }
+  return mus43Track('overworld');
+}
+
+function mus43Note(dest, midi, start, dur, type, vol, detune){
+  if(!AC||!midi||dur<=0) return;
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'square';
+  o.frequency.setValueAtTime(mus43Hz(midi), start);
+  if(detune) o.detune.setValueAtTime(detune, start);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol), start+0.018);
+  const hold=Math.max(0.03, dur*0.72);
+  g.gain.setValueAtTime(Math.max(0.0002,vol), start+hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, start+dur);
+  o.connect(g); g.connect(dest);
+  o.start(start); o.stop(start+dur+0.03);
+  if(MUS43) MUS43.nodes.push(o);
+}
+
+function mus43SchedLoop(at){
+  if(!MUS43||!MUS43.spec) return;
+  const spec=MUS43.spec, beat=60/spec.bpm;
+  for(const part of spec.parts){
+    for(const n of part.notes){
+      const [b,len,midi]=n;
+      mus43Note(MUS43.master, midi, at+b*beat, len*beat, part.wave, part.vol, part.detune||0);
+    }
+  }
+}
+
+function mus43Pump(){
+  if(!MUS43||!AC) return;
+  const now=AC.currentTime, horizon=now+(MUS43.loopDur||1)+0.15;
+  while(MUS43.next<horizon){ mus43SchedLoop(MUS43.next); MUS43.next+=MUS43.loopDur; }
+}
+
+function mus43Stop(fade){
+  if(!MUS43) return;
+  const A=MUS43; MUS43=null;
+  try{
+    if(A.iv) clearInterval(A.iv);
+    if(AC&&A.master){
+      const t=AC.currentTime, f=fade==null?0.4:fade;
+      A.master.gain.cancelScheduledValues(t);
+      A.master.gain.setValueAtTime(A.master.gain.value||0.0001,t);
+      A.master.gain.linearRampToValueAtTime(0,t+Math.max(0.05,f));
+      const nodes=A.nodes||[];
+      setTimeout(()=>{ for(const n of nodes) try{ n.stop(); }catch(e){} try{ A.master.disconnect(); }catch(e){} }, Math.max(200, f*1000+80));
+    }
+  }catch(e){}
+}
+
+function mus43Start(id){
+  if(!AC||!id) return;
+  const spec=mus43Track(id);
+  const t=AC.currentTime;
+  const master=AC.createGain(); master.gain.setValueAtTime(0.0001,t); master.gain.linearRampToValueAtTime(1,t+0.45); master.connect(AC.destination);
+  const loopDur=(60/spec.bpm)*spec.beats;
+  MUS43={id, spec, master, nodes:[], next:t+0.08, loopDur, iv:null};
+  mus43Pump();
+  MUS43.iv=setInterval(mus43Pump, 180);
+}
+
+function mus43EnsureBrSilent(){
+  if((!MCS||!MCS.br) && typeof BRAU!=='undefined' && BRAU && typeof brAudioStop==='function') brAudioStop();
+}
+
+function mus43Tick(){
+  try{
+    mus43EnsureBrSilent();
+    if(!AC) return;
+    const want=mus43Wanted();
+    if(want===(MUS43&&MUS43.id||null)) return;
+    mus43Stop(0.4);
+    if(want) mus43Start(want);
+  }catch(e){}
+}
+
+{ const _ia=typeof initAudio==='function'?initAudio:null;
+  if(_ia) initAudio=function(){ _ia(); setTimeout(mus43Tick, 30); };
+}
+{ const _step=typeof step==='function'?step:null;
+  if(_step) step=function(dt){ mus43Tick(); return _step(dt); };
+}
+{ const _st=typeof brAudioStart==='function'?brAudioStart:null;
+  if(_st) brAudioStart=function(){ mus43Stop(0.25); return _st(); };
+}
+{ const _sp=typeof brAudioStop==='function'?brAudioStop:null;
+  if(_sp) brAudioStop=function(){ const r=_sp(); setTimeout(mus43Tick, 50); return r; };
+}
+{ const _bf=typeof brFinish==='function'?brFinish:null;
+  if(_bf) brFinish=function(){ const r=_bf(); mus43EnsureBrSilent(); mus43Tick(); return r; };
+}
+{ const _esc=typeof brSlideEscape==='function'?brSlideEscape:null;
+  if(_esc) brSlideEscape=function(){ const r=_esc(); mus43EnsureBrSilent(); mus43Tick(); return r; };
+}
+
+if(typeof window!=='undefined'){
+  window.__MUS43={
+    id:()=>MUS43&&MUS43.id||null,
+    wanted:()=>mus43Wanted(),
+    brau:()=>!!(typeof BRAU!=='undefined'&&BRAU),
+    tick:mus43Tick,
+    stop:mus43Stop,
+    tracks:['leafy','overworld','hub','sea','town','battle']
+  };
+}
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='8cacdf6a899c5e1a';
+const GAME_BUILD='7b1f9ae08c784c29';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
