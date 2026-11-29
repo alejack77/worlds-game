@@ -18053,7 +18053,10 @@ if(typeof window!=='undefined') window.__F79={
     setStand:function(v){ forceStand=(v==null)?null:!!v; },
     defer:function(ev){ deferred=ev||null; },
     act:pwaAct,
-    back:pwaGoBack
+    back:pwaGoBack,
+    copy:pwaCopySave,
+    paste:pwaPasteSave,
+    toast:toast
   };
 })();
 
@@ -18065,12 +18068,231 @@ if(typeof window!=='undefined') window.__F79={
   if(typeof window!=='undefined') window.__PWA62=true;
 })();
 
+// ======================= v63: INSTALL / ADD TO HOME SCREEN inside DOWNLOAD =======================
+// The big button is at the top of the DOWNLOAD screen, not on the title screen. It is meant
+// for iPad and Android: iPad shows a Share tip with an arrow pointing up at the Safari bar;
+// Android fires the Chrome install box, or shows the menu steps if no box appears. A computer
+// still downloads WORLDS.html from the latest GitHub release. COPY/PASTE SAVE stay at the
+// bottom. Do not write a closing script tag as text in this file.
+(function(){
+  const IBTN=[16,26,368,24];
+  const FILE_URL='https://github.com/alejack77/worlds-game/releases/latest/download/WORLDS.html';
+  let DL={tab:0,tip:null,mt:0,coach:false}, skipNav=false, lastFile=null;
+
+  function inR(p,r){ return p&&p.x>=r[0]&&p.y>=r[1]&&p.x<r[0]+r[2]&&p.y<r[1]+r[3]; }
+  function tap(){ return (typeof LASTTAP!=='undefined'&&LASTTAP&&(performance.now()-LASTTAP.t<250))?LASTTAP:null; }
+  function kind(){ return (window.__PWA60 && __PWA60.kind && __PWA60.kind()) || 'desktop'; }
+  function stand(){ return !!(window.__PWA60 && __PWA60.stand && __PWA60.stand()); }
+  function canInstall(){ return !!(window.__PWA60 && __PWA60.canInstall && __PWA60.canInstall()); }
+  function ios(){ const k=kind(); return k==='ipad'||k==='iphone'; }
+  function tip(s,t){ DL.tip=s; DL.mt=t==null?12:t; }
+
+  function pwaLines(){
+    const k=kind(), already=stand();
+    const save=[
+      'THE BROWSER AND THE HOME SCREEN APP OFTEN KEEP',
+      'SEPARATE SAVES. COPY FILE 1 HERE, THEN PASTE',
+      'IT AFTER YOU OPEN WORLDS FROM THE HOME SCREEN.'
+    ];
+    const offline=[
+      'IT OPENS LIKE AN APP AND WORKS OFFLINE.',
+      'IT ALSO UPDATES ITSELF WHEN YOU HAVE INTERNET.'
+    ];
+    if(already){
+      return [
+        'WORLDS IS ALREADY ON YOUR HOME SCREEN.',
+        'IF YOUR SAVE IS MISSING, PASTE FILE 1 HERE.'
+      ];
+    }
+    if(k==='iphone'||k==='ipad'){
+      return [
+        'USE THE SAFARI APP (NOT CHROME).',
+        '1. TAP SHARE IN THE SAFARI BAR UP HERE',
+        '2. TAP ADD TO HOME SCREEN',
+        '3. TAP ADD',
+        '',
+        ...offline, '', ...save
+      ];
+    }
+    if(k==='android'){
+      return [
+        'TAP THE BUTTON. CHROME SHOULD OPEN AN INSTALL BOX.',
+        'IF NO BOX OPENS: TAP THE MENU (THREE DOTS),',
+        'THEN TAP INSTALL APP, OR ADD TO HOME SCREEN.',
+        '',
+        ...offline, '', ...save
+      ];
+    }
+    return [
+      'THIS BUTTON IS FOR IPAD AND ANDROID.',
+      'ON THIS COMPUTER, IT SAVES WORLDS.HTML.',
+      'ON IPAD: OPEN THIS PAGE IN SAFARI AND TAP IT.',
+      'ON ANDROID: OPEN THIS PAGE IN CHROME AND TAP IT.',
+      '',
+      ...save
+    ];
+  }
+
+  function pwaRows(){
+    return [
+      [IBTN[0],IBTN[1],IBTN[2],IBTN[3],'INSTALL / ADD TO HOME SCREEN'],
+      [8,208,120,22,'COPY SAVE'],
+      [136,208,128,22,'PASTE SAVE'],
+      [312,208,80,22,'BACK']
+    ];
+  }
+
+  function pwaDownloadFile(){
+    lastFile=FILE_URL;
+    if(skipNav){ tip('DOWNLOADING WORLDS.HTML FROM THE LATEST RELEASE.'); return; }
+    try{
+      const a=document.createElement('a');
+      a.href=FILE_URL;
+      a.setAttribute('download','WORLDS.html');
+      a.rel='noopener';
+      a.target='_blank';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      tip('DOWNLOADING WORLDS.HTML FROM THE LATEST RELEASE.');
+    }catch(e){
+      try{ window.open(FILE_URL,'_blank','noopener'); tip('DOWNLOADING WORLDS.HTML FROM THE LATEST RELEASE.'); }
+      catch(e2){ tip('OPEN THE LATEST RELEASE TO GET WORLDS.HTML.'); }
+    }
+  }
+
+  function pwaInstallClick(){
+    if(stand()){ DL.coach=false; tip('WORLDS IS ALREADY ON YOUR HOME SCREEN.'); if(SFX&&SFX.sel) SFX.sel(); return; }
+    const k=kind();
+    if(k==='iphone'||k==='ipad'){
+      DL.coach=true;
+      tip('TAP SHARE UP HERE, THEN ADD TO HOME SCREEN.');
+      if(SFX&&SFX.sel) SFX.sel();
+      return;
+    }
+    if(k==='android'){
+      DL.coach=false;
+      if(canInstall() && window.__PWA60 && __PWA60.install){
+        try{ __PWA60.install(); }catch(e){}
+        tip('FOLLOW THE INSTALL BOX ON THE SCREEN.');
+        if(SFX&&SFX.ok) SFX.ok();
+        return;
+      }
+      tip('IN CHROME, OPEN THE MENU (THREE DOTS) AND TAP INSTALL APP.');
+      if(SFX&&SFX.sel) SFX.sel();
+      return;
+    }
+    DL.coach=false;
+    pwaDownloadFile();
+    if(SFX&&SFX.ok) SFX.ok();
+  }
+
+  function drawShare(x,y,c){
+    g.fillStyle=c;
+    g.fillRect(x+7,y,2,2);
+    g.fillRect(x+5,y+2,6,2);
+    g.fillRect(x+3,y+4,10,2);
+    g.fillRect(x+7,y+6,2,8);
+    g.fillRect(x+1,y+12,2,10);
+    g.fillRect(x+13,y+12,2,10);
+    g.fillRect(x+1,y+12,14,2);
+    g.fillRect(x+1,y+20,14,2);
+  }
+  function drawChevron(x,y,c){
+    g.fillStyle=c;
+    g.fillRect(x+6,y,4,2);
+    g.fillRect(x+4,y+2,3,2);
+    g.fillRect(x+9,y+2,3,2);
+    g.fillRect(x+2,y+4,3,2);
+    g.fillRect(x+11,y+4,3,2);
+  }
+  function drawIosArrows(){
+    const bob=Math.round(Math.sin((typeof T==='number'?T:0)*7)*2);
+    const c='#ffe14a';
+    // Point up at the Safari toolbar, a little to the right of center (Share lives in that bar).
+    const x=318, y=1+bob;
+    drawChevron(x, y, c);
+    drawChevron(x, y+7, c);
+    drawChevron(x, y+14, c);
+    drawShare(x+22, y+2, c);
+  }
+
+  function drawBig(r,on){
+    g.fillStyle=on?'#ffe14a':'#6a8f20';
+    g.fillRect(r[0]-2,r[1]-2,r[2]+4,r[3]+4);
+    g.fillStyle='#000';
+    g.fillRect(r[0],r[1],r[2],r[3]);
+    txt('INSTALL / ADD TO HOME SCREEN', r[0]+r[2]/2, r[1]+6, '#ffe14a', 9, 'center');
+  }
+  function drawBtn(r,label,on){
+    g.fillStyle=on?'#ff0':'#556'; g.fillRect(r[0]-2,r[1]-2,r[2]+4,r[3]+4);
+    g.fillStyle='#000'; g.fillRect(r[0],r[1],r[2],r[3]);
+    txt(label, r[0]+r[2]/2, r[1]+4, on?'#ff0':'#fff', 8, 'center');
+  }
+
+  function pwaDraw(){
+    drawStars();
+    if(DL.coach && ios() && !stand()) drawIosArrows();
+    txt('DOWNLOAD WORLDS',200,8,'#bfe86a',14,'center');
+    const rows=pwaRows();
+    if(DL.tab>=rows.length) DL.tab=0;
+    drawBig(rows[0], DL.tab===0 || canInstall());
+    const showTip=DL.mt>0&&DL.tip;
+    if(showTip) txt(DL.tip, 200, 54, '#ffe14a', 8, 'center');
+    const lines=pwaLines();
+    const top=showTip?66:58;
+    lines.forEach((l,i)=> txt(l, 14, top+i*10, /SEPARATE SAVES|COPY FILE|PASTE FILE|SAVE IS MISSING/.test(l)?'#ffe14a':'#eee', 8));
+    rows.slice(1).forEach((r,i)=> drawBtn(r, r[4], DL.tab===i+1));
+  }
+
+  function pwaAct(i){
+    const rows=pwaRows();
+    const label=rows[i]&&rows[i][4];
+    if(label==='INSTALL / ADD TO HOME SCREEN') pwaInstallClick();
+    else if(label==='COPY SAVE'){ if(window.__PWA60&&__PWA60.copy) __PWA60.copy(); }
+    else if(label==='PASTE SAVE'){ if(window.__PWA60&&__PWA60.paste) __PWA60.paste(); }
+    else if(window.__PWA60&&__PWA60.back) __PWA60.back();
+  }
+
+  function pwaTick(dt){
+    DL.mt=Math.max(0,DL.mt-dt);
+    const rows=pwaRows();
+    if(DL.tab>=rows.length) DL.tab=0;
+    const t=tap();
+    if(pressed.left||pressed.up){ DL.tab=(DL.tab+rows.length-1)%rows.length; if(SFX&&SFX.sel) SFX.sel(); }
+    if(pressed.right||pressed.down){ DL.tab=(DL.tab+1)%rows.length; if(SFX&&SFX.sel) SFX.sel(); }
+    if(pressed.b){ if(window.__PWA60&&__PWA60.back) __PWA60.back(); return; }
+    if(t){ LASTTAP=null; const hit=rows.findIndex(r=>inR(t,r)); if(hit>=0){ DL.tab=hit; pwaAct(hit); } return; }
+    if(pressed.a) pwaAct(DL.tab);
+  }
+
+  { const _step=typeof step==='function'?step:null;
+    if(_step) step=function(dt){
+      if(typeof window.updTryApply==='function') try{ window.updTryApply(); }catch(e){}
+      if(state==='download'){ if(typeof mus43Tick==='function') mus43Tick(); pwaTick(dt); if(state==='download') pwaDraw(); return; }
+      return _step(dt);
+    };
+  }
+
+  if(typeof window!=='undefined') window.__PWA63={
+    btn:IBTN,
+    url:FILE_URL,
+    lines:pwaLines,
+    rows:pwaRows,
+    click:pwaInstallClick,
+    tip:function(){ return (DL.mt>0&&DL.tip)?DL.tip:null; },
+    coach:function(){ return !!DL.coach; },
+    lastFile:function(){ return lastFile; },
+    setSkip:function(v){ skipNav=!!v; }
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='acd9a226afafc240';
+const GAME_BUILD='72e449b75ffed0c8';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
