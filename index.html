@@ -14466,12 +14466,488 @@ function brApplyBlueExit(T){ if(T) T.X=brBlueExitTex(); return T; }
 { const _zt=typeof brZoneTex==='function'?brZoneTex:null;
   if(_zt) brZoneTex=function(id){ return brApplyBlueExit(_zt.apply(this,arguments)); }; }
 
+// ======================= v50 / POI-81: Poolrooms jump-and-stair challenge + photo places =======================
+// Poolrooms stay SAFE: dirty walls/ceilings, clean water, no damage, no death, no hostiles from a fall.
+// Falling in the water bumps you back to the last ledge. The KEY is only on a jump island.
+// Ref places: spiral atrium (poolrooms_ref1) and the arched gallery (poolrooms_ref2).
+const PC81_JUMP_T=0.72;
+
+function pc81InPoolrooms(){
+  const z=(typeof brZoneId==='function'?brZoneId():(BR&&BR.zone))||'home';
+  if(z==='thalasso') return false;
+  return z==='home'||z==='pool'||!z;
+}
+function pc81Dry(c){ return c==='t'||c==='s'||c==='.'||c==='X'||c==='r'||c==='n'||c==='o'||c==='b'; }
+
+function pc81MarkLedge(){
+  const S=MCS&&MCS.br; if(!S||!pc81InPoolrooms()) return;
+  const c=typeof brCell==='function'?brCell(S.x,S.y):'';
+  if(pc81Dry(c)) S._led={x:S.x,y:S.y,a:S.a,fl:S._fl||0};
+}
+
+function pc81BumpWater(){
+  const S=MCS&&MCS.br; if(!S||!pc81InPoolrooms()) return;
+  if((typeof adminNcOn==='function'&&adminNcOn())||(S.noclip>0)) return;
+  if(typeof brAir==='function'&&brAir()) return;           // mid-hop over a gap is allowed
+  const c=typeof brCell==='function'?brCell(S.x,S.y):'';
+  if(c!=='~') return;
+  const led=S._led;
+  if(led){
+    if(led.fl!=null&&S._fl!=null&&led.fl!==S._fl&&typeof fl45Go==='function'){
+      // stay on this floor; find a dry tile nearby instead
+    } else { S.x=led.x; S.y=led.y; }
+  }
+  if(!pc81Dry(typeof brCell==='function'?brCell(S.x,S.y):'')){
+    // scan for a nearby dry tile on this floor
+    let found=false;
+    for(let r=1;r<=8&&!found;r++) for(let dy=-r;dy<=r&&!found;dy++) for(let dx=-r;dx<=r&&!found;dx++){
+      const x=Math.floor(S.x)+dx+0.5, y=Math.floor(S.y)+dy+0.5;
+      if(pc81Dry(brCell(x,y))){ S.x=x; S.y=y; found=true; }
+    }
+  }
+  if(typeof beep==='function') beep(180,0.07,'sine',0.04);
+  S._jmp=0;
+  S._wetBump=0.35;
+}
+
+function pc81Solid(c){ return c==='#'||c==='y'||c==='p'; }
+function pc81AirBoost(dt){
+  // mid-hop over water must not use the slow "wading" speed, or 1-tile gaps become unfair
+  const S=MCS&&MCS.br; if(!S||!pc81InPoolrooms()) return;
+  if(!(typeof brAir==='function'&&brAir())) return;
+  if((typeof adminNcOn==='function'&&adminNcOn())||(S.noclip>0)) return;
+  const mv=(held&&held.up?1:0)-(held&&held.down?1:0), sl=(held&&held.sr?1:0)-(held&&held.sl?1:0);
+  if(!(mv||sl)) return;
+  const extra=1.0;
+  const nx=S.x+(Math.cos(S.a)*mv-Math.sin(S.a)*sl)*extra*dt;
+  const ny=S.y+(Math.sin(S.a)*mv+Math.cos(S.a)*sl)*extra*dt;
+  const ok=(x,y)=>{ const c=brCell(x,y); return c==='~'||pc81Dry(c); };
+  const r=0.18;
+  if(ok(nx-r,S.y-r)&&ok(nx+r,S.y-r)&&ok(nx-r,S.y+r)&&ok(nx+r,S.y+r)) S.x=nx;
+  if(ok(S.x-r,ny-r)&&ok(S.x+r,ny-r)&&ok(S.x-r,ny+r)&&ok(S.x+r,ny+r)) S.y=ny;
+}
+function pc81Tick(dt){
+  const S=MCS&&MCS.br; if(!S) return;
+  if(S._wetBump>0) S._wetBump=Math.max(0,S._wetBump-dt);
+  pc81AirBoost(dt);
+  pc81MarkLedge();
+  pc81BumpWater();
+}
+
+// slightly longer hop in the Poolrooms so a 1-tile water gap is beginner-clearable
+{ const _ju=typeof brJumpUpdate==='function'?brJumpUpdate:null;
+  if(_ju) brJumpUpdate=function(dt){
+    const S=MCS&&MCS.br;
+    if(S&&pc81InPoolrooms()){
+      if(dialog||MENU||S.slideAnim||MCS.cut) return;
+      if(S._jmp>0){
+        const tot=S._jmpT||JUMP45_T;
+        S._jmp=Math.max(0,S._jmp-dt);
+        if(S._jmp===0&&typeof brJumpLand==='function') brJumpLand();
+        return;
+      }
+      if(pressed.j){
+        S._jmp=PC81_JUMP_T; S._jmpT=PC81_JUMP_T;
+        if(typeof beep==='function'){ beep(480,0.06,'square',0.04); setTimeout(()=>{ if(typeof beep==='function') beep(720,0.05,'square',0.03); },50); }
+      }
+      return;
+    }
+    return _ju(dt);
+  };
+}
+
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){
+    const r=_bu(dt);
+    pc81Tick(dt);
+    return r;
+  };
+}
+
+// ---------- stamp the photo places + jump course after floors are built ----------
+function pc81Set(M,x,y,c){
+  if(!M||!M[y]||x<=0||y<=0||y>=M.length-1||x>=((M[0]&&M[0].length)||M.length)-1) return;
+  M[y][x]=c;
+}
+function pc81CarvePool(M, cx, cy, rx, ry, floorC){
+  floorC=floorC||'~';
+  for(let y=Math.floor(cy-ry-1); y<=Math.floor(cy+ry+1); y++)
+    for(let x=Math.floor(cx-rx-1); x<=Math.floor(cx+rx+1); x++){
+      const dx=(x+0.5-cx)/rx, dy=(y+0.5-cy)/ry;
+      if(dx*dx+dy*dy<=1) pc81Set(M,x,y,floorC);
+    }
+}
+function pc81StampAtrium(M, A){
+  if(!M||!A) return;
+  const ax=A.x, ay=A.y, N=M.length;
+  // circular pool around the pillar, with a tiled ring of steps rising from the water (ref1)
+  for(let y=Math.floor(ay)-6;y<=Math.floor(ay)+6;y++) for(let x=Math.floor(ax)-6;x<=Math.floor(ax)+6;x++){
+    if(!M[y]||x<2||y<2||x>N-3||y>N-3) continue;
+    const d=Math.hypot(x+0.5-ax,y+0.5-ay);
+    if(d<1.05) continue;                    // pillar / hole
+    if(d<=2.35){ M[y][x]='s'; continue; }  // spiral / steps
+    if(d<=5.4){ M[y][x]='~'; continue; }   // open water of the atrium
+  }
+  // an arched opening in the surrounding wall (ref1 background arch)
+  const archAng=Math.PI*0.15;
+  for(let y=Math.floor(ay)-8;y<=Math.floor(ay)+8;y++) for(let x=Math.floor(ax)-8;x<=Math.floor(ax)+8;x++){
+    if(!M[y]||x<2||y<2||x>N-3||y>N-3) continue;
+    const d=Math.hypot(x+0.5-ax,y+0.5-ay);
+    const ang=Math.atan2(y+0.5-ay,x+0.5-ax);
+    if(d>5.4&&d<6.4){
+      if(Math.abs(((ang-archAng+Math.PI)%(Math.PI*2))-Math.PI)<0.35) M[y][x]='t'; // archway
+      else if(M[y][x]!=='s'&&M[y][x]!=='t'&&M[y][x]!=='X') M[y][x]='p';
+    }
+  }
+}
+
+function pc81FindGallerySpot(M, pack, A){
+  const N=M.length, avoid=[pack&&pack.slideLeave, pack&&pack.slideExplore, pack&&pack.exit, A];
+  let best=null, bd=-1;
+  for(let y=16;y<N-12;y++) for(let x=16;x<N-12;x++){
+    if(!(M[y][x]==='~'||M[y][x]==='t'||M[y][x]==='p')) continue;
+    if(A&&Math.hypot(x-A.x,y-A.y)<16) continue;
+    let ok=true;
+    for(const p of avoid){ if(p&&Math.hypot(x-(p.x||p.fx||0), y-(p.y||p.fy||0))<10){ ok=false; break; } }
+    if(!ok) continue;
+    // prefer a wide open patch
+    let open=0;
+    for(let yy=y-6;yy<=y+6;yy++) for(let xx=x-6;xx<=x+6;xx++) if(M[yy]&&(M[yy][xx]==='~'||M[yy][xx]==='t'||M[yy][xx]==='p')) open++;
+    if(open>bd){ bd=open; best={x:x+0.5,y:y+0.5}; }
+  }
+  return best||{x:48.5,y:48.5};
+}
+
+function pc81StampGallery(F0, F1, F2, G){
+  const cx=G.x, cy=G.y, N=F0.length;
+  // kidney-shaped pool (ref2): wide water with a curved dry walkway on one side
+  const rx=8.5, ry=6.2;
+  for(let y=Math.floor(cy-ry-3); y<=Math.floor(cy+ry+3); y++)
+    for(let x=Math.floor(cx-rx-3); x<=Math.floor(cx+rx+3); x++){
+      if(!F0[y]||x<2||y<2||x>N-3||y>N-3) continue;
+      const dx=(x+0.5-cx)/rx, dy=(y+0.5-cy)/ry;
+      const d=dx*dx+dy*dy;
+      // a soft bean: slightly pinch one side
+      const bean=d + 0.18*Math.sin(Math.atan2(dy,dx)*2);
+      if(bean<=1){
+        F0[y][x]='~';
+        if(F1[y]) F1[y][x]='~';             // look down at the water from upper floors
+        if(F2[y]) F2[y][x]='~';
+      } else if(bean<=1.28){
+        // curved dry lip / walkway (ref2 foreground ledges)
+        F0[y][x]='t';
+      }
+    }
+  // extra curved platforms on the left like the photo's rounded ledges
+  for(const P of [{x:cx-6.5,y:cy-1.5,r:2.2},{x:cx-5.2,y:cy+3.2,r:1.8},{x:cx+6.2,y:cy+1.2,r:2.0}]){
+    for(let y=Math.floor(P.y-P.r); y<=Math.floor(P.y+P.r); y++)
+      for(let x=Math.floor(P.x-P.r); x<=Math.floor(P.x+P.r); x++){
+        if(Math.hypot(x+0.5-P.x,y+0.5-P.y)<=P.r && F0[y]&&x>1) F0[y][x]='t';
+      }
+  }
+  // upper-floor arched galleries around the pool (ref2 stacked arches)
+  const stampArches=(F, rad, thick)=>{
+    if(!F) return;
+    for(let y=Math.floor(cy-rad-2); y<=Math.floor(cy+rad+2); y++)
+      for(let x=Math.floor(cx-rad-3); x<=Math.floor(cx+rad+3); x++){
+        if(!F[y]||x<2||y<2||x>N-3||y>N-3) continue;
+        const d=Math.hypot(x+0.5-cx,y+0.5-cy);
+        const ang=Math.atan2(y+0.5-cy,x+0.5-cx);
+        if(F[y][x]==='~') continue;         // keep the water opening
+        if(d>rad&&d<rad+thick){
+          // periodic arched openings
+          const slot=((ang+Math.PI)/(Math.PI/5));
+          const mid=Math.abs((slot%1)-0.5);
+          if(mid<0.16) F[y][x]='t';         // arch opening
+          else F[y][x]='p';
+        } else if(d>=rad+thick&&d<rad+thick+2.2){
+          if(F[y][x]==='#'||F[y][x]==='p') F[y][x]='t';
+        }
+      }
+  };
+  stampArches(F1, 7.2, 1.3);
+  stampArches(F2, 7.6, 1.3);
+  // a straight stair well on the right of the gallery (ref2 staircase)
+  const sx=Math.floor(cx+7.5), sy=Math.floor(cy-1);
+  return {x:sx+0.5, y:sy+0.5};
+}
+
+function pc81StampJumps(F0, F1, F2, G, pack){
+  // floor-1 jump course to the KEY: a chain of dry platforms over the gallery water
+  // start near the north lip, hop east to an isolated island
+  const x0=Math.floor(G.x-2), y0=Math.floor(G.y-5.2);
+  const plats=[
+    {x:x0,     y:y0,     w:2,h:2, fl:1},
+    {x:x0+3,   y:y0,     w:2,h:2, fl:1},   // 1-tile gap
+    {x:x0+6,   y:y0,     w:2,h:2, fl:1},
+    {x:x0+9,   y:y0,     w:3,h:2, fl:1},   // last island = KEY (wider, same row)
+  ];
+  const put=(F,x,y,c)=>{ if(F&&F[y]&&x>1&&y>1&&y<F.length-1) F[y][x]=c; };
+  for(const P of plats){
+    const F=P.fl===0?F0:(P.fl===2?F2:F1);
+    for(let y=P.y;y<P.y+P.h;y++) for(let x=P.x;x<P.x+P.w;x++) put(F,x,y,'t');
+    // the gaps between platforms stay water (~) on that floor
+  }
+  // explicitly cut water between platforms
+  for(let i=0;i<plats.length-1;i++){
+    const a=plats[i], b=plats[i+1];
+    const F=F1;
+    const x1=a.x+a.w, x2=b.x, y=a.y;
+    for(let x=x1;x<x2;x++) for(let yy=y;yy<y+a.h;yy++) put(F,x,yy,'~');
+  }
+  const last=plats[plats.length-1];
+  const key={x:last.x+0.5, y:last.y+0.5, fl:1};
+  // a couple of dead-end platforms (looks like a route, goes nowhere)
+  put(F1, x0-3, y0+3, 't'); put(F1, x0-3, y0+4, 't');
+  put(F0, Math.floor(G.x)+3, Math.floor(G.y)+5, 't');
+  return {plats, key};
+}
+
+function pc81Apply(pack, built){
+  if(!pack||!built||!built.floors||built.floors.length<3) return;
+  const F0=built.floors[0], F1=built.floors[1], F2=built.floors[2];
+  const A=built.atrium||pack._atrium||(BR&&BR._atrium);
+  if(A){ pc81StampAtrium(F0, A); pack._atrium=A; if(BR) BR._atrium=A; }
+  const G=pc81FindGallerySpot(F0, pack, A);
+  const stair=pc81StampGallery(F0, F1, F2, G);
+  pack._gallery=G; if(BR) BR._gallery=G;
+  const jumps=pc81StampJumps(F0, F1, F2, G, pack);
+  pack._pcJumps=jumps; if(BR) BR._pcJumps=jumps;
+  // move the KEY onto the jump island (floor 1)
+  if(jumps&&jumps.key){
+    pack.poolKey={x:jumps.key.x, y:jumps.key.y, fl:1};
+    pack.levelKey=pack.levelKey||pack.poolKey;
+    if(BR){ BR.poolKey=pack.poolKey; BR.key=null; }           // no walk-up yellow-halls/pool key
+  }
+  // extra floor links: a real stair at the gallery, plus a dead-end stair
+  built.links=built.links||[];
+  if(stair){
+    const gUp={id:'GUP', x:stair.x, y:stair.y, lo:0, hi:1, kind:'stairs', arrow:'up', rad:1.2};
+    const gDn={id:'GDN', x:stair.x, y:stair.y+0.05, lo:0, hi:1, kind:'stairs', arrow:'down', rad:1.2};
+    // park up-pad on F0, down-pad slightly offset so they do not overlap as one tile
+    gDn.x=stair.x-1.6; gDn.arrow='down';
+    // only one pad that works both ways is confusing; two pads like the spiral
+    // UP on F0 at stair, DOWN on F1 at stair-1.6 — actually fl45Tick uses lo/hi + arrow + current floor.
+    built.links.push(
+      {id:'GAL01U', x:stair.x, y:stair.y, lo:0, hi:1, kind:'stairs', arrow:'up', rad:1.2},
+      {id:'GAL01D', x:stair.x-1.6, y:stair.y, lo:0, hi:1, kind:'stairs', arrow:'down', rad:1.2},
+      {id:'GAL12U', x:stair.x, y:stair.y+2.2, lo:1, hi:2, kind:'stairs', arrow:'up', rad:1.2},
+      {id:'GAL12D', x:stair.x-1.6, y:stair.y+2.2, lo:1, hi:2, kind:'stairs', arrow:'down', rad:1.2}
+    );
+    // dead-end stair: floor 0 to a tiny isolated F1 alcove (no onward path)
+    const dx=Math.floor(G.x-9), dy=Math.floor(G.y+6);
+    if(F0[dy]&&F0[dy][dx]){
+      pc81Set(F0,dx,dy,'s'); pc81Set(F0,dx+1,dy,'s');
+      for(let yy=dy-2;yy<=dy+2;yy++) for(let xx=dx-2;xx<=dx+2;xx++){
+        if(F1[yy]) pc81Set(F1,xx,yy,(yy===dy&&(xx===dx||xx===dx+1))?'s':'t');
+      }
+      // wall off three sides so it is a dead balcony
+      for(const [wx,wy] of [[-2,0],[2,0],[0,2],[0,-2],[2,2],[-2,2]]){
+        if(Math.abs(wx)===2||Math.abs(wy)===2) pc81Set(F1,dx+wx,dy+wy,'p');
+      }
+      built.links.push(
+        {id:'DEADU', x:dx+0.5, y:dy+0.5, lo:0, hi:1, kind:'stairs', arrow:'up', rad:1.15},
+        {id:'DEADD', x:dx+1.5, y:dy+0.5, lo:0, hi:1, kind:'stairs', arrow:'down', rad:1.15}
+      );
+    }
+    // open landings around the new pads
+    for(const L of built.links){
+      if(typeof fl45OpenWell==='function'){
+        if(L.id&&L.id.indexOf('GAL')===0||L.id&&L.id.indexOf('DEAD')===0){
+          fl45OpenWell(F0,L); fl45OpenWell(F1,L); fl45OpenWell(F2,L);
+        }
+      } else {
+        for(const F of [F0,F1,F2]){
+          const x=Math.floor(L.x), y=Math.floor(L.y);
+          if(F[y]&&F[y][x]!=='~') F[y][x]='s';
+        }
+      }
+    }
+  }
+  pack.M=F0;
+  if(BR){ BR.M=F0; BR._fl45=built; }
+}
+
+{ const _att=typeof fl45Attach==='function'?fl45Attach:null;
+  if(_att) fl45Attach=function(id, pack){
+    const r=_att(id, pack);
+    if((id==='home'||id==='pool') && pack && pack._fl45) pc81Apply(pack, pack._fl45);
+    return r;
+  };
+}
+
+// KEY pickup: must be on the key's floor (jump island). Remove the old walk-up BR.key in the pools.
+{ const _bu2=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu2) brUpdate=function(dt){
+    const S=MCS&&MCS.br;
+    // hide the old walk-up keys during the inner update so only the jump-island pickup runs
+    let hid=null, hidK=null;
+    if(S&&pc81InPoolrooms()&&BR){
+      if(BR.key){ hidK=BR.key; BR.key=null; }
+      if(BR.poolKey){ hid=BR.poolKey; BR.poolKey=null; }
+    }
+    const r=_bu2(dt);
+    if(hidK&&BR) BR.key=null;                 // stay hidden
+    if(hid&&BR) BR.poolKey=hid;
+    if(S&&hid&&!S.key){
+      const k=hid, fl=(k.fl==null)?0:k.fl;
+      if((S._fl||0)===fl && Math.hypot(k.x-S.x,k.y-S.y)<0.85){
+        S.key=true; if(typeof fanfareSmall==='function') fanfareSmall(); if(typeof mcSave==='function') mcSave();
+        if(typeof say==='function') say(['* You hop onto a lonely tile over the still water.','* A KEY sits on the tiles, cold and wet.','* You found the BACKROOMS KEY! (It opens the blue EXIT door, and the slides.)']);
+      }
+    }
+    return r;
+  };
+}
+
+// jump height uses the current hop length so a 0.72s Poolrooms hop still arcs smoothly
+{ const _jz=typeof brJumpZ==='function'?brJumpZ:null;
+  if(_jz) brJumpZ=function(){
+    const S=MCS&&MCS.br; const t=S&&S._jmp||0; if(t<=0) return 0;
+    const tot=S._jmpT||JUMP45_T;
+    const u=1-t/tot; return Math.sin(u*Math.PI)*12;
+  };
+}
+
+// draw: better spiral steps (white tiles) + a prompt when a jump gap is ahead
+
+function pc81RayCyl(cx,cy,rad,hMul,yBias,shade,zWrite){
+  const S=MCS&&MCS.br; if(!S||!BR||!BR.img) return;
+  const W=BR_W, H=BR_H, buf=BR.img.data, hz=H/2+(Math.sin(S.bob||0)*1.2)-(typeof brJumpZ==='function'?brJumpZ()*0.9:0);
+  const dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66;
+  const fog=(BR._fx&&BR._fx.fogC)||[200,228,222], fogK=(BR._fx&&BR._fx.fogK)||0.042, fl=(BR._fx&&BR._fx.fl)||1;
+  for(let x=0;x<W;x++){
+    const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam;
+    const ox=S.x-cx, oy=S.y-cy, a=rx*rx+ry*ry, b=2*(ox*rx+oy*ry), c=ox*ox+oy*oy-rad*rad, disc=b*b-4*a*c;
+    if(disc<0||a===0) continue;
+    let t=(-b-Math.sqrt(disc))/(2*a);
+    if(t<0.18) t=(-b+Math.sqrt(disc))/(2*a);
+    if(t<0.18) continue;
+    if(zWrite!==false && t>=(BR.z[x]||1e9)) continue;
+    const ix=S.x+rx*t, iy=S.y+ry*t, ang=Math.atan2(iy-cy,ix-cx);
+    const lh=(H/t)*hMul, y0=hz-lh*0.5+yBias*(H/t);
+    let painted=false;
+    for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){
+      const v=(y-y0)/lh;
+      const col=shade(ang,v,t,x);
+      if(!col) continue;
+      const f=Math.min(0.92,1-1/(1+t*t*fogK));
+      const i=(y*W+x)*4;
+      buf[i]=col[0]*fl*(1-f)+fog[0]*f*fl;
+      buf[i+1]=col[1]*fl*(1-f)+fog[1]*f*fl;
+      buf[i+2]=col[2]*fl*(1-f)+fog[2]*f*fl;
+      buf[i+3]=255;
+      painted=true;
+    }
+    if(painted && zWrite!==false) BR.z[x]=t;
+  }
+}
+
+function pc81TileCol(ang,v, side, dirt){
+  // tight white tile grid with visible grout, slight stain — dirty walls, still clearly tiled
+  const tilesA=18, tilesV=22;
+  const ua=((ang+Math.PI)/ (2*Math.PI))*tilesA;
+  const vv=v*tilesV;
+  const grout=(Math.abs(ua-Math.floor(ua+0.5))<0.08)||(Math.abs(vv-Math.floor(vv+0.5))<0.09);
+  const stain=((Math.floor(ua*3)+Math.floor(vv*5))%11===0)?1:0;
+  const dk=0.78+0.22*(side||1) - (dirt||0)*0.06 - stain*0.05;
+  if(grout) return [Math.round(168*dk),Math.round(176*dk),Math.round(170*dk)];
+  return [Math.round(226*dk),Math.round(228*dk),Math.round(220*dk)];
+}
+
+function pc81DrawAtrium(){
+  const A=BR&&BR._atrium, S=MCS&&MCS.br; if(!A||!S||!pc81InPoolrooms()) return;
+  const side=(ang)=>0.72+0.28*Math.max(0,Math.cos(ang-S.a));
+  // floor-to-ceiling tiled pillar (and a little taller, as if it punches a hole in the ceiling)
+  pc81RayCyl(A.x,A.y,0.95,1.55,-0.15, function(ang,v,t){
+    return pc81TileCol(ang,v, side(ang), 0.15);
+  }, true);
+  // spiral stair: 14 wedge steps around the pillar, rising out of the water like ref1
+  const STEPS=14, r0=0.95, r1=2.15;
+  for(let i=0;i<STEPS;i++){
+    const a0=-Math.PI*0.55 + i*(Math.PI*1.45/(STEPS-1));
+    const a1=a0+0.38;
+    const top=0.08+i*(0.72/(STEPS-1));          // 0..1 along the column, rising
+    const thick=0.055;
+    pc81RayCyl(A.x,A.y, r1, 1.55, -0.15, function(ang,v,t){
+      let a=ang; while(a<a0-Math.PI) a+=Math.PI*2; while(a>a0+Math.PI) a-=Math.PI*2;
+      if(a<a0||a>a1) return null;
+      // only the step slab (and a thin riser under it)
+      if(v>top+0.01 || v<top-thick-0.04) return null;
+      const sideL=0.72+0.28*Math.max(0,Math.cos(ang-S.a));
+      if(v>top-0.012) return [Math.round(210*sideL),Math.round(214*sideL),Math.round(206*sideL)]; // tread
+      return pc81TileCol(ang,v, sideL, 0);
+    }, false);
+  }
+  // circular ceiling hole: a darker ring painted into the ceiling band near the pillar
+  // (hint only — the raycaster ceiling is already open on upper floors)
+}
+
+function pc81DrawGallery(){
+  const G=BR&&BR._gallery, S=MCS&&MCS.br; if(!G||!S||!pc81InPoolrooms()) return;
+  const R=7.6;
+  // two-story arched facade around the pool, like poolrooms_ref2
+  pc81RayCyl(G.x,G.y,R, 2.15, -0.35, function(ang,v,t){
+    const slots=8, u=((ang+Math.PI)/(Math.PI*2))*slots, frac=u-Math.floor(u);
+    const opening=frac>0.22&&frac<0.78;
+    const lower=v>0.42&&v<0.78, upper=v>0.08&&v<0.38;
+    const side=0.7+0.3*Math.max(0,Math.cos(ang-S.a));
+    if(opening && (lower||upper)){
+      // dark vaulted interior of the arch
+      const edge=Math.min(frac-0.22, 0.78-frac);
+      const archTop=lower? (v-0.42)/(0.36) : (v-0.08)/(0.30);
+      const dome=Math.sin(Math.max(0,Math.min(1,archTop))*Math.PI);
+      if(edge<0.07 || archTop>0.92) return pc81TileCol(ang,v,side,0.1);
+      const dk=0.12+0.08*dome;
+      return [Math.round(18+dk*40),Math.round(22+dk*44),Math.round(26+dk*40)];
+    }
+    // tiled wall, slightly dirtier near the ceiling
+    return pc81TileCol(ang,v, side, v<0.1?0.35:0.12);
+  }, true);
+  // a straight stair against the right-hand facade (ref2)
+  const sa=0.15; // a little east of +X
+  const sx=G.x+Math.cos(sa)*(R-1.4), sy=G.y+Math.sin(sa)*(R-1.4);
+  pc81RayCyl(sx,sy,0.55, 1.7, -0.1, function(ang,v,t){
+    const step=Math.floor((1-v)*10);
+    const on= ((v*10)%1)<0.55;
+    if(!on) return null;
+    const side=0.8+0.2*Math.max(0,Math.cos(ang-(S&&S.a||0)));
+    return [Math.round(216*side),Math.round(220*side),Math.round(212*side)];
+  }, true);
+}
+
+// replace the atrium draw completely so the pillar and spiral actually read from across the water
+{ const _at=typeof s43DrawAtrium==='function'?s43DrawAtrium:null;
+  if(_at) s43DrawAtrium=function(){ pc81DrawAtrium(); pc81DrawGallery(); };
+  else {
+    const _zp=typeof s43DrawZoneProps==='function'?s43DrawZoneProps:null;
+    if(_zp) s43DrawZoneProps=function(){ const r=_zp.apply(this,arguments); pc81DrawAtrium(); pc81DrawGallery(); return r; };
+  }
+}
+
+{ const _ov=typeof s43Overlay==='function'?s43Overlay:null;
+  if(_ov) s43Overlay=function(){
+    _ov();
+    const S=MCS&&MCS.br; if(!S||!pc81InPoolrooms()||dialog||MENU) return;
+    if(typeof txt!=='function') return;
+    if(S._wetBump>0) txt('the water pushes you back to the ledge', 200, 200, '#bfe8ee', 9, 'center');
+    const dx=Math.cos(S.a), dy=Math.sin(S.a);
+    const ahead=typeof brCell==='function'?brCell(S.x+dx*0.9, S.y+dy*0.9):'';
+    const farther=typeof brCell==='function'?brCell(S.x+dx*2.0, S.y+dy*2.0):'';
+    if(ahead==='~' && (farther==='t'||farther==='s') && !S._wetBump){
+      txt((typeof IS_TOUCH!=='undefined'&&IS_TOUCH)?'JUMP over the gap':'SPACE / JUMP: hop the gap', 200, 212, '#ffe14a', 9, 'center');
+    }
+  };
+}
+
+if(typeof window!=='undefined') window.__PC81={ inPool:pc81InPoolrooms, jumpT:PC81_JUMP_T };
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f701b91c4848b51d';
+const GAME_BUILD='ede9f5c5ef3d9d8b';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
