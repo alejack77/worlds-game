@@ -18305,12 +18305,722 @@ if(typeof window!=='undefined') window.__F79={
   };
 })();
 
+// ======================= v64 THE FACTORY =======================
+// Paper box / factory door on the Paper Co. street instantly enter THE FACTORY
+// (5 floors, paper-creature battles, special paper). The Big Paper waits on
+// the top floor. The paper-world chase, spare/kill, blackout to GALAMETY
+// (not "Gravity of Fear") is v65 — this module only stubs the top-floor
+// fight so it does not jump into the old Ultimate Leafy reveal.
+(function(){
+const BOX={x:130,y:368};
+const DOOR={x:480,y:250};
+const F64={
+  in:false, floor:0, papers:[0,0,0,0], fought:{}, topFought:false,
+  from:null, enc:0, grace:0, stairCool:0, fade:0, fadeTo:null, banner:0, bannerName:'',
+  wisp:null, lockedSay:0
+};
+
+KEYITEMS.sp_ink={name:'Ink-Stained Sheet',desc:'A KEY ITEM. Special paper from the factory loading bay. It still smells like wet ink.'};
+KEYITEMS.sp_contract={name:'Blank Contract',desc:'A KEY ITEM. Special paper from the press room. The signature line is empty.'};
+KEYITEMS.sp_stamp={name:'Red Stamp Sheet',desc:'A KEY ITEM. Special paper from storage. A red COMPANY stamp sits in the corner.'};
+KEYITEMS.sp_fold={name:'Folded Letter',desc:'A KEY ITEM. Special paper from the ink works. Somebody started a letter and never finished it.'};
+
+function f64Sheet(id,paint){
+  const c=document.createElement('canvas'); c.width=256; c.height=128;
+  const t=c.getContext('2d');
+  for(let r=0;r<2;r++) for(let col=0;col<4;col++){
+    t.save(); t.translate(col*64,r*64); paint(t,col,r); t.restore();
+  }
+  IMG[id]=c;
+}
+function R(t,x,y,w,h,c){ t.fillStyle=c; t.fillRect(x|0,y|0,w,h); }
+
+function f64MakeSprites(){
+  if(IMG.en_scrapwisp) return;
+  f64Sheet('en_scrapwisp',(t,f,r)=>{
+    const bob=r?0:(f===1||f===3?1:0);
+    const lean=r?(f%2?1:-1):0;
+    R(t,18+lean,22+bob,28,28,'#e8e4d4');
+    R(t,16+lean,26+bob,8,10,'#d4d0c0');
+    R(t,40+lean,20+bob,10,8,'#f4f0e4');
+    R(t,20+lean,18+bob,12,6,'#ccc8b8');
+    R(t,24+lean,30+bob,4,4,'#1a1a1a');
+    R(t,36+lean,30+bob,4,4,'#1a1a1a');
+    R(t,28+lean,38+bob,8,3,'#8a2020');
+    R(t,14+lean,40+bob,6,8,'#c8c4b4');
+    R(t,44+lean,36+bob,6,10,'#d0ccc0');
+    if(r){ R(t,22+lean,14,6,6,'#f4f0e4'); R(t,38+lean,16,5,5,'#e8e4d4'); }
+  });
+  f64Sheet('en_foldfang',(t,f,r)=>{
+    const lean=r?(f%2?2:-2):((f===1||f===3)?1:0);
+    R(t,20+lean,18,24,32,'#f2eee2');
+    R(t,16+lean,14,10,12,'#e4e0d4');
+    R(t,38+lean,14,10,12,'#e4e0d4');
+    R(t,24+lean,16,16,8,'#d8d4c8');
+    R(t,18+lean,12,8,8,'#f8f4ea');
+    R(t,38+lean,12,8,8,'#f8f4ea');
+    R(t,26+lean,28,4,4,'#1a1a1a');
+    R(t,34+lean,28,4,4,'#1a1a1a');
+    const open=r?6:3;
+    R(t,24+lean,36,16,open,'#1a1a1a');
+    for(let i=0;i<4;i++) R(t,24+lean+i*4,36,2,open,'#e8e4d4');
+    R(t,22+lean,46,20,8,'#d0ccc0');
+    R(t,28+lean,50,4,8,'#c4c0b4');
+    R(t,36+lean,50,4,8,'#c4c0b4');
+  });
+  f64Sheet('en_staplestalk',(t,f,r)=>{
+    const sway=r?(f%2?1:-1):((f===1||f===3)?1:0);
+    R(t,30+sway,36,6,22,'#d8d4c4');
+    R(t,28+sway,40,10,4,'#c8c4b4');
+    R(t,28+sway,48,10,4,'#c8c4b4');
+    R(t,20+sway,18,24,22,'#e8f0d8');
+    R(t,16+sway,22,10,14,'#d0e0c0');
+    R(t,38+sway,20,12,14,'#c8d8b4');
+    R(t,24+sway,14,16,10,'#f0f4e4');
+    R(t,28+sway,26,4,4,'#1a1a1a');
+    R(t,34+sway,26,4,4,'#1a1a1a');
+    R(t,22+sway,32,4,2,'#6a6a6a');
+    R(t,38+sway,34,4,2,'#6a6a6a');
+    R(t,18+sway,28,4,2,'#6a6a6a');
+    if(r){ R(t,14+sway,24,8,3,'#6a6a6a'); R(t,42+sway,26,8,3,'#6a6a6a'); }
+  });
+}
+if(document.readyState==='complete') f64MakeSprites();
+else window.addEventListener('load',f64MakeSprites);
+setTimeout(f64MakeSprites,0);
+
+const F64_ENEMIES=[
+  {id:'scrapwisp',name:'SCRAP WISP',hp:24,atk:3,col:'#e8e4d4',pattern:'silk',attacks:['silk','seeds','thornrain'],spareAfter:2,gold:14,exp:12,sheet:'en_scrapwisp',
+    intro:'* Torn paper lifts off the floor and folds itself into a face. SCRAP WISP!',
+    intros:['* Torn paper lifts off the floor and folds itself into a face. SCRAP WISP!','* A scrap of factory paper flutters closer. It has two little holes for eyes.'],
+    check:'* SCRAP WISP - ATK 3 DEF 1\n* A loose sheet that learned how to float. It smells like fresh cuts and ink.',
+    acts:[['Smooth it','* You gently smooth the crumpled edges. It rustles, almost shy.'],['Blow softly','* You blow, and it spins in place like a happy leaf.'],['Read it','* You try to read the scrap. It is just a packing list... for leaves.']],
+    flavor:['* The scrap flutters in a wind that is not there.','* Tiny paper cuts glitter at its edges.','* It folds and unfolds, looking for a shape.'],
+    hurt:['* The scrap rips a little and keeps coming!'],low:['* The scrap is almost torn in half.'],
+    spareLines:['* The scrap wisp folds itself into a tiny boat and drifts away.'],
+    defeatLines:['* The scrap wisp flutters down and goes still.']},
+  {id:'foldfang',name:'FOLD FANG',hp:30,atk:3,col:'#f2eee2',pattern:'jaws',attacks:['jaws','sweep','roll'],spareAfter:2,gold:16,exp:14,sheet:'en_foldfang',
+    intro:'* A sheet snaps into a sharp origami shape. FOLD FANG!',
+    intros:['* A sheet snaps into a sharp origami shape. FOLD FANG!','* Something folded like a hunting animal pads across the factory floor.'],
+    check:'* FOLD FANG - ATK 3 DEF 2\n* An origami hunter. Its mouth is just a zigzag fold. It still looks hungry.',
+    acts:[['Unfold','* You carefully unfold one ear. It looks surprised, then folds it back.'],['Pet the fold','* You pat the sharp paper. It is smoother than it looks.'],['Origami bow','* You fold a little bow. Fold Fang tilts its head, impressed.']],
+    flavor:['* Fold Fang creases itself smaller, then bigger.','* A paper cut flashes when it opens its zigzag mouth.','* It paces, quiet as a turning page.'],
+    hurt:['* A crease splits... then folds shut again!'],low:['* Fold Fang is coming unfolded at the edges.'],
+    spareLines:['* Fold Fang bows, folds itself into a crane, and hops away.'],
+    defeatLines:['* Fold Fang comes unfolded and lies there like a blank page.']},
+  {id:'staplestalk',name:'STAPLE STALK',hp:34,atk:3,col:'#d0e0c0',pattern:'thornrain',attacks:['thornrain','burrs','coil'],spareAfter:3,gold:18,exp:16,sheet:'en_staplestalk',
+    intro:'* A paper plant rustles between the stacks. Metal glints on its leaves. STAPLE STALK!',
+    intros:['* A paper plant rustles between the stacks. Metal glints on its leaves. STAPLE STALK!','* Folded paper leaves sway, though the air is still. STAPLE STALK!'],
+    check:'* STAPLE STALK - ATK 3 DEF 2\n* A paper plant that grew in the factory. Its thorns are leftover staples.',
+    acts:[['Water it','* You drip a little water on the paper leaves. They perk up, careful not to tear.'],['Pull a staple','* You pull one dull staple free. It shivers, then stands taller.'],['Shade it','* You stand so the lamp is not so bright. The stalk leans toward you.']],
+    flavor:['* Staples catch the lamplight like tiny teeth.','* The paper leaves rustle a dry little song.','* It grows another fold, slow and quiet.'],
+    hurt:['* Staples rain off its leaves!'],low:['* The stalk is drooping. Its folds are loosening.'],
+    spareLines:['* The staple stalk folds its leaves and roots itself in a quiet corner.'],
+    defeatLines:['* The staple stalk collapses into a pile of paper leaves.']}
+];
+ENEMIES.push(...F64_ENEMIES);
+const F64_POOL=['scrapwisp','foldfang','staplestalk'];
+
+const F64_PAPERS=[
+  {id:0,key:'sp_ink',name:'INK-STAINED SHEET',got:'* You pick up a sheet stained with wet black ink. SPECIAL PAPER!'},
+  {id:1,key:'sp_contract',name:'BLANK CONTRACT',got:'* You pick up a blank contract. The signature line is empty. SPECIAL PAPER!'},
+  {id:2,key:'sp_stamp',name:'RED STAMP SHEET',got:'* You pick up a sheet with a red COMPANY stamp. SPECIAL PAPER!'},
+  {id:3,key:'sp_fold',name:'FOLDED LETTER',got:'* You pick up a half-folded letter. Somebody never finished it. SPECIAL PAPER!'}
+];
+
+function f64Press(x,y,w,h){ return {x,y,w,h,kind:'press'}; }
+function f64Vat(x,y,w,h){ return {x,y,w,h,kind:'vat'}; }
+function f64Shelf(x,y,w,h){ return {x,y,w,h,kind:'shelf'}; }
+function f64Belt(x,y,w,h){ return {x,y,w,h,kind:'belt'}; }
+function f64Crate(x,y,w,h){ return {x,y,w,h,kind:'crate'}; }
+
+// 5 floors, 480 x 240. Walls keep the player in the room. Stairs and pickups are walk-on.
+const F64_FLOORS=[
+  {name:'LOADING BAY',w:480,h:240,start:[54,186],
+    walls:[[0,0,480,52],[0,220,480,20],[0,52,14,188],[466,52,14,168],
+           [90,120,70,28],[220,128,90,24],[310,150,50,22]],
+    machines:[f64Belt(90,128,70,16),f64Belt(220,136,90,12),f64Crate(310,150,50,22),f64Crate(20,160,28,24),f64Crate(60,168,22,20)],
+    up:{x:420,y:168,w:40,h:28}, down:null, exit:{x:18,y:168,w:36,h:32},
+    paper:{id:0,x:200,y:170}, save:{x:80,y:200}, theme:'bay',
+    wander:{id:'scrapwisp',x:280,y:180,min:160,max:360}},
+  {name:'PRESS ROOM',w:480,h:240,start:[54,186],
+    walls:[[0,0,480,52],[0,220,480,20],[0,52,14,188],[466,52,14,168],
+           [120,100,70,50],[280,100,70,50],[200,160,70,28]],
+    machines:[f64Press(120,100,70,50),f64Press(280,100,70,50),f64Belt(200,168,70,14),f64Crate(40,150,28,24)],
+    up:{x:420,y:168,w:40,h:28}, down:{x:20,y:168,w:40,h:28},
+    paper:{id:1,x:240,y:150}, save:null, theme:'press',
+    wander:{id:'foldfang',x:200,y:200,min:80,max:400}},
+  {name:'STORAGE',w:480,h:240,start:[54,186],
+    walls:[[0,0,480,52],[0,220,480,20],[0,52,14,188],[466,52,14,168],
+           [70,80,36,90],[150,80,36,90],[230,80,36,60],[320,110,80,28]],
+    machines:[f64Shelf(70,80,36,90),f64Shelf(150,80,36,90),f64Shelf(230,80,36,60),f64Crate(320,110,80,28),f64Crate(400,150,30,24)],
+    up:{x:420,y:168,w:40,h:28}, down:{x:20,y:168,w:40,h:28},
+    paper:{id:2,x:300,y:190}, save:null, theme:'store',
+    wander:{id:'staplestalk',x:260,y:200,min:200,max:400}},
+  {name:'INK WORKS',w:480,h:240,start:[54,186],
+    walls:[[0,0,480,52],[0,220,480,20],[0,52,14,188],[466,52,14,168],
+           [80,110,60,40],[200,90,70,50],[330,120,60,40]],
+    machines:[f64Vat(80,110,60,40),f64Vat(200,90,70,50),f64Vat(330,120,60,40),f64Belt(80,170,310,12)],
+    up:{x:420,y:168,w:40,h:28}, down:{x:20,y:168,w:40,h:28},
+    paper:{id:3,x:160,y:190}, save:null, theme:'ink',
+    wander:{id:'scrapwisp',x:240,y:200,min:80,max:400}},
+  {name:'TOP FLOOR',w:480,h:240,start:[54,186],
+    walls:[[0,0,480,44],[0,220,480,20],[0,44,14,196],[466,44,14,176],
+           [40,150,70,24],[370,150,70,24]],
+    machines:[f64Crate(40,150,70,24),f64Crate(370,150,70,24)],
+    up:null, down:{x:20,y:168,w:40,h:28},
+    paper:null, save:{x:80,y:200}, theme:'top',
+    boss:{x:240,y:168}, window:true}
+];
+
+function f64Fl(){ return F64_FLOORS[F64.floor]||F64_FLOORS[0]; }
+
+function f64Hit(x,y,r){ return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h; }
+function f64RectHit(x,y,c){ const fx=x-6,fy=y-4,fw=12,fh=5; return fx<c[0]+c[2]&&fx+fw>c[0]&&fy<c[1]+c[3]&&fy+fh>c[1]; }
+
+function f64Blocked(x,y){
+  if(typeof adminNcOn==='function'&&adminNcOn()) return false;
+  const fl=f64Fl();
+  if(x<8||x>fl.w-8||y<56||y>fl.h-6) return true;
+  for(const c of fl.walls) if(f64RectHit(x,y,c)) return true;
+  return false;
+}
+
+function f64CanEnter(){ return (typeof stones==='number'?stones:0)>=8; }
+
+function f64Enter(floor,x,y,quiet){
+  F64.in=true; F64.floor=floor||0;
+  const fl=f64Fl();
+  F64.from=F64.from||{area:curA,x:P.x,y:P.y};
+  MW=fl.w; MH=fl.h;
+  P.x=x!=null?x:(fl.start[0]); P.y=y!=null?y:(fl.start[1]);
+  P.dir=2; P.frame=0; P.anim=0;
+  F64.grace=1.6; F64.enc=0; F64.stairCool=0.7; F64.fade=quiet?0:0.35;
+  F64.banner=quiet?0:2.4; F64.bannerName=fl.name;
+  if(!F64.fought[F64.floor]) F64.wisp=fl.wander?{id:fl.wander.id,x:fl.wander.x,y:fl.wander.y,dir:1,gone:false}:null;
+  else F64.wisp=null;
+  state='factory'; dialog=null; MENU=null; ENC=null; owFace=null;
+  cam.x=clamp(Math.round(P.x-VW/2),0,Math.max(0,fl.w-VW));
+  cam.y=0;
+  if(!quiet){ if(SFX&&SFX.ok) SFX.ok(); AREA_BANNER={t:2.4,name:'THE FACTORY'}; }
+}
+
+function f64Leave(){
+  const dest=F64.from||{area:8,x:170,y:400};
+  F64.in=false; F64.wisp=null; F64.fade=0;
+  setArea(dest.area!=null?dest.area:8);
+  P.x=dest.x!=null?dest.x:170; P.y=dest.y!=null?dest.y:400; P.dir=0;
+  state='overworld'; encGrace=2; resetEnc();
+  AREA_BANNER={t:2.2,name:AREA_NAMES[curA]||'PAPER FACTORY'};
+  if(SFX&&SFX.ok) SFX.ok();
+}
+
+function f64GoFloor(i,fromDown){
+  const n=clamp(i,0,F64_FLOORS.length-1);
+  F64.fadeTo={floor:n, fromDown:!!fromDown};
+  F64.fade=0.28;
+}
+
+function f64FinishFade(){
+  if(!F64.fadeTo) return;
+  const t=F64.fadeTo; F64.fadeTo=null;
+  const fl=F64_FLOORS[t.floor];
+  F64.floor=t.floor;
+  MW=fl.w; MH=fl.h;
+  if(t.fromDown){ P.x=fl.down?fl.down.x+20:fl.start[0]; P.y=(fl.down?fl.down.y+20:fl.start[1]); P.dir=2; }
+  else { P.x=fl.up?fl.up.x+20:fl.start[0]; P.y=(fl.up?fl.up.y+20:fl.start[1]); P.dir=1; }
+  // arriving via up-stairs should land near the DOWN pad of the new floor, and vice versa
+  if(!t.fromDown && fl.down){ P.x=fl.down.x+22; P.y=fl.down.y+22; P.dir=2; }
+  if(t.fromDown && fl.up){ P.x=fl.up.x+22; P.y=fl.up.y+22; P.dir=1; }
+  F64.banner=2.2; F64.bannerName=fl.name;
+  F64.grace=1.2; F64.stairCool=0.7;
+  if(!F64.fought[F64.floor]) F64.wisp=fl.wander?{id:fl.wander.id,x:fl.wander.x,y:fl.wander.y,dir:1,gone:!!F64.fought[F64.floor]}:null;
+  else F64.wisp=null;
+  if(fl.theme==='top'&&!F64.topFought) F64.grace=99;
+}
+
+function f64TryPaper(){
+  const fl=f64Fl(); if(!fl.paper) return false;
+  const p=fl.paper; if(F64.papers[p.id]) return false;
+  if(Math.abs(P.x-p.x)>16||Math.abs(P.y-p.y)>16) return false;
+  const info=F64_PAPERS[p.id];
+  F64.papers[p.id]=1;
+  if(!P.keys.includes(info.key)) P.keys.push(info.key);
+  if(SFX&&SFX.ok) SFX.ok();
+  say(['* You found SPECIAL PAPER!',info.got,'* ('+(F64.papers.filter(Boolean).length)+' / 4)']);
+  return true;
+}
+
+function f64Cfg(id){
+  const base=ENEMIES.find(e=>e.id===id)||F64_ENEMIES[0];
+  return {...base};
+}
+
+function f64StartFight(id){
+  F64.fought[F64.floor]=1;
+  if(F64.wisp) F64.wisp.gone=true;
+  startBattle(f64Cfg(id),null);
+}
+
+function f64TalkBoss(){
+  const fl=f64Fl(); if(!fl.boss) return;
+  owFace=['b_bigpaper',0,0];
+  if(F64.topFought){
+    say(['* THE BIG PAPER is shaking.','* The window behind him is cracked. Something is about to happen.']);
+    return;
+  }
+  talkBigPaper();
+}
+
+function f64Update(dt){
+  const fl=f64Fl();
+  cam.x=clamp(Math.round(P.x-VW/2),0,Math.max(0,fl.w-VW));
+  cam.y=0;
+  if(pressed.j&&(ENC||dialog||MENU)) pressed.a=true;
+  if(F64.fade>0){
+    F64.fade-=dt;
+    if(F64.fade<=0){ F64.fade=0; if(F64.fadeTo) f64FinishFade(); }
+    if(F64.fadeTo) return;
+  }
+  if(ENC){ updateEnc(dt); return; }
+  if(dialog){ updateDialog(dt); return; }
+  if(MENU){ updateMenu(); P.frame=0; return; }
+  if(pressed.b){ openInv(); return; }
+  F64.grace=Math.max(0,F64.grace-dt);
+  F64.stairCool=Math.max(0,F64.stairCool-dt);
+  F64.banner=Math.max(0,F64.banner-dt);
+  const ox=P.x, oy=P.y;
+  let dx=(held.right?1:0)-(held.left?1:0), dy=(held.down?1:0)-(held.up?1:0);
+  const sp=88;
+  if(dx||dy){
+    if(dx&&dy){dx*=0.7071;dy*=0.7071;}
+    P.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
+    const nx=P.x+dx*sp*dt, ny=P.y+dy*sp*dt;
+    if(!f64Blocked(nx,P.y)) P.x=nx; if(!f64Blocked(P.x,ny)) P.y=ny;
+    P.anim+=dt*8; P.frame=Math.floor(P.anim)%4;
+  } else { P.frame=0; P.anim=0; }
+  const dist=Math.hypot(P.x-ox,P.y-oy);
+
+  // walk-on stairs, exit, paper
+  if(F64.stairCool<=0 && fl.up && f64Hit(P.x,P.y,fl.up)){ f64GoFloor(F64.floor+1,false); return; }
+  if(F64.stairCool<=0 && fl.down && f64Hit(P.x,P.y,fl.down)){ f64GoFloor(F64.floor-1,true); return; }
+  if(F64.stairCool<=0 && fl.exit && f64Hit(P.x,P.y,fl.exit)){ f64Leave(); return; }
+  f64TryPaper();
+
+  if(fl.save && pressed.a && Math.hypot(P.x-fl.save.x,P.y-fl.save.y)<20){ talkSave(); return; }
+
+  if(fl.boss && !F64.topFought && Math.abs(P.x-fl.boss.x)<30 && Math.abs(P.y-fl.boss.y)<20 && pressed.a){ f64TalkBoss(); return; }
+  if(fl.boss && F64.topFought && pressed.a && Math.abs(P.x-fl.boss.x)<30 && Math.abs(P.y-fl.boss.y)<20){ f64TalkBoss(); return; }
+
+  // wandering paper creature
+  if(F64.wisp && !F64.wisp.gone && fl.wander){
+    const w=F64.wisp;
+    w.x+=w.dir*22*dt;
+    if(w.x<fl.wander.min){ w.x=fl.wander.min; w.dir=1; }
+    if(w.x>fl.wander.max){ w.x=fl.wander.max; w.dir=-1; }
+    if(F64.grace<=0 && Math.abs(P.x-w.x)<16 && Math.abs(P.y-w.y)<14){
+      f64StartFight(w.id); return;
+    }
+  }
+
+  if(fl.theme!=='top' && F64.grace<=0 && dist>0){
+    F64.enc+=dist;
+    if(F64.enc>220){
+      F64.enc=0;
+      const id=F64_POOL[Math.floor(Math.random()*F64_POOL.length)];
+      F64.grace=2.2;
+      ENC={t:0.9,rare:false,cfg:f64Cfg(id)};
+      if(typeof beep==='function'){ beep(980,0.07,'square',0.06); setTimeout(()=>beep(1320,0.1,'square',0.06),80); }
+    }
+  }
+}
+
+function f64Fill(x,y,w,h,c){ g.fillStyle=c; g.fillRect(x|0,y|0,w,h); }
+
+function f64DrawMachine(m){
+  const x=Math.round(m.x-cam.x), y=Math.round(m.y-cam.y);
+  if(x>VW||y>VH||x+m.w<0||y+m.h<0) return;
+  if(m.kind==='belt'){
+    f64Fill(x,y,m.w,m.h,'#2a2a2a');
+    f64Fill(x,y+2,m.w,m.h-4,'#4a4a4a');
+    const off=Math.floor(T*40)%8;
+    for(let i=-8;i<m.w;i+=8) f64Fill(x+i+off,y+3,3,m.h-6,'#6a6a6a');
+  } else if(m.kind==='press'){
+    f64Fill(x,y,m.w,m.h,'#3a2a22');
+    f64Fill(x+2,y+2,m.w-4,m.h-4,'#5a4030');
+    const stamp=4+Math.floor((Math.sin(T*3)+1)*6);
+    f64Fill(x+8,y+stamp,m.w-16,10,'#2a2a2a');
+    f64Fill(x+10,y+stamp+2,m.w-20,6,'#8a2020');
+    f64Fill(x+4,y+m.h-10,m.w-8,8,'#d8d4c4');
+  } else if(m.kind==='vat'){
+    f64Fill(x,y,m.w,m.h,'#1a1a22');
+    f64Fill(x+2,y+2,m.w-4,m.h-4,'#2a2a38');
+    const ripple=2+Math.floor(Math.sin(T*2+x)*2);
+    f64Fill(x+4,y+6+ripple,m.w-8,m.h-14,'#1a1028');
+    f64Fill(x+6,y+8+ripple,m.w-12,4,'#3a2060');
+  } else if(m.kind==='shelf'){
+    f64Fill(x,y,m.w,m.h,'#4a3020');
+    for(let i=0;i<4;i++){
+      f64Fill(x+2,y+4+i*Math.floor(m.h/4),m.w-4,3,'#2a1a10');
+      f64Fill(x+4,y+6+i*Math.floor(m.h/4),10,8,'#f0ece0');
+      f64Fill(x+16,y+7+i*Math.floor(m.h/4),10,6,'#e0dcc8');
+    }
+  } else if(m.kind==='crate'){
+    f64Fill(x,y,m.w,m.h,'#c8c0a8');
+    f64Fill(x+1,y+1,m.w-2,m.h-2,'#e8e4d4');
+    f64Fill(x,y+Math.floor(m.h/3),m.w,3,'#c22');
+    f64Fill(x+2,y+2,m.w-4,2,'#d8d4c4');
+  }
+}
+
+function f64DrawBoxWorld(sx,sy,locked){
+  // 36 x 44 white paper box, red stripe, lid
+  f64Fill(sx-19,sy-44,38,46,'#1a1a1a');
+  f64Fill(sx-18,sy-43,36,44,'#f4f0e4');
+  f64Fill(sx-16,sy-41,32,8,'#e4e0d4');
+  f64Fill(sx-18,sy-24,36,6,'#c22');
+  f64Fill(sx-16,sy-23,32,4,'#e04040');
+  f64Fill(sx-8,sy-36,16,4,'#d0ccc0');
+  f64Fill(sx-2,sy-43,4,10,'#ccc8b8');
+  if(!locked && Math.floor(T*4)%2){
+    g.fillStyle='#000'; g.fillRect(sx-5,sy-56,11,7); g.fillRect(sx-3,sy-49,7,3); g.fillRect(sx-1,sy-46,3,2);
+    g.fillStyle='#ffe14a'; g.fillRect(sx-4,sy-55,9,5); g.fillRect(sx-2,sy-50,5,3); g.fillRect(sx,sy-47,1,2);
+  }
+}
+
+function f64DrawWisp(w){
+  if(!w||w.gone) return;
+  const sx=Math.round(w.x-cam.x), sy=Math.round(w.y-cam.y);
+  const sheet=w.id==='foldfang'?'en_foldfang':w.id==='staplestalk'?'en_staplestalk':'en_scrapwisp';
+  if(IMG[sheet]) sprite(sheet,Math.floor(T*4)%4,0,sx,sy,1,64,64,32,58);
+  else { f64Fill(sx-8,sy-16,16,16,'#f4f0e4'); f64Fill(sx-4,sy-10,3,3,'#111'); f64Fill(sx+2,sy-10,3,3,'#111'); }
+}
+
+function f64DrawPaper(p){
+  if(!p||F64.papers[p.id]) return;
+  const sx=Math.round(p.x-cam.x), sy=Math.round(p.y-cam.y);
+  const bob=Math.round(Math.sin(T*5)*2);
+  f64Fill(sx-7,sy-12+bob,14,12,'#1a1a1a');
+  f64Fill(sx-6,sy-11+bob,12,10,'#f4f0e4');
+  f64Fill(sx-6,sy-6+bob,12,3,'#c22');
+  if(Math.floor(T*3)%2) txt('!',sx,sy-20+bob,'#ffe14a',8,'center');
+}
+
+function f64DrawStairs(r,label){
+  if(!r) return;
+  const x=Math.round(r.x-cam.x), y=Math.round(r.y-cam.y);
+  f64Fill(x,y,r.w,r.h,'#2a2018');
+  for(let i=0;i<4;i++) f64Fill(x+2,y+2+i*6,r.w-4,5,i%2?'#6a5040':'#8a6a50');
+  txt(label,x+r.w/2,y-8,'#ffe14a',6,'center');
+}
+
+function f64DrawFloor(){
+  const fl=f64Fl();
+  const theme=fl.theme;
+  const floorC=theme==='ink'?'#1a1820':theme==='top'?'#2a2420':'#3a342c';
+  const wallC=theme==='ink'?'#2a2230':theme==='top'?'#4a3028':'#5a3a2c';
+  const brickC=theme==='ink'?'#3a2a3a':'#6a4434';
+  f64Fill(0,0,VW,VH,floorC);
+  // back wall
+  const wy=52-cam.y;
+  f64Fill(0,0,VW,Math.max(0,wy),wallC);
+  for(let x=-cam.x%8;x<VW;x+=8) f64Fill(x,0,1,Math.max(0,wy),'#2a1a14');
+  for(let y=0;y<wy;y+=10) f64Fill(0,y,VW,1,'#2a1a14');
+  // brick windows / lamps
+  if(theme!=='top'){
+    for(let i=0;i<5;i++){
+      const lx=40+i*90-cam.x;
+      f64Fill(lx,12,22,18,'#1a1a10');
+      f64Fill(lx+2,14,8,14,Math.floor(T*2+i)%5?'#d8c060':'#8a7030');
+      f64Fill(lx+12,14,8,14,Math.floor(T*2+i)%7?'#d8c060':'#8a7030');
+    }
+  } else {
+    // big cracked window, below the HUD, behind the boss
+    const wx=110-cam.x, wy2=48;
+    f64Fill(wx-2,wy2-2,224,70,'#1a1008');
+    f64Fill(wx,wy2,220,66,'#0a1020');
+    f64Fill(wx+2,wy2+2,216,62,'#1a2848');
+    f64Fill(wx+16,wy2+8,50,18,'#3a5080');
+    f64Fill(wx+120,wy2+16,60,12,'#2a3860');
+    f64Fill(wx+80,wy2,2,66,'#0a1020');
+    f64Fill(wx,wy2+32,220,2,'#0a1020');
+    g.strokeStyle='#e8e4d4'; g.lineWidth=1;
+    g.beginPath(); g.moveTo(wx+100,wy2+2); g.lineTo(wx+124,wy2+28); g.lineTo(wx+112,wy2+64); g.stroke();
+    txt('THE BIG PAPER',240-cam.x,36,'#c22',8,'center');
+  }
+  // floor boards / concrete
+  for(let y=56;y<fl.h;y+=8){
+    f64Fill(0,y-cam.y,VW,1,theme==='ink'?'#141418':'#2a2420');
+  }
+  if(theme==='bay'||theme==='press'){
+    // caution stripe along the back wall base
+    for(let x=0;x<fl.w;x+=12){
+      f64Fill(x-cam.x,52-cam.y,12,4,((x/12)|0)%2?'#c8a020':'#1a1a1a');
+    }
+  }
+  for(const m of fl.machines) f64DrawMachine(m);
+  f64DrawStairs(fl.up,'UP');
+  f64DrawStairs(fl.down,'DOWN');
+  if(fl.exit){
+    const r=fl.exit, x=Math.round(r.x-cam.x), y=Math.round(r.y-cam.y);
+    f64Fill(x,y,r.w,r.h,'#1a1a1a');
+    f64Fill(x+2,y+2,r.w-4,r.h-4,'#f4f0e4');
+    f64Fill(x+2,y+12,r.w-4,6,'#c22');
+    txt('OUT',x+r.w/2,y-8,'#ffe14a',6,'center');
+  }
+  if(fl.save){
+    const n={x:fl.save.x,y:fl.save.y,type:'save',noBlock:true};
+    drawSaveStar(n);
+  }
+  f64DrawPaper(fl.paper);
+  f64DrawWisp(F64.wisp);
+  if(fl.boss && !F64.topFought){
+    sprite('b_bigpaper',Math.floor(T*4)%4,0,fl.boss.x-cam.x,fl.boss.y-cam.y,1,128,128,64,124);
+  } else if(fl.boss && F64.topFought){
+    // he is still standing, a little lower / shaking, window already cracked
+    const sh=Math.round(Math.sin(T*20)*1);
+    sprite('b_bigpaper',Math.floor(T*4)%4,0,fl.boss.x-cam.x+sh,fl.boss.y-cam.y+2,1,128,128,64,124);
+  }
+  owDrawKnight();
+}
+
+function f64DrawHud(){
+  txt(`HP ${P.hp}/${P.max}`,6,5,'#ff6');
+  drawStonesHUD();
+  const n=F64.papers.filter(Boolean).length;
+  txt('PAPER '+n+'/4',200,5,n===4?'#bfe86a':'#ffe14a',8,'center');
+  txt('FL '+(F64.floor+1)+'/5',200,17,'#ddd',8,'center');
+  if(!dialog&&!MENU) txt(IS_TOUCH?'A: talk  B: items':'Z: talk  X: items',VW-6,17,'#ddd',8,'right');
+  if(F64.banner>0){
+    const al=Math.min(1,F64.banner*2);
+    g.globalAlpha=al;
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(80,34,240,22);
+    txt(F64.bannerName,200,40,'#ffe',10,'center');
+    g.globalAlpha=1;
+  }
+  if(F64.fade>0 || F64.fadeTo){
+    g.fillStyle='rgba(0,0,0,'+(F64.fadeTo?1-Math.max(0,F64.fade)/0.28:F64.fade/0.35)+')';
+    g.fillRect(0,0,VW,VH);
+  }
+  drawEnc(P.x-cam.x,P.y-cam.y);
+  drawDialog(12,166,376,66,owFace);
+  drawMenu();
+}
+
+function f64Draw(){
+  f64DrawFloor();
+  f64DrawHud();
+}
+
+function f64DrawYard(){
+  // visible PAPER CO sign on the brick (the old one sits at y=8, off-screen)
+  txt('PAPER CO.',480-cam.x,150-cam.y,'#222',12,'center');
+  txt('THE FACTORY',480-cam.x,164-cam.y,'#c22',8,'center');
+  if(f64CanEnter()) txt('ENTER THE PAPER BOX',130-cam.x,320-cam.y,'#ffe14a',6,'center');
+  else txt('SEALED  -  8 LEAVES',130-cam.x,320-cam.y,'#aaa',6,'center');
+}
+
+function f64NearBox(){ return curA===8 && Math.abs(P.x-BOX.x)<22 && Math.abs(P.y-BOX.y)<20; }
+function f64NearDoor(){ return curA===8 && Math.abs(P.x-DOOR.x)<28 && P.y>210 && P.y<270; }
+
+function f64TryYardEnter(forceTalk){
+  if(curA!==8||state!=='overworld') return false;
+  if(!f64NearBox() && !f64NearDoor()) return false;
+  if(!f64CanEnter()){
+    if(forceTalk || F64.lockedSay<=0){
+      F64.lockedSay=1.2;
+      say(['* The paper box is sealed shut.','* A faded label says: THE FACTORY.','* (NO ENTRY without all 8 LEAVES OF DESTINY.)']);
+    }
+    return true;
+  }
+  F64.from={area:8,x:170,y:400};
+  f64Enter(0,null,null,false);
+  return true;
+}
+
+// Jump walls in the factory yard were built from y=44 to the map bottom, so they
+// cut a grey seam straight through the brick wall. Keep them on the street only.
+function f64FixJumps(){
+  // The factory street had two full-height jump walls (y=44 to the map bottom)
+  // that read as a grey vertical seam through the road and the brick. The
+  // paper box is the entrance now, so the yard stays clear.
+  if(typeof jbBuild==='function' && (typeof JBARS==='undefined'||!JBARS)) jbBuild();
+  if(typeof JBARS==='undefined'||!JBARS) return;
+  JBARS[8]=[];
+}
+if(typeof jbBuild==='function'){ const _jb=jbBuild; jbBuild=function(){ _jb(); f64FixJumps(); }; }
+f64FixJumps();
+
+// ----- overworld hooks -----
+// hide yard Big Paper; he waits on the top floor now
+(function(){
+  const list=AREA_NPCS[8];
+  if(list){
+    const bp=list.find(n=>n.type==='bigpaper');
+    if(bp) bp.hide=()=>true;
+    if(!list.some(n=>n.type==='paperbox')){
+      list.push({type:'paperbox',x:BOX.x,y:BOX.y,noBlock:true});
+      list.push({type:'factdoor',x:DOOR.x,y:DOOR.y,noBlock:true});
+    }
+  }
+})();
+
+const _dan=drawAreaNpc;
+drawAreaNpc=function(n){
+  if(n.type==='paperbox'){ f64DrawBoxWorld(n.x-cam.x,n.y-cam.y,!f64CanEnter()); return; }
+  if(n.type==='factdoor'){
+    const sx=n.x-cam.x, sy=n.y-cam.y;
+    if(f64CanEnter() && Math.floor(T*4)%2){
+      g.fillStyle='rgba(255,225,74,0.25)'; g.fillRect(sx-18,sy-40,36,44);
+    }
+    return;
+  }
+  return _dan(n);
+};
+
+const _da=drawArea;
+drawArea=function(){
+  _da();
+  if(curA===8) f64DrawYard();
+};
+
+const _uow=updateOverworld;
+updateOverworld=function(dt){
+  _uow(dt);
+  F64.lockedSay=Math.max(0,F64.lockedSay-dt);
+  if(curA===8 && state==='overworld'){
+    if(!dialog && !MENU && !ENC) f64TryYardEnter(false);
+  }
+};
+
+const _talk=talk;
+talk=function(n){
+  if(n && (n.type==='paperbox'||n.type==='factdoor')){ f64TryYardEnter(true); return; }
+  return _talk(n);
+};
+
+// after 8 leaves, point at the paper box (never label it LEAFY)
+const _dqm=drawQuestMarker;
+drawQuestMarker=function(){
+  if(!LEAFY.questGiven||dialog||ENC) return _dqm();
+  if(nextDun()>=0) return _dqm();
+  if(F64.in||F64.topFought||bpBeaten) return;
+  const tgt=curA===8?{x:BOX.x,y:BOX.y}:{x:6,y:(curA?AREAS[curA-1].west:384)+40};
+  const sx=tgt.x-cam.x, sy=tgt.y-56-cam.y, bob=Math.round(Math.sin(T*5)*2);
+  const col=Math.floor(T*4)%2?'#ffe14a':'#ffffff';
+  const label='FACTORY';
+  if(sx>8&&sx<VW-8&&sy>10&&sy<VH){
+    g.fillStyle='#000'; g.fillRect(sx-5,sy-9+bob,11,7); g.fillRect(sx-3,sy-2+bob,7,3); g.fillRect(sx-1,sy+1+bob,3,2);
+    g.fillStyle=col; g.fillRect(sx-4,sy-8+bob,9,5); g.fillRect(sx-2,sy-3+bob,5,3); g.fillRect(sx,sy+0+bob,1,2);
+    txt(label,sx,sy-16+bob,'#fff',8,'center');
+    return;
+  }
+  const a=Math.atan2(sy-VH/2,sx-VW/2);
+  const ex=clamp(VW/2+Math.cos(a)*170,14,VW-14), ey=clamp(VH/2+Math.sin(a)*100,24,VH-14);
+  g.save(); g.translate(Math.round(ex),Math.round(ey)); g.rotate(a);
+  g.fillStyle='#000'; g.beginPath(); g.moveTo(9,0); g.lineTo(-6,-7); g.lineTo(-6,7); g.fill();
+  g.fillStyle=col; g.beginPath(); g.moveTo(7,0); g.lineTo(-5,-5); g.lineTo(-5,5); g.fill(); g.restore();
+  txt(label,clamp(ex-Math.cos(a)*30,30,VW-30),clamp(ey-Math.sin(a)*14-4,16,VH-12),'#fff',8,'center');
+};
+
+// ----- battle + save hooks -----
+const _sb=startBattle;
+startBattle=function(cfg,ent){
+  const was=F64.in;
+  _sb(cfg,ent);
+  if(was) retState='factory';
+};
+
+const _lb=leaveBattle;
+leaveBattle=function(){
+  if(B && B.cfg && B.cfg.final1 && F64.in && B.endKind!=='flee'){
+    F64.topFought=true;
+    B=null; state='factory'; encGrace=2; F64.grace=2;
+    say(['* THE BIG PAPER staggers...','* THE BIG PAPER: N-no... my paper... it is TEARING!','* (The big window behind him cracks. Something is about to happen.)']);
+    autoSave();
+    return;
+  }
+  const was=F64.in;
+  _lb();
+  if(was && state==='overworld' && retState==='factory') state='factory';
+};
+
+const _snap=snapState;
+snapState=function(){
+  const s=_snap();
+  s.fx64={
+    papers:F64.papers.slice(),
+    floor:F64.floor,
+    x:Math.round(P.x), y:Math.round(P.y),
+    in:state==='factory'||(state==='battle'&&retState==='factory'),
+    topFought:!!F64.topFought,
+    fought:Object.assign({},F64.fought),
+    from:F64.from?{area:F64.from.area,x:F64.from.x,y:F64.from.y}:null
+  };
+  return s;
+};
+
+const _apply=applyState;
+applyState=function(s){
+  _apply(s);
+  F64.resume=null;
+  F64.papers=[0,0,0,0]; F64.fought={}; F64.topFought=false; F64.from=null; F64.in=false;
+  if(s&&s.fx64){
+    const f=s.fx64;
+    F64.papers=(f.papers||[0,0,0,0]).slice();
+    while(F64.papers.length<4) F64.papers.push(0);
+    F64.topFought=!!f.topFought;
+    F64.fought=f.fought?Object.assign({},f.fought):{};
+    F64.from=f.from||null;
+    if(f.in) F64.resume={floor:f.floor||0,x:f.x,y:f.y};
+    F64_PAPERS.forEach(p=>{ if(F64.papers[p.id] && !P.keys.includes(p.key)) P.keys.push(p.key); });
+  }
+};
+
+const _fsAct=fsAct;
+fsAct=function(){
+  _fsAct();
+  if(F64.resume && (state==='overworld'||state==='factory')){
+    const r=F64.resume; F64.resume=null;
+    F64.from=F64.from||{area:8,x:170,y:400};
+    f64Enter(r.floor,r.x,r.y,true);
+  }
+};
+
+const _step=step;
+step=function(dt){
+  if(state==='factory'){
+    if(pressed.j&&(dialog||MENU||ENC)) pressed.a=true;
+    PLAYT+=dt;
+    f64Update(dt);
+    if(state==='battle'){ drawBattle(); if(typeof drawMindFX==='function') drawMindFX(); return; }
+    if(state==='overworld'){ drawOverworld(); return; }
+    if(state==='factory') f64Draw();
+    return;
+  }
+  return _step(dt);
+};
+
+// test hooks
+window.__F64={
+  BOX, DOOR, F64, floors:F64_FLOORS, enemies:F64_ENEMIES,
+  enter:(f,x,y)=>f64Enter(f,x,y,true),
+  leave:()=>f64Leave(),
+  can:()=>f64CanEnter(),
+  go:(i,d)=>f64GoFloor(i,d),
+  papers:()=>F64.papers.slice(),
+  givePapers:()=>{ F64_PAPERS.forEach(p=>{ F64.papers[p.id]=1; if(!P.keys.includes(p.key)) P.keys.push(p.key); }); },
+  setTop:(v)=>{ F64.topFought=!!v; }
+};
+
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='72e449b75ffed0c8';
+const GAME_BUILD='9ebd29da1a6f5255';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
