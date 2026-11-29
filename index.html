@@ -17446,12 +17446,218 @@ if(typeof window!=='undefined') window.__F79={
   };
 })();
 
+// ======================= v58: Alejandro's GarageBand song as the boss-fight theme =======================
+// "My Song 14" plays looping in EVERY Undertale-style boss fight (dboss, mcBoss, ult, final1, boss).
+// Regular random encounters keep the chiptune battle track.
+// The m4a is a sidecar (music/boss.m4a) so the single-file HTML stays small; if it fails to load,
+// the old chiptune boss/battle theme starts instead. Crossfades with mus43, respects mute/volume,
+// and unlocks on the same user-gesture path as the rest of the game audio (initAudio / press).
+(function(){
+  const REL='music/boss.m4a';
+  const FADE=0.45;
+  const BASE_VOL=0.58; // song was loudnorm'd to -16 LUFS; this sits above the quiet chiptune without blasting
+  let audio=null, ready=false, failed=false, using=false, wantPlay=false, fadeIv=null, unlocked=false;
+
+  function mus58Muted(){
+    if(typeof MUS_MUTE!=='undefined' && MUS_MUTE) return true;
+    if(typeof musicMuted==='function' && musicMuted()) return true;
+    if(typeof SETTINGS!=='undefined' && SETTINGS && (SETTINGS.mute||SETTINGS.music===false)) return true;
+    return false;
+  }
+  function mus58Vol(){
+    if(mus58Muted()) return 0;
+    let v=BASE_VOL;
+    if(typeof MUSIC_VOL==='number') v*=MUSIC_VOL;
+    if(typeof SETTINGS!=='undefined' && SETTINGS && typeof SETTINGS.musicVol==='number') v*=SETTINGS.musicVol;
+    return Math.max(0, Math.min(1, v));
+  }
+  function mus58IsBoss(cfg){
+    if(!cfg) return false;
+    return !!(cfg.dboss||cfg.mcBoss||cfg.ult||cfg.final1||cfg.boss);
+  }
+  function mus58Urls(){
+    const out=[];
+    const add=u=>{ if(u && out.indexOf(u)<0) out.push(u); };
+    try{ if(typeof document!=='undefined'&&document.baseURI) add(new URL(REL, document.baseURI).href); }catch(e){}
+    try{
+      const href=(typeof location!=='undefined'&&location.href)||'';
+      add(href.replace(/[^/?#]+([?#].*)?$/, REL));
+    }catch(e){}
+    add(REL);
+    return out;
+  }
+
+  function mus58ClearFade(){ if(fadeIv){ clearInterval(fadeIv); fadeIv=null; } }
+
+  function mus58Make(){
+    if(audio||failed) return audio;
+    try{
+      audio=new Audio();
+      audio.preload='auto';
+      audio.loop=true;
+      audio.setAttribute('playsinline','');
+      audio.setAttribute('webkit-playsinline','');
+      audio.controls=false;
+      audio.volume=0;
+      audio.style.cssText='position:absolute;width:0;height:0;opacity:0;pointer-events:none';
+      audio.setAttribute('aria-hidden','true');
+      // iOS Safari is happier if the element lives in the document
+      const attach=()=>{ try{ if(audio&&!audio.parentNode&&document.body) document.body.appendChild(audio); }catch(e){} };
+      if(document.body) attach(); else document.addEventListener('DOMContentLoaded', attach);
+      const urls=mus58Urls();
+      let i=0;
+      const tryNext=()=>{
+        if(i>=urls.length){ failed=true; ready=false; mus58MaybeFallback(); return; }
+        audio.src=urls[i++];
+        try{ audio.load(); }catch(e){}
+      };
+      audio.addEventListener('canplaythrough', ()=>{ ready=true; if(wantPlay&&!using) mus58Play(); });
+      audio.addEventListener('canplay', ()=>{ ready=true; });
+      audio.addEventListener('error', ()=>{ if(!ready) tryNext(); });
+      tryNext();
+    }catch(e){ failed=true; audio=null; }
+    return audio;
+  }
+
+  function mus58Unlock(){
+    mus58Make();
+    if(typeof AC!=='undefined'&&AC&&AC.resume){ try{ AC.resume(); }catch(e){} }
+    if(!audio||unlocked) return;
+    try{
+      const wasMuted=audio.muted;
+      audio.muted=true;
+      const p=audio.play();
+      const finish=()=>{ try{ audio.pause(); audio.currentTime=0; }catch(e){} audio.muted=wasMuted; unlocked=true; };
+      if(p&&p.then) p.then(finish).catch(()=>{ audio.muted=wasMuted; });
+      else finish();
+    }catch(e){}
+  }
+
+  function mus58FadeTo(target, sec, onDone){
+    if(!audio){ if(onDone) onDone(); return; }
+    mus58ClearFade();
+    const start=audio.volume||0, dest=Math.max(0,Math.min(1,target)), ms=Math.max(80,(sec==null?FADE:sec)*1000), t0=Date.now();
+    fadeIv=setInterval(()=>{
+      const k=Math.min(1,(Date.now()-t0)/ms);
+      try{ audio.volume=start+(dest-start)*k; }catch(e){}
+      if(k>=1){ mus58ClearFade(); if(onDone) onDone(); }
+    }, 30);
+  }
+
+  function mus58Stop(fade){
+    wantPlay=false;
+    if(!audio||!using){ using=false; return; }
+    using=false;
+    mus58FadeTo(0, fade==null?FADE:fade, ()=>{ try{ audio.pause(); audio.currentTime=0; }catch(e){} });
+  }
+
+  function mus58Play(){
+    wantPlay=true;
+    mus58Make();
+    if(mus58Muted()){ using=false; return false; }
+    if(failed||!audio) return false;
+    if(!ready && audio.readyState<2) return false;
+    try{
+      if(typeof AC!=='undefined'&&AC&&AC.resume) AC.resume();
+      audio.loop=true;
+      if(audio.currentTime>0.2 && !audio.paused && using){ audio.volume=mus58Vol(); using=true; return true; }
+      audio.currentTime=0;
+      audio.volume=0;
+      const p=audio.play();
+      const go=()=>{ using=true; mus58FadeTo(mus58Vol(), 0.45); };
+      if(p&&p.then) p.then(go).catch(()=>{ using=false; mus58MaybeFallback(); });
+      else go();
+      using=true;
+      return true;
+    }catch(e){ using=false; return false; }
+  }
+
+  function mus58MaybeFallback(){
+    if(wantPlay && !using){
+      // let mus43Tick start the chiptune battle theme
+      if(typeof mus43Start==='function' && !(typeof MUS43!=='undefined'&&MUS43)) mus43Start('battle');
+    }
+  }
+
+  // ---------- hooks into the existing chiptune music system ----------
+  const _mus43StartRaw=typeof mus43Start==='function'?mus43Start:null;
+  const _mus43StopRaw=typeof mus43Stop==='function'?mus43Stop:null;
+  { const _w=typeof mus43Wanted==='function'?mus43Wanted:null;
+    if(_w) mus43Wanted=function(){
+      const w=_w();
+      if(w==='battle' && typeof B!=='undefined' && B && mus58IsBoss(B.cfg)) return 'boss';
+      return w;
+    };
+  }
+  function mus58MarkBoss(fallback){
+    // stub so mus43Tick sees id==='boss' and does not restart every frame
+    MUS43={id:'boss', spec:null, master:null, nodes:[], next:0, loopDur:0, iv:null, file:!fallback, fallback:!!fallback};
+  }
+  if(_mus43StartRaw) mus43Start=function(id){
+    if(id==='boss'){
+      if(mus58Play()){
+        if(_mus43StopRaw) _mus43StopRaw(0.25); // stop leftover chiptune only, don't touch the file
+        mus58MarkBoss(false);
+        return;
+      }
+      // file not ready or failed: chiptune battle theme, still tagged as the boss cue
+      const r=_mus43StartRaw('battle');
+      mus58MarkBoss(true);
+      return r;
+    }
+    mus58Stop(0.4);
+    return _mus43StartRaw(id);
+  };
+  if(_mus43StopRaw) mus43Stop=function(fade){
+    mus58Stop(fade);
+    return _mus43StopRaw(fade);
+  };
+  { const _ia=typeof initAudio==='function'?initAudio:null;
+    if(_ia) initAudio=function(){
+      const r=_ia.apply(this, arguments);
+      try{ if(typeof AC!=='undefined'&&AC&&AC.resume) AC.resume(); }catch(e){}
+      mus58Unlock();
+      return r;
+    };
+  }
+  { const _pr=typeof press==='function'?press:null;
+    if(_pr) press=function(k){ const r=_pr(k); mus58Unlock(); return r; };
+  }
+
+  // if the file arrives mid-fight while chiptune is already playing, swap over
+  setInterval(function(){
+    try{
+      if(typeof mus43Wanted==='function' && mus43Wanted()==='boss' && ready && !using && !mus58Muted()){
+        if(typeof mus43Stop==='function') mus43Stop(0.3);
+        mus43Start('boss');
+      }
+      if(using && audio && !audio.paused){
+        const v=mus58Vol();
+        if(!fadeIv && Math.abs((audio.volume||0)-v)>0.03) audio.volume=v;
+      }
+    }catch(e){}
+  }, 400);
+
+  if(typeof window!=='undefined') window.__MUS58={
+    isBoss:mus58IsBoss,
+    ready:()=>ready,
+    failed:()=>failed,
+    using:()=>using,
+    src:()=>audio&&audio.src||null,
+    vol:mus58Vol,
+    muted:mus58Muted,
+    play:mus58Play,
+    stop:mus58Stop,
+    unlock:mus58Unlock
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='8ae3dfc430ea827a';
+const GAME_BUILD='5d537408ee4a4275';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
