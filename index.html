@@ -16600,7 +16600,7 @@ if(typeof window!=='undefined') window.__F79={
   z:f79Z, froide:f79Froide, court:f79Court, glub:()=>f79Glub(), lurkers:()=>f79Lurkers()
 };
 
-// ======================= v55 / POI-70: Leafy Green World stage 1 town =======================
+// ======================= v56: right-side-up roofs + longer two-room cottages =======================
 // Turns the safe west village in LEAFY GREEN FOREST into LEAFY TOWN: better houses
 // you can walk into, a plaza around Sprout's shop, town music, and a banner.
 // Does not move the shop, Leafy, the treehouse, dungeons, flower, Glubbb, save,
@@ -16629,24 +16629,34 @@ if(typeof window!=='undefined') window.__F79={
   function px(ctx,x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
 
   function makeHouse(H){
-    const c=document.createElement('canvas'); c.width=58; c.height=70; const t=c.getContext('2d');
-    // shadow
-    px(t,6,64,48,4,'rgba(0,0,0,.25)');
+    // Longer cottage, door kept at world H.x (door sits on the right half so the house grows west, clear of jump logs).
+    // Roof peak points UP: narrow at the top, wide eaves on the wall line.
+    const W=96, Ht=80, doorLocal=68;
+    H.doorLocal=doorLocal;
+    const c=document.createElement('canvas'); c.width=W; c.height=Ht; const t=c.getContext('2d');
+    px(t,8,76,84,3,'rgba(0,0,0,.25)');
     // walls
-    px(t,8,28,42,36,'#1a1008'); px(t,9,29,40,34,H.wall);
-    // planks
-    for(let y=31;y<62;y+=5) px(t,9,y,40,1,'rgba(80,40,16,.25)');
-    // leafy roof
-    for(let i=0;i<16;i++) px(t,4+i,14+i,50-2*i,2, i%2?H.roof:'#1f5a2e');
-    px(t,22,12,14,4,'#1a4020'); // chimney block
-    px(t,24,6,8,8,'#5a4030'); px(t,25,5,6,3,'#3a2a20');
-    // windows
-    px(t,13,36,10,10,'#000'); px(t,14,37,8,8,'#ffe08a'); px(t,18,37,1,8,'#1a1008'); px(t,14,41,8,1,'#1a1008');
-    px(t,35,36,10,10,'#000'); px(t,36,37,8,8,'#c8ecff'); px(t,40,37,1,8,'#1a1008'); px(t,36,41,8,1,'#1a1008');
-    // flower box
-    px(t,12,46,12,4,'#6a3a18'); px(t,14,44,2,3,'#e12832'); px(t,18,44,2,3,'#ffd23a'); px(t,22,44,2,3,'#ff78c8');
-    // door
-    px(t,24,46,10,17,'#0c0806'); px(t,25,47,8,16,'#5a3a1e'); px(t,31,54,2,2,'#e8d080');
+    px(t,8,34,82,42,'#1a1008'); px(t,9,35,80,40,H.wall);
+    for(let y=38;y<74;y+=5) px(t,9,y,80,1,'rgba(80,40,16,.25)');
+    // gable roof, peak UP
+    const peakY=6, eavesY=34, cx=48;
+    for(let i=0;i<=(eavesY-peakY);i++){
+      const u=i/(eavesY-peakY), w=Math.round(16+u*76), x=Math.round(cx-w/2);
+      px(t,x,peakY+i,w,1,i%2?H.roof:'#1f5a2e');
+    }
+    // chimney on the right slope, just off the ridge
+    px(t,cx+8,3,7,16,'#5a4030'); px(t,cx+7,2,9,3,'#3a2a20'); px(t,cx+9,1,3,2,'#6a5040');
+    // three windows along the long wall
+    function win(x,lit){
+      px(t,x,42,11,11,'#000'); px(t,x+1,43,9,9,lit?'#ffe08a':'#c8ecff');
+      px(t,x+5,43,1,9,'#1a1008'); px(t,x+1,47,9,1,'#1a1008');
+    }
+    win(16,false); win(32,true); win(48,false);
+    // flower boxes under the first two windows
+    px(t,15,53,13,4,'#6a3a18'); px(t,17,51,2,3,'#e12832'); px(t,21,51,2,3,'#ffd23a'); px(t,25,51,2,3,'#ff78c8');
+    px(t,31,53,13,4,'#6a3a18'); px(t,33,51,2,3,'#2b7a3f'); px(t,37,51,2,3,'#e12832'); px(t,41,51,2,3,'#ffd23a');
+    // door at doorLocal, sitting on the ground line
+    px(t,doorLocal-6,52,13,24,'#0c0806'); px(t,doorLocal-5,53,11,23,'#5a3a1e'); px(t,doorLocal+3,64,2,2,'#e8d080');
     return c;
   }
   function makeWell(){
@@ -16697,8 +16707,8 @@ if(typeof window!=='undefined') window.__F79={
     {k:'sign',    x:155, y:398, im:'sign',    col:[-4,-8,8,8]},
     {k:'lantern', x:150, y:360, im:'lantern', col:[-2,-4,4,6]},
     {k:'lantern', x:360, y:360, im:'lantern', col:[-2,-4,4,6]},
-    {k:'fence',   x:150, y:250, im:'fence',   col:[-12,-4,24,6]},
-    {k:'fence',   x:174, y:250, im:'fence',   col:[-12,-4,24,6]},
+    {k:'fence',   x:118, y:280, im:'fence',   col:[-12,-4,24,6]},
+    {k:'fence',   x:130, y:280, im:'fence',   col:[-12,-4,24,6]},
     {k:'fence',   x:320, y:300, im:'fence',   col:[-12,-4,24,6]},
     {k:'box',     x:150, y:330, im:'box',     col:[-6,-4,12,6]},
     {k:'box',     x:360, y:330, im:'box',     col:[-6,-4,12,6]},
@@ -16715,7 +16725,11 @@ if(typeof window!=='undefined') window.__F79={
     HOUSES.forEach(H=>{
       const i=colliders.findIndex(c=>c[0]===H.x-18&&c[1]===H.y-12&&c[2]===36);
       if(i>=0) colliders.splice(i,1);
-      colliders.push([H.x-24,H.y-14,48,16]);
+      // also remove the v55 short-house collider if present
+      const j=colliders.findIndex(c=>c[0]===H.x-24&&c[1]===H.y-14&&c[2]===48);
+      if(j>=0) colliders.splice(j,1);
+      const dl=H.doorLocal||68, left=H.x-dl+8, wid=82;
+      colliders.push([left,H.y-14,wid,16]);
     });
     PROPS.forEach(p=>{ if(p.col) colliders.push([p.x+p.col[0], p.y+p.col[1], p.col[2], p.col[3]]); });
     if(typeof HOME_NPCS!=='undefined'){
@@ -16737,7 +16751,8 @@ if(typeof window!=='undefined') window.__F79={
   }
   function drawHouse(H){
     const im=imgs()['h_'+H.id]; if(!im) return;
-    const x=Math.round(H.x-im.width/2-cam.x), y=Math.round(H.y-im.height+4-cam.y);
+    const dl=H.doorLocal||(im.width/2);
+    const x=Math.round(H.x-dl-cam.x), y=Math.round(H.y-im.height+4-cam.y);
     g.drawImage(im,x,y);
   }
   function drawPlazaFloor(){
@@ -16796,7 +16811,7 @@ if(typeof window!=='undefined') window.__F79={
   // ---------- interiors ----------
   function enterHouse(H){
     L70.in=H.id; L70._out={x:P.x,y:P.y,dir:P.dir};
-    P.x=200; P.y=210; P.dir=3;
+    P.x=110; P.y=210; P.dir=3;
     encGrace=9; AREA_BANNER=null;
     if(SFX&&SFX.ok) SFX.ok();
   }
@@ -16809,56 +16824,70 @@ if(typeof window!=='undefined') window.__F79={
   function houseOf(){ return HOUSES.find(h=>h.id===L70.in); }
 
   function inBlocked(x,y){
-    // room is 80..320 x, 70..220 y, door mat at bottom center is open
-    if(x<90||x>310||y<84||y>222) return true;
-    if(y>214&&x>=180&&x<=220) return false; // door
-    // table
-    if(x>118&&x<172&&y>148&&y<166) return true;
-    // bed
-    if(x>246&&x<304&&y>138&&y<168) return true;
-    // npc
-    if(Math.abs(x-200)<10&&Math.abs(y-128)<6) return true;
+    // two long rooms: sitting room on the left, bedroom on the right, door between them
+    // outer walls
+    if(x<24||x>376||y<84||y>222) return true;
+    // front door mat (sitting room, bottom)
+    if(y>214&&x>=90&&x<=130) return false;
+    // divider wall at x=200, opening at y=120..170
+    if(x>192&&x<208&&!(y>120&&y<170)) return true;
+    // table in sitting room
+    if(x>48&&x<110&&y>148&&y<166) return true;
+    // bed in bedroom
+    if(x>268&&x<344&&y>138&&y<168) return true;
+    // resident in sitting room
+    if(Math.abs(x-110)<10&&Math.abs(y-128)<6) return true;
     return false;
   }
 
+  function win(x,y,lit){
+    g.fillStyle='#000'; g.fillRect(x,y,36,22); g.fillStyle=lit?'#ffe08a':'#c8ecff'; g.fillRect(x+2,y+2,32,18);
+    g.fillStyle='#1a1008'; g.fillRect(x+17,y+2,2,18); g.fillRect(x+2,y+11,32,1);
+  }
   function drawInside(){
     const H=houseOf(); if(!H) return;
-    // walls and floor
+    // long two-room cottage: sitting room (left) + bedroom (right)
     g.fillStyle='#1a120c'; g.fillRect(0,0,VW,VH);
-    g.fillStyle='#5a3a22'; g.fillRect(40,40,320,180);
-    g.fillStyle='#c9a06a'; g.fillRect(48,48,304,164);
-    // floor boards
+    g.fillStyle='#5a3a22'; g.fillRect(12,32,376,192);
+    g.fillStyle='#c9a06a'; g.fillRect(16,40,368,176);
     g.fillStyle='rgba(80,40,16,.2)';
-    for(let y=80;y<210;y+=8) g.fillRect(48,y,304,1);
-    // back wall
-    g.fillStyle=H.wall; g.fillRect(48,48,304,36);
-    g.fillStyle=H.roof; g.fillRect(48,48,304,8);
-    // windows
-    g.fillStyle='#000'; g.fillRect(80,58,36,22); g.fillStyle='#c8ecff'; g.fillRect(82,60,32,18);
-    g.fillStyle='#1a1008'; g.fillRect(97,60,2,18); g.fillRect(82,69,32,1);
-    g.fillStyle='#000'; g.fillRect(284,58,36,22); g.fillStyle='#ffe08a'; g.fillRect(286,60,32,18);
-    g.fillStyle='#1a1008'; g.fillRect(301,60,2,18); g.fillRect(286,69,32,1);
-    // table with legs, sitting on the floor
-    g.fillStyle='#1a1008'; g.fillRect(118,148,52,6); g.fillStyle='#8a5a2a'; g.fillRect(120,150,48,4);
-    g.fillStyle='#5a3a1e'; g.fillRect(124,154,4,12); g.fillRect(162,154,4,12);
-    g.fillStyle='#e12832'; g.fillRect(130,146,8,6); g.fillStyle='#ffd23a'; g.fillRect(144,146,8,6);
-    // bed with pillow and blanket, sitting on the floor
-    g.fillStyle='#1a1008'; g.fillRect(246,138,58,30); g.fillStyle='#6a8ad0'; g.fillRect(248,140,54,26);
-    g.fillStyle='#4a6ab0'; g.fillRect(262,148,40,18);
-    g.fillStyle='#e8e0d0'; g.fillRect(248,140,16,22);
-    g.fillStyle='#5a3a1e'; g.fillRect(250,166,6,8); g.fillRect(292,166,6,8);
+    for(let y=80;y<214;y+=8) g.fillRect(16,y,368,1);
+    // back wall + a thin roof-color fascia (not an inverted gable)
+    g.fillStyle=H.wall; g.fillRect(16,40,368,36);
+    g.fillStyle=H.roof; g.fillRect(16,40,368,6);
+    // sitting-room windows
+    win(40,54,false); win(120,54,true);
+    // bedroom window
+    win(300,54,false);
+    // divider wall with a doorway
+    g.fillStyle='#5a3a22'; g.fillRect(196,40,8,80); g.fillRect(196,170,8,46);
+    g.fillStyle='#1a1008'; g.fillRect(196,40,8,80); g.fillRect(196,170,8,46);
+    g.fillStyle=H.wall; g.fillRect(197,41,6,78); g.fillRect(197,171,6,44);
+    // table in the sitting room
+    g.fillStyle='#1a1008'; g.fillRect(50,148,56,6); g.fillStyle='#8a5a2a'; g.fillRect(52,150,52,4);
+    g.fillStyle='#5a3a1e'; g.fillRect(56,154,4,12); g.fillRect(96,154,4,12);
+    g.fillStyle='#e12832'; g.fillRect(62,146,8,6); g.fillStyle='#ffd23a'; g.fillRect(76,146,8,6);
     // rug
-    g.fillStyle='#6a2a2a'; g.fillRect(170,176,60,20); g.fillStyle='#8a3a3a'; g.fillRect(172,178,56,16);
-    // door (bottom)
-    g.fillStyle='#0c0806'; g.fillRect(184,200,32,24); g.fillStyle='#5a3a1e'; g.fillRect(186,202,28,22);
-    g.fillStyle='#e8d080'; g.fillRect(208,214,3,3);
-    txt(H.name,200,28,'#ffe9a0',10,'center');
+    g.fillStyle='#6a2a2a'; g.fillRect(80,176,64,20); g.fillStyle='#8a3a3a'; g.fillRect(82,178,60,16);
+    // bed in the bedroom
+    g.fillStyle='#1a1008'; g.fillRect(268,138,74,30); g.fillStyle='#6a8ad0'; g.fillRect(270,140,70,26);
+    g.fillStyle='#4a6ab0'; g.fillRect(288,148,52,18);
+    g.fillStyle='#e8e0d0'; g.fillRect(270,140,18,22);
+    g.fillStyle='#5a3a1e'; g.fillRect(272,166,6,8); g.fillRect(330,166,6,8);
+    // shelf in the bedroom
+    g.fillStyle='#1a1008'; g.fillRect(230,100,44,28); g.fillStyle='#8a5a2a'; g.fillRect(232,102,40,24);
+    g.fillStyle='#c9a06a'; g.fillRect(236,108,32,2); g.fillRect(236,116,32,2);
+    // front door (sitting room)
+    g.fillStyle='#0c0806'; g.fillRect(94,200,32,24); g.fillStyle='#5a3a1e'; g.fillRect(96,202,28,22);
+    g.fillStyle='#e8d080'; g.fillRect(118,214,3,3);
+    txt(H.name,200,26,'#ffe9a0',10,'center');
+    txt('sitting room', 110, 78, '#5a3a22', 8, 'center');
+    txt('bedroom', 300, 78, '#5a3a22', 8, 'center');
     txt('walk to the door to leave',200,228,'#ccc',8,'center');
-    // resident
-    const nx=200, ny=128;
+    // resident in the sitting room
+    const nx=110, ny=128;
     if(typeof sprite==='function'&&IMG.fleaf) sprite('fleaf',Math.floor(T*2)%2,0,nx,ny);
     else { g.fillStyle='#58c050'; g.fillRect(nx-6,ny-16,12,16); }
-    // player
     const X=P.x, Y=P.y;
     g.fillStyle='rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(Math.round(X),Math.round(Y-1),9,4,0,0,Math.PI*2); g.fill();
     sprite('knight',P.frame,P.dir,X,Y);
@@ -16883,12 +16912,12 @@ if(typeof window!=='undefined') window.__F79={
     // talk to resident
     if(pressed.a){
       const fx=P.x+[0,-14,14,0][P.dir], fy=P.y+[12,0,0,-12][P.dir];
-      if(Math.hypot(fx-200,fy-128)<22){
+      if(Math.hypot(fx-110,fy-128)<22){
         const H=houseOf(); owFace=null; say(H.lines);
       }
     }
     // leave through the door
-    if(P.y>=214&&P.x>=180&&P.x<=220) leaveHouse();
+    if(P.y>=214&&P.x>=90&&P.x<=130) leaveHouse();
   }
 
   function tryEnter(){
@@ -16966,6 +16995,22 @@ if(typeof window!=='undefined') window.__F79={
     };
   }
 
+  L70.roofMetrics=function(id){
+    imgs();
+    const H=HOUSES.find(h=>h.id===id); if(!H) return null;
+    // rebuild a fresh canvas and measure roof width at the peak vs the eaves
+    const c=makeHouse(H), t=c.getContext('2d'), d=t.getImageData(0,0,c.width,c.height).data;
+    function rowW(y){
+      let a=-1,b=-1;
+      for(let x=0;x<c.width;x++){ const i=(y*c.width+x)*4; if(d[i+3]>10){ if(a<0)a=x; b=x; } }
+      return a<0?0:(b-a+1);
+    }
+    // first roof-colored row (peak) and the row just above the wall (eaves)
+    let peakY=-1, peakW=0;
+    for(let y=0;y<34;y++){ const w=rowW(y); if(w>=12){ peakY=y; peakW=w; break; } }
+    const eaveW=rowW(33);
+    return {peakY, peakW, eaveW, doorLocal:H.doorLocal, w:c.width, h:c.height, up:peakW>=12&&peakW<=28&&eaveW>=peakW+40};
+  };
   window.__L70=L70;
 })();
 
@@ -16974,7 +17019,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='e8859a3872ee719a';
+const GAME_BUILD='b0cf85a91078f31d';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
