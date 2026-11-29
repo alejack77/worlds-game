@@ -19015,12 +19015,674 @@ window.__F64={
 
 })();
 
+// ======================= v65 PAPER WORLD + GALAMETY =======================
+// After the top-floor Big Paper fight: reveal, he crashes and jumps out the
+// window, you follow him into a paper forest and a paper city, dodge spikes
+// that shoot up from the ground, fight GIANT Big Paper, he falls and becomes
+// a tiny leaf, SPARE or KILL, then a blackout that leads to GALAMETY
+// (not "Gravity of Fear").
+(function(){
+const F65={
+  in:false, done:false, fate:null, mode:'cine', stage:0, t:0, wait:0,
+  x:40, y:188, vx:0, cp:40, cpn:0, inv:0, spikes:[], nextSp:0, flash:0,
+  sel:0, banner:0, bannerName:'', fallY:0, leafY:0, galaA:0, skip:false
+};
+const F65_LEN=2480;
+const F65_CPS=[40, 640, 1280, 1900];
+const F65_GIANT_X=2320;
+
+function f65F(){ return window.__F64 && __F64.F64; }
+
+function f65StartCine(){
+  F65.in=true; F65.done=false; F65.mode='cine'; F65.stage=0; F65.t=0;
+  F65.flash=0; F65.banner=0; dialog=null; MENU=null; ENC=null; owFace=null;
+  state='paper65';
+  if(SFX&&SFX.hurt) SFX.hurt();
+}
+
+function f65StartChase(at){
+  F65.in=true; F65.mode='chase'; F65.stage=0; F65.t=0;
+  F65.x=at!=null?at:(F65.cp||40); F65.y=188; F65.vx=0;
+  F65.spikes=[]; F65.nextSp=0.4; F65.inv=1.0; F65.flash=0; P.jt=0;
+  F65.banner=2.2; F65.bannerName='PAPER WORLD';
+  P.dir=2; state='paper65'; dialog=null; MENU=null;
+  if(P.hp<1) P.hp=Math.max(8,Math.ceil(P.max*0.5));
+}
+
+function f65SetCP(x){
+  let best=F65_CPS[0];
+  for(const c of F65_CPS) if(x>=c) best=c;
+  if(best>F65.cp){ F65.cp=best; F65.cpn=F65_CPS.indexOf(best); F65.banner=1.4; F65.bannerName='CHECKPOINT'; if(SFX&&SFX.ok) SFX.ok(); }
+  F65.cp=best;
+}
+
+function f65Hurt(){
+  if(F65.inv>0) return;
+  F65.inv=0.9; F65.flash=0.25;
+  P.hp=Math.max(0,P.hp-3);
+  if(SFX&&SFX.hurt) SFX.hurt();
+  if(P.hp<=0){
+    P.hp=Math.max(8,Math.ceil(P.max*0.5));
+    F65.x=F65.cp||40; F65.y=188; F65.spikes=[]; F65.nextSp=0.8; F65.inv=1.4;
+    F65.banner=1.6; F65.bannerName='TRY AGAIN';
+  }
+}
+
+function f65StartGiant(){
+  F65.mode='giant'; F65.in=true;
+  P.hp=P.max;
+  startBattle(BIG_PAPER_GIANT,null);
+}
+
+function f65StartFall(){
+  F65.in=true; F65.mode='fall'; F65.t=0; F65.stage=0; F65.fallY=0; F65.leafY=0;
+  state='paper65'; dialog=null; MENU=null; B=null;
+  if(SFX&&SFX.hurt) SFX.hurt();
+}
+
+function f65StartChoice(){
+  F65.mode='choice'; F65.t=0; F65.sel=0; F65.leafY=0;
+}
+
+function f65Choose(kind){
+  F65.fate=kind==='spare'?'spare':'kill';
+  if(kind==='spare'){ P.spares=(P.spares||0)+1; }
+  else { P.kills=(P.kills||0)+1; }
+  F65.mode='gala'; F65.t=0; F65.stage=0; F65.galaA=0;
+  if(SFX&&SFX.ok) SFX.ok();
+  autoSave();
+}
+
+function f65Finish(){
+  F65.done=true; F65.in=false; F65.mode='done';
+  if(typeof bpBeaten!=='undefined') bpBeaten=true;
+  autoSave();
+  // wake up back in the factory yard, FILE 1 intact
+  if(window.__F64 && typeof __F64.leave==='function'){
+    // make sure factory flags are consistent
+    const F=f65F(); if(F){ F.in=false; F.topFought=true; }
+  }
+  if(typeof setArea==='function') setArea(8);
+  P.x=170; P.y=400; P.dir=0; P.hp=P.max;
+  state='overworld'; encGrace=2; if(typeof resetEnc==='function') resetEnc();
+  AREA_BANNER={t:2.2,name:AREA_NAMES[curA]||'PAPER FACTORY'};
+}
+
+// ----- giant boss -----
+PATTERNS.gp_spikes=function(b,dt,bx){
+  if(b.t<0.35) return;
+  b.gpT=(b.gpT===undefined?0.15:b.gpT)-dt;
+  if(b.gpT>0) return;
+  b.gpT=0.62;
+  const n=4, span=bx[2]-10, slot=span/n, gap=Math.floor(Math.random()*n);
+  for(let i=0;i<n;i++){
+    if(i===gap) continue;
+    const x=bx[0]+5+i*slot+slot/2;
+    b.bul.push({k:'vcol',x,y:0,w:10,warn:0.42,act:0.28,life:0.7,col:'#f4f0e4'});
+  }
+};
+PATTERNS.gp_wave=function(b,dt,bx){
+  if(b.t<0.3) return;
+  b.gwT=(b.gwT===undefined?0.1:b.gwT)-dt;
+  if(b.gwT>0) return;
+  b.gwT=0.48;
+  b.gwN=(b.gwN||0)+1;
+  const gap=b.gwN%4;
+  for(let i=0;i<5;i++){
+    if(i===gap||i===gap+1) continue;
+    const x=bx[0]+8+i*((bx[2]-16)/4);
+    b.bul.push({k:'vcol',x,y:0,w:9,warn:0.36,act:0.24,life:0.6,col:'#fff'});
+  }
+};
+PATTERNS.gp_storm=function(b,dt,bx){
+  PATTERNS.gp_spikes(b,dt,bx);
+  PATTERNS.gp_wave(b,dt,bx);
+  if(typeof PATTERNS.bp_sheets==='function') PATTERNS.bp_sheets(b,dt,bx);
+};
+
+const BIG_PAPER_GIANT=mkBoss({
+  id:'bigpaper_giant', name:'THE BIG PAPER', sheet:'b_bigpaper', fw:128,
+  hp:170, atk:4, col:'#fff', pimg:'pr_psheet',
+  attacks:['gp_spikes','bp_sheets','gp_wave','bp_cuts','bp_stamp'],
+  rage:'gp_storm', spareAfter:99, gold:0, spareGold:0,
+  speech:['* THE BIG PAPER is enormous now. The paper world shakes under him.'],
+  intros:['* THE BIG PAPER towers over the paper city. He is really, really big!'],
+  check:'* THE BIG PAPER - ATK 4 DEF 3\n* He has grown huge in the paper world. Spikes wait under every step.',
+  acts:[['Read contract','* The contract is the size of a wall now.'],['Recycle','* You shout RECYCLE! His huge grin twitches.'],['Look up','* He blocks out the paper sky.']],
+  hurt:['* THE BIG PAPER: You folded a GIANT?!','* THE BIG PAPER: My margins!'],
+  low:['* The giant paper is tearing. Something small and green shows through.'],
+  thresholds:[[0.5,['* THE BIG PAPER: YOU CANNOT CUT ME DOWN!']],[0.25,['* THE BIG PAPER: I... I am coming apart...']]],
+  taunts:['Big Paper: The whole world is PAPER!','Big Paper: Spikes for you!','Big Paper: Sign the GIANT contract!','Big Paper: You are so small.'],
+  spareLines:['* THE BIG PAPER cannot stand anymore...'],
+  defeatLines:['* THE BIG PAPER staggers... and starts to fall.'],
+  noMercyLine:'* THE BIG PAPER: MERCY? Not in MY world!'
+});
+
+// ----- chase spikes -----
+function f65SpawnSpikes(){
+  const x=F65.x, hard=x>1900?2:x>1280?1:0;
+  const tele=hard===2?0.32:hard===1?0.42:0.55;
+  const up=hard===2?0.38:0.46;
+  const ahead=x+rnd(70,170);
+  if(ahead>=F65_GIANT_X-40) return;
+  const roll=Math.random();
+  if(hard===0){
+    // singles, sometimes a pair with a gap
+    if(roll<0.7) F65.spikes.push({x:ahead,w:16,tele,up,t:0,phase:'tele'});
+    else {
+      const gap=rnd(-30,30);
+      F65.spikes.push({x:ahead-28,w:16,tele,up,t:0,phase:'tele'});
+      F65.spikes.push({x:ahead+28+gap,w:16,tele,up,t:0,phase:'tele'});
+    }
+  } else if(hard===1){
+    // two or three, one safe gap
+    const gap=Math.floor(rnd(0,3));
+    for(let i=0;i<3;i++) if(i!==gap) F65.spikes.push({x:ahead+i*28-28,w:16,tele:tele,up,t:0,phase:'tele'});
+  } else {
+    // dense wave with a moving gap
+    const gap=Math.floor(rnd(0,4));
+    for(let i=0;i<4;i++) if(i!==gap) F65.spikes.push({x:ahead+i*24-36,w:14,tele,up,t:0,phase:'tele'});
+    if(Math.random()<0.45) F65.spikes.push({x:ahead+rnd(90,140),w:14,tele:tele+0.12,up,t:0,phase:'tele'});
+  }
+}
+
+function f65UpdateSpikes(dt){
+  for(const s of F65.spikes){
+    s.t+=dt;
+    if(s.phase==='tele' && s.t>=s.tele){ s.phase='up'; s.t=0; }
+    else if(s.phase==='up' && s.t>=s.up){ s.phase='dead'; }
+  }
+  F65.spikes=F65.spikes.filter(s=>s.phase!=='dead' && s.x>F65.x-80);
+  // hit: feet on an active spike, not hopping high
+  const jumping=!!(P.jt>0) && f65HopZ()>=8;
+  if(!jumping && F65.inv<=0){
+    for(const s of F65.spikes){
+      if(s.phase!=='up') continue;
+      if(Math.abs(F65.x-s.x)<s.w/2+8 && F65.y>160){ f65Hurt(); break; }
+    }
+  }
+}
+
+function f65HopUpdate(dt){
+  // local hop only — do not call owJumpUpdate, it can fire the LOGS tutorial
+  if(P.jt>0){ P.jt=Math.max(0,P.jt-dt); }
+  else if(pressed.j){ P.jt=0.36; if(typeof beep==='function') beep(520,0.06,'square',0.04); }
+}
+function f65HopZ(){
+  const t=P.jt||0; if(t<=0) return 0;
+  return Math.sin((1-t/0.36)*Math.PI)*16;
+}
+
+// ----- update / draw -----
+function f65Update(dt){
+  if(pressed.j&&(dialog||MENU)) pressed.a=true;
+  if(MENU){ updateMenu(); return; }
+  if(dialog){ updateDialog(dt); return; }
+  F65.t+=dt; F65.inv=Math.max(0,F65.inv-dt); F65.flash=Math.max(0,F65.flash-dt);
+  F65.banner=Math.max(0,F65.banner-dt);
+
+  if(F65.mode==='cine') return f65UpdCine(dt);
+  if(F65.mode==='chase') return f65UpdChase(dt);
+  if(F65.mode==='fall') return f65UpdFall(dt);
+  if(F65.mode==='choice') return f65UpdChoice(dt);
+  if(F65.mode==='gala') return f65UpdGala(dt);
+}
+
+function f65UpdCine(dt){
+  // A skips to the next beat; holding skips the whole cine in tests via F65.skip
+  if(F65.skip){ f65StartChase(40); return; }
+  const beats=[1.6, 2.4, 1.8, 1.3, 2.6];
+  if(pressed.a && F65.t>0.35){ F65.stage++; F65.t=0; if(SFX&&SFX.sel) SFX.sel(); }
+  else if(F65.t>beats[Math.min(F65.stage,beats.length-1)]){ F65.stage++; F65.t=0; }
+  if(F65.stage>=5) f65StartChase(40);
+}
+
+function f65UpdChase(dt){
+  if(pressed.b){ openInv(); return; }
+  f65HopUpdate(dt);
+  let dx=(held.right?1:0)-(held.left?1:0), dy=(held.down?1:0)-(held.up?1:0);
+  // a gentle auto-run to the right, you can still walk back or sprint
+  const auto=38;
+  const sp=110;
+  F65.x+= (auto + dx*sp)*dt;
+  F65.y+= dy*70*dt;
+  F65.y=clamp(F65.y,164,210);
+  if(F65.x<20) F65.x=20;
+  P.dir=dx<0?1:2;
+  if(dx||dy||auto){ P.anim=(P.anim||0)+dt*8; P.frame=Math.floor(P.anim)%4; }
+  f65SetCP(F65.x);
+  F65.nextSp-=dt;
+  if(F65.nextSp<=0){
+    f65SpawnSpikes();
+    const hard=F65.x>1900?2:F65.x>1280?1:0;
+    F65.nextSp=hard===2?rnd(0.28,0.48):hard===1?rnd(0.42,0.7):rnd(0.55,0.9);
+  }
+  f65UpdateSpikes(dt);
+  if(F65.x>=F65_GIANT_X){ f65StartGiant(); return; }
+}
+
+function f65UpdFall(dt){
+  F65.fallY+=dt*90;
+  if(F65.stage===0 && (F65.t>2.2||pressed.a&&F65.t>0.5)){ F65.stage=1; F65.t=0; }
+  if(F65.stage===1 && (F65.t>2.0||pressed.a&&F65.t>0.4)){ f65StartChoice(); }
+}
+
+function f65UpdChoice(dt){
+  if(pressed.left||pressed.right){ F65.sel=1-F65.sel; if(SFX&&SFX.sel) SFX.sel(); }
+  const tap=typeof LASTTAP!=='undefined'&&LASTTAP&&performance.now()-LASTTAP.t<250?LASTTAP:null;
+  if(tap){
+    LASTTAP=null;
+    if(tap.x>=40&&tap.x<180&&tap.y>=150&&tap.y<210) F65.sel=0;
+    if(tap.x>=220&&tap.x<360&&tap.y>=150&&tap.y<210) F65.sel=1;
+    if(tap.y>=150&&tap.y<210&&(tap.x>=40&&tap.x<180||tap.x>=220&&tap.x<360)){ f65Choose(F65.sel===0?'spare':'kill'); return; }
+  }
+  if(pressed.a && F65.t>0.3) f65Choose(F65.sel===0?'spare':'kill');
+}
+
+function f65UpdGala(dt){
+  F65.galaA=Math.min(1,F65.t/1.4);
+  // A advances after the lines have had time to appear
+  if(pressed.a && F65.t>5.2){ f65Finish(); }
+  else if(F65.t>12) f65Finish();
+}
+
+function f65Fill(x,y,w,h,c){ g.fillStyle=c; g.fillRect(x|0,y|0,w,h); }
+
+function f65DrawTopFloor(shake){
+  // a compact copy of the office so the cine does not depend on factory draw
+  f65Fill(0,0,VW,VH,'#2a2420');
+  f65Fill(0,0,VW,48,'#4a3028');
+  for(let x=0;x<VW;x+=8) f65Fill(x,0,1,48,'#2a1a14');
+  const wx=110+shake, wy=48;
+  f65Fill(wx-2,wy-2,224,70,'#1a1008');
+  f65Fill(wx,wy,220,66,'#0a1020');
+  f65Fill(wx+2,wy+2,216,62,'#1a2848');
+  f65Fill(wx+16,wy+8,50,18,'#3a5080');
+  f65Fill(wx+80,wy,2,66,'#0a1020');
+  f65Fill(wx,wy+32,220,2,'#0a1020');
+  if(F65.stage>=1){
+    g.strokeStyle='#e8e4d4'; g.lineWidth=1;
+    g.beginPath(); g.moveTo(wx+100,wy+2); g.lineTo(wx+130,wy+30); g.lineTo(wx+90,wy+64);
+    g.lineTo(wx+160,wy+20); g.stroke();
+  }
+  if(F65.stage>=2){
+    // broken hole in the window
+    f65Fill(wx+90,wy+8,50,44,'#87a0c8');
+    for(let i=0;i<8;i++) f65Fill(wx+86+i*8, wy+48+(i%3)*4, 3, 5, '#e8e4d4');
+  }
+  txt('THE BIG PAPER',200,36,'#c22',8,'center');
+  f65Fill(40,150,70,24,'#e8e4d4'); f65Fill(40,158,70,5,'#c22');
+  f65Fill(370,150,70,24,'#e8e4d4'); f65Fill(370,158,70,5,'#c22');
+}
+
+function f65DrawPaperWorld(camx, groundY, showCity){
+  // sky
+  f65Fill(0,0,VW,VH,'#c8d4e8');
+  f65Fill(0,0,VW,90,'#dce6f4');
+  // distant skyline
+  if(showCity){
+    for(let i=0;i<14;i++){
+      const bx=((i*70 - (camx*0.3)%70)|0);
+      const bh=30+(i*13)%50;
+      f65Fill(bx, groundY-40-bh, 44, bh+40, i%2?'#d8d0c0':'#c8c0b0');
+      f65Fill(bx+2, groundY-36-bh, 8, 6, '#8aa0c0');
+      f65Fill(bx+16, groundY-28-bh, 8, 6, '#8aa0c0');
+    }
+  }
+  // ground
+  f65Fill(0,groundY,VW,VH-groundY,'#e8e0cc');
+  f65Fill(0,groundY,VW,4,'#c8bca4');
+  for(let x=0;x<VW;x+=8) f65Fill(x,groundY+10,1,VH-groundY,'#d8d0b8');
+  // forest trees: folded paper, trunk and foliage connected
+  if(!showCity){
+    const start=Math.floor((camx-80)/64);
+    for(let i=start;i<start+12;i++){
+      const tx=Math.round(i*64-camx), ty=groundY;
+      if(tx<-50||tx>VW+50) continue;
+      f65Fill(tx+13,ty-36,10,36,'#1a140e');
+      f65Fill(tx+14,ty-36,8,36,'#d0c4a4');
+      f65Fill(tx+0,ty-58,36,26,'#1a140e');
+      f65Fill(tx+2,ty-56,32,22,'#c8e0b0');
+      f65Fill(tx+4,ty-76,28,24,'#1a140e');
+      f65Fill(tx+6,ty-74,24,20,'#d8f0c8');
+      f65Fill(tx+8,ty-92,20,20,'#1a140e');
+      f65Fill(tx+10,ty-90,16,16,'#e8f4dc');
+      f65Fill(tx+16,ty-82,4,4,'#1a1a1a');
+    }
+  }
+  if(showCity){
+    const cs=Math.floor((camx-40)/80);
+    for(let i=cs;i<cs+8;i++){
+      const bx=Math.round(i*80-camx), bh=70+(i*17)%60;
+      f65Fill(bx,groundY-bh,56,bh,'#1a140e');
+      f65Fill(bx+1,groundY-bh+1,54,bh-1,'#efe8d6');
+      f65Fill(bx+1,groundY-bh+10,54,5,'#c22');
+      for(let wy=16;wy<bh-12;wy+=14){
+        f65Fill(bx+8,groundY-bh+wy,8,8,'#6a88b0');
+        f65Fill(bx+24,groundY-bh+wy,8,8,'#6a88b0');
+        f65Fill(bx+40,groundY-bh+wy,8,8,'#4a6080');
+      }
+      f65Fill(bx+18,groundY-16,12,16,'#4a3020');
+    }
+  }
+  // falling paper scraps
+  for(let i=0;i<10;i++){
+    const fx=((i*73 + T*30 + camx*0.2)%(VW+20))-10;
+    const fy=((i*47 + T*40)%(groundY));
+    f65Fill(fx,fy,3,4,'#f4f0e4');
+    if(i%2) f65Fill(fx,fy+1,3,1,'#c22');
+  }
+}
+
+function f65DrawSpikes(camx){
+  for(const s of F65.spikes){
+    const sx=Math.round(s.x-camx), gy=214;
+    if(sx<-20||sx>VW+20) continue;
+    if(s.phase==='tele'){
+      if(Math.floor(s.t*12)%2){
+        f65Fill(sx-s.w/2, gy-4, s.w, 6, '#e04040');
+        txt('!',sx,gy-16,'#ffe14a',8,'center');
+      } else {
+        f65Fill(sx-s.w/2, gy-4, s.w, 6, '#8a2020');
+      }
+    } else if(s.phase==='up'){
+      const h=Math.min(36, 8+s.t*90);
+      f65Fill(sx-s.w/2-1, gy-h, s.w+2, h, '#1a1a1a');
+      f65Fill(sx-s.w/2, gy-h+1, s.w, h-1, '#f4f0e4');
+      f65Fill(sx-2, gy-h-4, 4, 6, '#e8e4d4');
+      f65Fill(sx-s.w/2, gy-6, s.w, 3, '#c22');
+    }
+  }
+}
+
+function f65DrawCine(){
+  const sh=F65.stage===0?Math.round(Math.sin(F65.t*40)*2):F65.stage===1?Math.round(Math.sin(F65.t*60)*3):0;
+  f65DrawTopFloor(sh);
+  // Big Paper
+  let bx=240+sh, by=168;
+  if(F65.stage===2){ bx=240+(F65.t/1.8)*80; by=168-F65.t*10; }
+  if(F65.stage===3){ bx=340; by=80-F65.t*60; }
+  if(F65.stage<3 || (F65.stage===3&&by>-40)){
+    const a=F65.stage===3?Math.max(0,1-F65.t):1;
+    g.globalAlpha=a;
+    sprite('b_bigpaper',Math.floor(T*6)%4,0,bx,by,1,128,128,64,124);
+    g.globalAlpha=1;
+  }
+  // player — stay above the dialogue box
+  let px=140, py=158;
+  if(F65.stage===3){ px=220+F65.t*40; py=158-F65.t*80; }
+  if(F65.stage<4){
+    if(typeof owDrawKnight==='function'){ const ox=P.x,oy=P.y,oc=cam.x,ocy=cam.y; P.x=px; P.y=py; cam.x=0; cam.y=0; owDrawKnight(); P.x=ox; P.y=oy; cam.x=oc; cam.y=ocy; }
+    else sprite('knight',0,2,px,py);
+  }
+  if(F65.stage===4){
+    // falling toward the paper world
+    const p=Math.min(1,F65.t/2.6);
+    f65DrawPaperWorld(p*200, 210, p>0.45);
+    const ky=40+p*140;
+    sprite('knight',1,0,200,ky);
+    sprite('b_bigpaper',Math.floor(T*6)%4,0,260,20+p*80,0.7,128,128,64,124);
+    txt('You jump out after him!',200,16,'#fff',10,'center');
+  }
+  const lines=[
+    '* THE BIG PAPER staggers. His paper is TEARING!',
+    '* The big window behind him CRACKS... then SHATTERS!',
+    '* THE BIG PAPER: No...! He crashes, then leaps through the broken window!',
+    '* (You run, and jump out after him.)',
+    '* Below you: a paper forest, and a paper city.'
+  ];
+  if(F65.stage<5){
+    box(12,166,376,66);
+    const ln=wrap(lines[Math.min(F65.stage,lines.length-1)],356);
+    ln.forEach((l,i)=>txt(l,22,174+i*13));
+    if(Math.floor(T*3)%2) txt('▼',372,218,'#ff0');
+  }
+}
+
+function f65DrawChase(){
+  const camx=clamp(F65.x-120,0,F65_LEN-VW);
+  const inCity=F65.x>880;
+  f65DrawPaperWorld(camx, 214, inCity);
+  f65DrawSpikes(camx);
+  // checkpoints
+  for(let i=1;i<F65_CPS.length;i++){
+    const cx=Math.round(F65_CPS[i]-camx), on=F65.cp>=F65_CPS[i];
+    if(cx<-10||cx>VW+10) continue;
+    f65Fill(cx-3,180,6,34,on?'#bfe86a':'#8a7a50');
+    f65Fill(cx-2,180,4,8,on?'#ffe14a':'#c8b070');
+    txt(on?'CP':'',cx,170,on?'#bfe86a':'#aaa',6,'center');
+  }
+  // giant waiting at the end; while he is still ahead, a small figure at the far right
+  if(F65_GIANT_X-camx<VW+80){
+    const gx=F65_GIANT_X-camx, gy=214;
+    sprite('b_bigpaper',Math.floor(T*4)%4,0,gx,gy,2.1,128,128,64,124);
+  } else {
+    g.globalAlpha=0.7;
+    sprite('b_bigpaper',Math.floor(T*5)%4,0,VW-36,200,0.55,128,128,64,124);
+    g.globalAlpha=1;
+  }
+  // player
+  const px=Math.round(F65.x-camx), py=Math.round(F65.y);
+  const flash=F65.flash>0&&Math.floor(T*16)%2;
+  if(!flash){
+    if(typeof owDrawKnight==='function'){
+      const ox=P.x,oy=P.y,oc=cam.x,ocy=cam.y, jt=P.jt;
+      P.x=F65.x; P.y=F65.y; cam.x=camx; cam.y=0;
+      // owDrawKnight also uses owJumpZ; use our hop by writing P.jt already
+      owDrawKnight();
+      P.x=ox; P.y=oy; cam.x=oc; cam.y=ocy; P.jt=jt;
+    } else sprite('knight',P.frame||0,P.dir||2,px,py-f65HopZ());
+  }
+  // HUD
+  txt(`HP ${P.hp}/${P.max}`,6,5,'#ff6');
+  txt(inCity?'PAPER CITY':'PAPER FOREST',200,5,'#ffe14a',8,'center');
+  txt('CP '+(F65.cpn)+'/3',6,17,'#bfe86a',8);
+  if(!dialog&&!MENU) txt(IS_TOUCH?'MOVE: dodge  JUMP: hop':'ARROWS: dodge  SPACE: hop',VW-6,17,'#ddd',8,'right');
+  if(F65.banner>0){
+    g.globalAlpha=Math.min(1,F65.banner*2);
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(80,34,240,22);
+    txt(F65.bannerName,200,40,'#ffe',10,'center');
+    g.globalAlpha=1;
+  }
+  if(F65.flash>0){ g.fillStyle='rgba(200,40,40,'+(F65.flash*0.45)+')'; g.fillRect(0,0,VW,VH); }
+}
+
+function f65DrawLeaf(x,y,s){
+  // a clear pixel leaf (diamond + stem) with a dark outline
+  const R=(xx,yy,w,h,c)=>f65Fill(Math.round(x+xx*s),Math.round(y+yy*s),Math.max(1,Math.round(w*s)),Math.max(1,Math.round(h*s)),c);
+  R(-1,6,3,6,'#1a1a1a'); R(0,6,1,5,'#3a6a20');
+  R(-6,-5,13,13,'#1a1a1a');
+  R(-5,-4,11,11,'#3a7a20');
+  R(-4,-3,9,9,'#6ac040');
+  R(-3,-2,7,7,'#8ad050');
+  R(0,-4,1,10,'#2a4a14');
+  R(-3,0,3,1,'#2a4a14');
+  R(1,2,3,1,'#2a4a14');
+}
+
+function f65DrawFall(){
+
+  f65DrawPaperWorld(200+F65.t*40, 214, true);
+  if(F65.stage===0){
+    const p=Math.min(1,F65.t/2.2);
+    const gy=40+p*80;
+    const sc=2.1-p*1.4;
+    sprite('b_bigpaper',Math.floor(T*3)%4,0,200,gy,Math.max(0.4,sc),128,128,64,124);
+    txt('THE BIG PAPER falls into the paper world...',200,16,'#fff',8,'center');
+  } else {
+    // shrink to a tiny leaf
+    const p=Math.min(1,F65.t/2.0);
+    const lx=200, ly=128+Math.sin(T*3)*4;
+    const sc=p<0.45?(2.4-p*3):Math.max(2.2,2.4-p*0.3);
+    if(p<0.45) sprite('b_bigpaper',0,0,lx,ly,Math.max(0.25,2.0-p*4),128,128,64,124);
+    else f65DrawLeaf(lx,ly,3);
+    if(p>0.4) txt('He shrinks... into a tiny leaf.',200,16,'#bfe86a',10,'center');
+  }
+}
+
+function f65DrawChoice(){
+  f65DrawPaperWorld(400, 214, true);
+  const lx=200, ly=108+Math.sin(T*3)*3;
+  f65DrawLeaf(lx,ly,3);
+  txt('A tiny leaf lies in the paper world.',200,28,'#ffe',10,'center');
+  txt('What do you do?',200,56,'#fff',8,'center');
+  const labels=['SPARE','KILL'];
+  const cols=['#bfe86a','#e05050'];
+  for(let i=0;i<2;i++){
+    const x=50+i*180, y=160, on=F65.sel===i;
+    f65Fill(x,y,120,36,on?'#ffe14a':'#333');
+    f65Fill(x+2,y+2,116,32,'#111');
+    txt(labels[i],x+60,y+12,cols[i],14,'center');
+  }
+  txt(IS_TOUCH?'TAP A CHOICE':'LEFT / RIGHT, then Z',200,208,'#aaa',8,'center');
+}
+
+function f65DrawGala(){
+  f65Fill(0,0,VW,VH,'#000');
+  const a=F65.galaA;
+  if(a>0 && IMG.gala){
+    g.globalAlpha=a;
+    sprite('gala',0,0,200,130,2);
+    g.globalAlpha=1;
+  }
+  if(F65.t>1.6) txt('........',200,24,'#555',12,'center');
+  if(F65.t>2.4){
+    const fate=F65.fate==='spare'?'You spared the tiny leaf.':'You cut the tiny leaf down.';
+    txt(fate,200,168,'#aaa',8,'center');
+  }
+  if(F65.t>3.2) txt('GALAMETY: So you made a choice.',200,184,'#e8e8f8',10,'center');
+  if(F65.t>4.4) txt('GALAMETY: I will be waiting',200,200,'#e8e8f8',10,'center');
+  if(F65.t>5.0) txt('at the end of everything.',200,214,'#c33',10,'center');
+  if(F65.t>5.6 && Math.floor(T*2)%2) txt(IS_TOUCH?'tap':'press Z',200,8,'#555',8,'center');
+}
+
+function f65Draw(){
+  if(F65.mode==='cine') f65DrawCine();
+  else if(F65.mode==='chase') f65DrawChase();
+  else if(F65.mode==='fall') f65DrawFall();
+  else if(F65.mode==='choice') f65DrawChoice();
+  else if(F65.mode==='gala') f65DrawGala();
+  if(dialog) drawDialog(12,166,376,66,owFace);
+  if(MENU) drawMenu();
+}
+
+// ----- hooks -----
+const _sb=startBattle;
+startBattle=function(cfg,ent){
+  const was=F65.in||state==='paper65';
+  _sb(cfg,ent);
+  if(was) retState='paper65';
+};
+
+const _lb=leaveBattle;
+leaveBattle=function(){
+  if(B&&B.cfg&&B.cfg.id==='bigpaper_giant'&&B.endKind!=='flee'){
+    B=null; F65.in=true; state='paper65';
+    f65StartFall();
+    return;
+  }
+  _lb();
+  if(F65.in && state!=='battle' && state!=='paper65' && !F65.done){
+    state='paper65';
+    if(F65.mode==='giant'){ F65.mode='chase'; F65.x=Math.max(F65.cp, F65_GIANT_X-80); F65.inv=1.2; }
+  }
+};
+
+const _db=drawBattle;
+drawBattle=function(){
+  if(B&&B.cfg&&B.cfg.id==='bigpaper_giant'){
+    const _sp=sprite;
+    sprite=function(name,col,row,x,y,s,fw,fh,axx,ayy){
+      if(name==='b_bigpaper') return _sp(name,col,row,x,y+16,1.85,128,128,64,124);
+      return _sp.apply(this,arguments);
+    };
+    _db();
+    sprite=_sp;
+    return;
+  }
+  _db();
+};
+
+const _snap=snapState;
+snapState=function(){
+  const s=_snap();
+  s.fx65={
+    done:!!F65.done, fate:F65.fate||null,
+    mode:F65.mode, cp:F65.cp, x:Math.round(F65.x), y:Math.round(F65.y),
+    in:state==='paper65'||(state==='battle'&&retState==='paper65')
+  };
+  return s;
+};
+
+const _apply=applyState;
+applyState=function(s){
+  _apply(s);
+  F65.done=false; F65.fate=null; F65.in=false; F65.mode='cine'; F65.resume=null;
+  F65.cp=40; F65.cpn=0; F65.x=40; F65.y=188; F65.wait=0; F65.skip=false;
+  if(s&&s.fx65){
+    const f=s.fx65;
+    F65.done=!!f.done; F65.fate=f.fate||null; F65.cp=f.cp||40;
+    F65.x=f.x||F65.cp; F65.y=f.y||188;
+    F65.cpn=Math.max(0,F65_CPS.filter(c=>F65.cp>=c).length-1);
+    if(f.in && !f.done) F65.resume={mode:f.mode||'chase',x:F65.x,cp:F65.cp};
+  }
+};
+
+const _fsAct=fsAct;
+fsAct=function(){
+  _fsAct();
+  if(F65.resume && !F65.done){
+    const r=F65.resume; F65.resume=null;
+    if(r.mode==='gala'||r.mode==='choice'||r.mode==='fall'){ F65.in=true; F65.mode=r.mode; F65.t=0; F65.stage=0; state='paper65'; }
+    else { f65StartChase(r.cp||r.x||40); }
+  }
+};
+
+const _step=step;
+step=function(dt){
+  if(state==='paper65'){
+    if(pressed.j&&(dialog||MENU)) pressed.a=true;
+    PLAYT+=dt;
+    f65Update(dt);
+    if(state==='battle'){ drawBattle(); if(typeof drawMindFX==='function') drawMindFX(); return; }
+    if(state==='overworld'){ drawOverworld(); return; }
+    if(state==='paper65') f65Draw();
+    return;
+  }
+  _step(dt);
+  // After the v64 cracked-window line, start the v65 cine on the top floor.
+  const F=f65F();
+  if(state==='factory' && F && F.topFought && !F65.done && !F65.in && !dialog && !MENU && !ENC && !B && F.floor===4){
+    F65.wait=(F65.wait||0)+dt;
+    if(F65.wait>0.4) f65StartCine();
+  } else if(state!=='factory') F65.wait=0;
+};
+
+window.__F65={
+  F65, LEN:F65_LEN, CPS:F65_CPS, GIANT:F65_GIANT_X, boss:BIG_PAPER_GIANT,
+  start:()=>f65StartCine(),
+  chase:(x)=>f65StartChase(x),
+  giant:()=>f65StartGiant(),
+  fall:()=>f65StartFall(),
+  choice:()=>f65StartChoice(),
+  choose:(k)=>f65Choose(k),
+  gala:()=>{ F65.in=true; F65.mode='gala'; F65.t=0; F65.galaA=0; state='paper65'; dialog=null; },
+  finish:()=>f65Finish(),
+  skipCine:()=>{ F65.skip=true; if(F65.mode==='cine') f65StartChase(40); },
+  setCp:(x)=>{ f65SetCP(x); F65.x=x; },
+  hurt:()=>{ F65.inv=0; f65Hurt(); },
+  get fate(){ return F65.fate; },
+  get done(){ return F65.done; },
+  get mode(){ return F65.mode; }
+};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='9ebd29da1a6f5255';
+const GAME_BUILD='dacc6002647fd347';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
