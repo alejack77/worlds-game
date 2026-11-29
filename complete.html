@@ -15002,8 +15002,17 @@ function mot82ArcadeTex(){
   T.fl.b=mk((x,y)=>{ // star circle (warm yellow)
     return [255,220,90];
   });
-  T.ce=mk((x,y)=>{ const duct=y>=4&&y<=7; return duct?[50,150,80]:[90,70,55]; }); // dingy ceiling + green ducts
-  T.lp=mk((x,y)=>[255,250,220]);
+  T.ce=mk((x,y)=>{
+    // dingy stained ceiling, fat green ducts, a hanging-lamp glow
+    const duct=(y>=4&&y<=8)||((x>=1&&x<=2)&&(y>=3&&y<=12))||((x>=13&&x<=14)&&(y>=3&&y<=12));
+    if(duct){ const rib=y%3===0; return rib?[36,110,58]:[50,150,80]; }
+    const lamp=((x-8)*(x-8)+(y-4)*(y-4))<9;
+    if(lamp) return [255,240,180];
+    const stain=((x*5+y*9)%11===0);
+    return stain?[72,56,44]:[96,74,58];
+  });
+  T.ihce=T.ce; // brDraw uses ihce so Motion's outdoor sky does not take over indoors
+  T.lp=mk((x,y)=>[255,250,210]);
   T.p=T.y; T.pt=T.c; T.pc=T.ce;
   T.X=T.y;
   return T;
@@ -15016,7 +15025,9 @@ function mot82HouseTex(){
     return [235,220,185];
   });
   T.c=mk((x,y)=>{ const plank=y%3===0; return plank?[150,110,70]:[176,132,84]; });
-  T.ce=mk((x,y)=>[210,200,180]); T.lp=mk((x,y)=>[255,240,200]);
+  T.ce=mk((x,y)=>{ const stain=((x+y*3)%9===0); return stain?[180,170,150]:[210,200,180]; });
+  T.ihce=T.ce;
+  T.lp=mk((x,y)=>[255,240,200]);
   T.fl={}; T.fl['.']=T.c; T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y;
   return T;
 }
@@ -15210,6 +15221,8 @@ function mot82ArcadeInterior(){
     props.push({k:'cabinet',x:16.5,y:6.5+i*2.0});
   }
   props.push({k:'star',x:10.5,y:9.5});
+  // hanging globe lights, like the arcade photo
+  for(const [lx,ly] of [[7.5,8.5],[13.5,8.5],[7.5,12.5],[13.5,12.5],[10.5,10.5]]) props.push({k:'hanglamp',x:lx,y:ly});
   return {M,n, sx:10.5, sy:16.8, sa:-Math.PI/2, door:{x:10.5,y:18.0}, kind:'arcade', props, tex:'arcade'};
 }
 function mot82CastleInterior(){
@@ -15336,6 +15349,7 @@ function mot82Imgs(){
   im.shelf=mk(['wwwww','w.k.w','w.k.w','wwwww'],{w:[150,100,55],k:[60,40,30]});
   im.throne=mk(['.r.r.','.www.','.wyw.','.www.','.w.w.'],{r:[180,30,30],w:[230,230,220],y:[220,180,60]});
   im.star=mk(['..y..','.yyy.','yyyyy','.yyy.','..y..'],{y:[255,230,80]});
+  im.hanglamp=mk(['..g..','..g..','.ggg.','.yWy.','..y..'],{g:[40,130,70],y:[255,230,120],W:[255,255,230]});
   window.__mot82im=im; return im;
 }
 
@@ -15464,8 +15478,12 @@ function mot82DrawOutdoor(){
   if(!mot82Z()||mot82Inside()) return;
   const im=mot82Imgs(), blit=(typeof s43Blit==='function')?s43Blit:(typeof brBlitSprite==='function'?((i,x,y,h)=>brBlitSprite(i,x,y,h||0.4,false,false)):null);
   if(!blit) return;
-  // green hill mounds (behind buildings)
-  for(const h of (BR._motHills||[])) if(im.hill) blit(im.hill, h.x, h.y, Math.min(1.8, 0.7+h.r*0.12), false);
+  const G=BR._motGlass;
+  // green hill mounds (behind buildings) — skip the glass-hill mound so the pyramid can show
+  for(const h of (BR._motHills||[])){
+    if(G&&Math.hypot(h.x-G.x,h.y-G.y)<2) continue;
+    if(im.hill) blit(im.hill, h.x, h.y, Math.min(1.8, 0.7+h.r*0.12), false);
+  }
   // picket fences
   for(const f of (BR._motFences||[])) if(im.fence) blit(im.fence, f.x, f.y, 0.35, false);
   // houses / arcades (style43 also blits generic houses; we redraw with better art)
@@ -15475,36 +15493,62 @@ function mot82DrawOutdoor(){
   }
   // water tower
   const tw=BR._motTower; if(tw&&im.tower) blit(im.tower, tw.x, tw.y, 2.15, false);
-  // GIANT castle on the glass hill — landmark, tall enough to see across Motion
+  // glass pyramid first, then the castle sitting on the peak
+  mot82DrawGlassHill();
   const C=BR._motCastle; if(C&&im.castle) blit(im.castle, C.x, C.y, 2.8, false);
 }
 
 function mot82DrawGlassHill(){
   if(!mot82Z()||mot82Inside()||!BR||!BR.img) return;
   const G=BR._motGlass, S=MCS&&MCS.br; if(!G||!S) return;
-  // reflective dome: a wide cylinder of glass-blue, only the mound silhouette
-  const rad=G.r*0.85, W=BR_W, H=BR_H, buf=BR.img.data;
+  const dist=Math.hypot(S.x-G.x,S.y-G.y);
+  if(dist<1.7) return; // standing on the peak: don't fill the view
+  // smooth 4-sided reflective pyramid; peak sits just under the castle
+  const R=G.r, Hpeak=2.55, W=BR_W, H=BR_H, buf=BR.img.data;
   const hz=H/2+(Math.sin(S.bob||0)*1.2);
   const dx=Math.cos(S.a), dy=Math.sin(S.a), px=-dy*0.66, py=dx*0.66;
   const night=(typeof motNight01==='function')?motNight01():0;
   const fog=(BR._fx&&BR._fx.fogC)||[170,198,224], fogK=(BR._fx&&BR._fx.fogK)||0.042, fl=(BR._fx&&BR._fx.fl)||1;
+  const aabb=(ox,oy,rx,ry,minx,miny,maxx,maxy)=>{
+    const invx=rx!==0?1/rx:1e9, invy=ry!==0?1/ry:1e9;
+    let t1=(minx-ox)*invx, t2=(maxx-ox)*invx, t3=(miny-oy)*invy, t4=(maxy-oy)*invy;
+    const tmin=Math.max(Math.min(t1,t2), Math.min(t3,t4));
+    const tmax=Math.min(Math.max(t1,t2), Math.max(t3,t4));
+    if(tmax<tmin) return null;
+    return [tmin,tmax];
+  };
   for(let x=0;x<W;x++){
     const cam=2*x/W-1, rx=dx+px*cam, ry=dy+py*cam;
-    const ox=S.x-G.x, oy=S.y-G.y, a=rx*rx+ry*ry, b=2*(ox*rx+oy*ry), c=ox*ox+oy*oy-rad*rad, disc=b*b-4*a*c;
-    if(disc<0||a===0) continue;
-    let t=(-b-Math.sqrt(disc))/(2*a); if(t<0.4) t=(-b+Math.sqrt(disc))/(2*a);
-    if(t<0.4||t>=(BR.z[x]||1e9)+2) continue;
-    const ix=S.x+rx*t, iy=S.y+ry*t, ang=Math.atan2(iy-G.y,ix-G.x);
-    // a squat dome: shorter than a wall, sitting on the horizon
-    const lh=(H/t)*0.85, y0=hz-lh*0.15;
-    for(let y=Math.max(0,Math.floor(y0));y<Math.min(H,y0+lh);y++){
-      const v=(y-y0)/lh;
-      // sky reflection: blue with soft cloud streaks, darker at night
-      const cloud=(((Math.floor((ang+Math.PI)*8)+Math.floor(v*6))%5)===0);
-      let cr=cloud?210:90, cg=cloud?220:150, cb=cloud?235:210;
-      if(night>0.4){ cr=20+cloud*40; cg=24+cloud*40; cb=50+cloud*50; }
-      const shine=0.75+0.25*Math.max(0,Math.cos(ang-S.a));
-      const f=Math.min(0.9,1-1/(1+t*t*fogK*0.6));
+    const hit=aabb(S.x,S.y,rx,ry,G.x-R,G.y-R,G.x+R,G.y+R);
+    if(!hit) continue;
+    let t0=hit[0], t1=hit[1]; if(t1<0.4) continue; t0=Math.max(t0,0.4);
+    // sit the column at the point along the ray closest to the peak (true pyramid silhouette)
+    const tA=(rx*(G.x-S.x)+ry*(G.y-S.y))/Math.max(1e-8,rx*rx+ry*ry);
+    const t=Math.max(t0, Math.min(t1, tA));
+    if(t>=(BR.z[x]||1e9)+0.2) continue;
+    const hx=S.x+rx*t, hy=S.y+ry*t;
+    const d=Math.max(Math.abs(hx-G.x), Math.abs(hy-G.y));
+    if(d>=R) continue;
+    const taper=1-d/R; // straight sides
+    const lh=(H/Math.max(t,0.6))*Hpeak*taper;
+    const yBase=hz+(H/Math.max(t,0.6))*0.28, yTop=yBase-lh;
+    const faceX=Math.abs(hx-G.x)>=Math.abs(hy-G.y);
+    const shine=faceX?0.78:0.92; // two brighter / two dimmer faces
+    const ridge=Math.abs(Math.abs(hx-G.x)-Math.abs(hy-G.y))<0.28;
+    const ang=Math.atan2(hy-G.y,hx-G.x);
+    for(let y=Math.max(0,Math.floor(yTop));y<Math.min(H,yBase);y++){
+      const v=(y-yTop)/Math.max(1,lh);
+      const cloud=(((Math.floor((ang+Math.PI)*12)+Math.floor(v*10))%7)===0);
+      let cr,cg,cb;
+      if(night>0.4){
+        cr=18+cloud*60+v*14; cg=24+cloud*60+v*16; cb=52+cloud*70+v*20;
+      } else {
+        // sky + a little grass near the base, glass tint
+        cr=cloud?230:(88+v*90); cg=cloud?240:(168+v*42); cb=cloud?255:(220+v*18);
+        if(v>0.82){ cr=cr*0.7+40; cg=cg*0.75+70; cb=cb*0.7+50; }
+      }
+      if(v<0.1||ridge){ cr=Math.min(255,cr+70); cg=Math.min(255,cg+70); cb=Math.min(255,cb+55); }
+      const f=Math.min(0.72,1-1/(1+t*t*fogK*0.45));
       const i=(y*W+x)*4;
       buf[i]=(cr*shine*fl)*(1-f)+fog[0]*f*fl;
       buf[i+1]=(cg*shine*fl)*(1-f)+fog[1]*f*fl;
@@ -15520,8 +15564,8 @@ function mot82DrawInteriorProps(){
   const blit=(typeof s43Blit==='function')?s43Blit:null; if(!blit) return;
   for(const p of inn.props){
     const spr=im[p.k]; if(!spr) continue;
-    const hh=p.k==='cabinet'?0.7:p.k==='couch'||p.k==='bed'?0.45:p.k==='throne'?0.7:0.35;
-    blit(spr, p.x, p.y, hh, p.k==='lamp'||p.k==='star');
+    const hh=p.k==='cabinet'?0.7:p.k==='hanglamp'?0.85:p.k==='couch'||p.k==='bed'?0.45:p.k==='throne'?0.7:0.35;
+    blit(spr, p.x, p.y, hh, p.k==='lamp'||p.k==='star'||p.k==='hanglamp');
   }
 }
 
@@ -15568,7 +15612,6 @@ function mot82DrawGrins(){
 
 { const _dz=typeof s43DrawZoneProps==='function'?s43DrawZoneProps:null;
   if(_dz) s43DrawZoneProps=function(){
-    if(mot82Z()&&!mot82Inside()) mot82DrawGlassHill();
     _dz();
     if(mot82Z()&&!mot82Inside()) mot82DrawOutdoor();
     if(mot82Z()&&mot82Inside()) mot82DrawInteriorProps();
@@ -15625,12 +15668,261 @@ if(typeof window!=='undefined') window.__MOTION82={
   houses:()=>((BR&&BR._motHouses)||[]).length, types:()=>((MCS&&MCS.br&&MCS.br._motTypes)||[]).length
 };
 
+// ======================= v52 / POI-83: LEVEL GLUBBB — a safe hangout with every Glubbb =======================
+// All Glubbbs are safe. Alejandro's lines are kept EXACTLY. Any new lines are derpy baby-talk.
+// Reached from KEEP EXPLORING. Green LEAVE slide still goes to Sea World. Working purple slide continues the cycle.
+function g83Z(){ return (typeof brZoneId==='function'?brZoneId():(BR&&BR.zone))==='glubbb'; }
+
+(function g83Register(){
+  if(typeof BR_LEVELS!=='undefined' && !BR_LEVELS.some(z=>z.id==='glubbb'))
+    BR_LEVELS.push({id:'glubbb',name:'LEVEL GLUBBB',safe:true});
+  if(typeof BR_EXPLORE!=='undefined' && !BR_EXPLORE.includes('glubbb'))
+    BR_EXPLORE.push('glubbb');
+})();
+
+function g83Tex(T){
+  const mk=(typeof s43mk==='function')?s43mk:(fn=>{ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255;} return a; });
+  T.y=mk((x,y)=>{
+    if(y>=13) return [210,190,160];
+    const stripe=Math.floor(x/4)%2; const n=((x+y)%7===0)?-8:0;
+    return stripe?[255+n,210,170]:[170+n,220,190]; // warm peach / mint walls
+  });
+  T.c=mk((x,y)=>{
+    const t=(Math.floor(x/4)+Math.floor(y/4))%2; return t?[210,230,190]:[230,220,170]; // soft clover tiles
+  });
+  T.ce=mk((x,y)=>{ const lamp=((x-8)*(x-8)+(y-4)*(y-4))<8; return lamp?[255,245,200]:[230,220,200]; });
+  T.lp=mk((x,y)=>[255,250,210]);
+  T.fl={}; T.fl['.']=T.c;
+  T.fl.r=mk((x,y)=>[196,160,100]); // a little dirt path
+  T.fl.b=mk((x,y)=>{ const t=(x+y)%2; return t?[140,200,210]:[160,210,220]; }); // shallow clean pool nook
+  T.p=T.y; T.pt=T.c; T.pc=T.ce; T.X=T.y; T.ihce=T.ce;
+}
+
+function g83Gen(seed){
+  let s=seed||4242; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+  const N=typeof BR_N==='number'?BR_N:71;
+  const M=[]; for(let y=0;y<N;y++){ const row=[]; for(let x=0;x<N;x++) row.push('#'); M.push(row); }
+  const x0=2,y0=2,x1=24,y1=24;
+  for(let y=y0;y<=y1&&y<N-1;y++) for(let x=x0;x<=x1&&x<N-1;x++) M[y][x]='.';
+  // a shallow clean pool nook (Pool Glubbb) — pretty floor, still safe / walkable 'b'
+  for(let y=6;y<=11;y++) for(let x=16;x<=22;x++) if(M[y]) M[y][x]='b';
+  // a little path through the plaza
+  for(let x=3;x<=23;x++){ if(M[13]) M[13][x]='r'; if(M[14]) M[14][x]='r'; }
+  for(let y=3;y<=23;y++){ if(M[y]){ M[y][13]='r'; M[y][14]='r'; } }
+  // start pad
+  for(let y=3;y<=6;y++) for(let x=3;x<=6;x++) if(M[y]) M[y][x]='.';
+  const sx=4.5, sy=4.5;
+  // slides + a key in the corners, not on a Glubbb
+  const st={x:22.5,y:4.5}, s2={x:22.5,y:6.5}, key={x:22.5,y:22.5};
+  if(M[4]) M[4][22]='.'; if(M[6]) M[6][22]='.'; if(M[22]) M[22][22]='.';
+  return {M,sx,sy, levelKey:key, slideLeave:st, slideExplore:s2, props:[], _g83:1};
+}
+
+// every Glubbb we have made, with EXACT existing lines
+function g83Roster(){
+  const PG=(typeof PG_LINE==='string')?PG_LINE:'mwi juav fun, fun fun fun';
+  const area=(typeof GLUBBB_AREA_LINES==='object'&&GLUBBB_AREA_LINES)?GLUBBB_AREA_LINES:{};
+  const mc=(typeof MC_GLUBBB==='object'&&MC_GLUBBB)?MC_GLUBBB:null;
+  const mcLines=(n)=>{
+    if(mc&&mc[n]&&mc[n][1]) return {name:mc[n][0], lines:mc[n][1].map(s=>s.replace(/^\* /,''))};
+    return null;
+  };
+  const list=[
+    // Backrooms — exact G40 / Party lines
+    {id:'almond', name:'ALMOND WATER GLUBBB', im:'glubbb_almond', fw:80,fh:80, lines:['ALMOND WATER GLUBBB: sip sip almon watr glubbb!!','ALMOND WATER GLUBBB: juelo mui glubbb'], hh:1.15},
+    {id:'pool', name:'POOL GLUBBB', im:'glubbb_pool', fw:80,fh:80, lines:['POOL GLUBBB: i flot. flot flot glubbb'], hh:1.05},
+    {id:'icecream', name:'ICE CREAM GLUBBB', im:'glubbb_icecream', fw:80,fh:80, lines:['ICE CREAM GLUBBB: i mellted... u want skoop?? glubbb'], hh:0.82},
+    {id:'thalasso', name:'THALASSOPHOBIA GLUBBB', im:'glubbb_thalasso', fw:80,fh:80, lines:['THALASSOPHOBIA GLUBBB: helo frum the deeb glubbb'], hh:1.2},
+    {id:'party', name:'PARTY GLUBBB', im:'glubbb_party', fw:80,fh:80, lines:['PARTY GLUBBB: '+PG], hh:1.0},
+    // official plush (tag text kept)
+    {id:'plush', name:'GLUBBB PLUSH', im:'glubbb_plush', fw:64,fh:64, lines:['...squeak!','The tag says: "OFFICIAL GLUBBB  —  he is ur friend."'], hh:0.7},
+    // Leafy Green World area Glubbbs — exact GLUBBB_AREA_LINES
+    {id:'frost', name:'FROSTY GLUBBB', im:'glubbb_frost', fw:64,fh:64, lines:['FROSTY GLUBBB: '+(area[1]||'this is chwiilli i uam cwoldd')], hh:0.95},
+    {id:'wet', name:'SPLASH GLUBBB', im:'glubbb', fw:64,fh:64, lines:['SPLASH GLUBBB: '+(area[2]||'me feets is all wet. me no like. blub blub')], hh:0.95},
+    {id:'ice', name:'ICE LICK GLUBBB', im:'glubbb', fw:64,fh:64, lines:['ICE LICK GLUBBB: '+(area[3]||'ice is hard watter. me licked it. me tung is stuk')], hh:0.95},
+    {id:'lava', name:'LAVA GLUBBB', im:'glubbb_lava', fw:128,fh:96, lines:['LAVA GLUBBB: '+(area[4]||'too much sun here. me eat too much. me is toast')], hh:1.25},
+    {id:'bee', name:'BZZ GLUBBB', im:'glubbb', fw:64,fh:64, lines:['BZZ GLUBBB: '+(area[5]||'bees say bzzz. me say glubbb. we is frendos')], hh:0.95},
+    {id:'rot', name:'ROTWOOD GLUBBB', im:'glubbb', fw:64,fh:64, lines:['ROTWOOD GLUBBB: '+(area[6]||'dis place smel bad. it was not me. it was da trees')], hh:0.95},
+    {id:'oak', name:'OAK GLUBBB', im:'glubbb', fw:64,fh:64, lines:['OAK GLUBBB: '+(area[7]||'dis tree is bigger dan me nose. almost')], hh:0.95},
+  ];
+  // Multiverse Chaos chapter Glubbbs — exact MC_GLUBBB lines
+  const ch=[0,1,2,3,4,5,6,7,8,9];
+  for(const n of ch){
+    const m=mcLines(n);
+    const name=m?m.name:(n===0?'LEAFY GLUBBB':'GLUBBB');
+    const lines=m?m.lines:[name+': glubbb glubbb'];
+    list.push({id:'mc'+n, name, im:'mc_glubbb', fw:64,fh:64, row:(n===0?9:n-1), lines, hh:0.95, mc:n});
+  }
+  return list;
+}
+
+// places around the plaza, with a little space so you can talk to each one
+function g83Spots(){
+  // a ring plus a few themed nooks
+  const ring=[];
+  const cx=13.5, cy=13.5, n=16, rad=5.3;
+  for(let i=0;i<n;i++){
+    const a=-Math.PI/2 + i*(Math.PI*2/n);
+    ring.push({x:cx+Math.cos(a)*rad, y:cy+Math.sin(a)*rad});
+  }
+  // themed extras (pool nook, inner ring)
+  const extra=[
+    {x:19.5,y:8.5}, // pool nook
+    {x:6.5,y:8.5},
+    {x:6.5,y:19.5},
+    {x:19.5,y:19.5},
+    {x:11.2,y:11.2},
+    {x:15.8,y:11.2},
+    {x:11.2,y:16.0},
+    {x:15.8,y:16.0},
+  ];
+  return ring.concat(extra);
+}
+
+function g83BuildList(){
+  const roster=g83Roster(), spots=g83Spots();
+  const list=[];
+  for(let i=0;i<roster.length;i++){
+    const r=roster[i], sp=spots[i]||{x:20+i*0.4,y:20};
+    list.push(Object.assign({x:sp.x,y:sp.y,hx:sp.x,hy:sp.y,f:0,g:0,bub:null,cool:0}, r));
+  }
+  return list;
+}
+function g83List(){
+  const S=MCS&&MCS.br; if(!S||!g83Z()) return [];
+  if(!S._g83 || S._g83M!==BR.M){ S._g83=g83BuildList(); S._g83M=BR.M; }
+  return S._g83;
+}
+function g83Frames(p){
+  if(!p||!p.im||typeof poiFrames!=='function') return null;
+  const fr=poiFrames(p.im, p.fw||80, p.fh||80);
+  if(!fr||!fr.length) return null;
+  if(p.row!=null){
+    const cols=Math.max(1, Math.round((IMG[p.im]&&IMG[p.im].width||256)/(p.fw||64)));
+    const start=p.row*cols;
+    return fr.slice(start, start+cols);
+  }
+  return fr;
+}
+function g83Tick(dt){
+  if(!g83Z()) return;
+  const S=MCS&&MCS.br, list=g83List(); if(!S) return;
+  for(const p of list){
+    p.f=(p.f||0)+dt; p.g=Math.max(0,(p.g||0)-dt); p.cool=Math.max(0,(p.cool||0)-dt);
+    if(p.bub){ p.bub.t-=dt; if(p.bub.t<=0) p.bub=null; }
+    p.x=p.hx+Math.sin(p.f*0.8+ (p.id||'').length)*0.18;
+    const d=Math.hypot(S.x-p.x,S.y-p.y);
+    if(d<5.2&&p.cool<=0){
+      p.g=2.4; p.cool=24;
+      const s=(p.lines&&p.lines[0]||'glubbb!!').replace(/^[^:]+:\s*/,'');
+      p.bub={s:s.length>28?s.slice(0,28)+'..':s, t:3};
+      if(typeof beep==='function'){ beep(520,0.08,'triangle',0.05); setTimeout(()=>beep(780,0.1,'triangle',0.05),110); }
+    }
+  }
+}
+function g83Draw(){
+  if(!g83Z()) return;
+  const S=MCS&&MCS.br, list=g83List(); if(!S||S.slideAnim||MCS.cut) return;
+  const a=list.map(p=>[(p.x-S.x)**2+(p.y-S.y)**2,p]); a.sort((u,v)=>v[0]-u[0]);
+  for(const [,p] of a){
+    const fr=g83Frames(p); if(!fr||!fr.length) continue;
+    const f=(p.g>0?Math.floor((typeof T==='number'?T:0)*4):Math.floor((typeof T==='number'?T:0)*1.6))%fr.length;
+    const hop=p.g>0?Math.abs(Math.sin((typeof T==='number'?T:0)*7))*0.1:0;
+    if(typeof p37Blit==='function') p37Blit(fr[f],p.x,p.y,p.hh||0.95,{dy:0.08+hop,bright:true});
+    else if(typeof brBlitSprite==='function') brBlitSprite(fr[f],p.x,p.y,p.hh||0.95,false,true);
+  }
+}
+function g83TalkTarget(){
+  if(!g83Z()) return null;
+  const S=MCS&&MCS.br, list=g83List(); if(!S) return null;
+  const fx=Math.cos(S.a), fy=Math.sin(S.a);
+  let best=null, score=-1e9;
+  for(const p of list){
+    const dx=p.x-S.x, dy=p.y-S.y, d=Math.hypot(dx,dy);
+    if(d>1.55) continue;
+    const face=d>0.01?(dx*fx+dy*fy)/d:1;
+    const sc=face*2-d;
+    if(sc>score){ score=sc; best=p; }
+  }
+  return best;
+}
+function g83Use(){
+  const t=g83TalkTarget(); if(!t) return false;
+  const lines=(t.lines||[]).map(s=>s.charAt(0)==='*'?s:'* '+s);
+  t.g=2; t.bub=null;
+  if(typeof say==='function') say(lines.length?lines:['* '+t.name+': glubbb!!']);
+  return true;
+}
+
+{ const _zg=typeof brGenZone==='function'?brGenZone:null;
+  if(_zg) brGenZone=function(id, seed){
+    if(id==='glubbb') return g83Gen(seed);
+    return _zg(id, seed);
+  };
+}
+{ const _zt=typeof brZoneTex==='function'?brZoneTex:null;
+  if(_zt) brZoneTex=function(id){
+    const T=_zt(id);
+    if(id==='glubbb') g83Tex(T);
+    return T;
+  };
+}
+{ const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){ const r=_bu(dt); g83Tick(dt); return r; };
+}
+{ const _props=typeof brDrawPoolProps==='function'?brDrawPoolProps:null;
+  if(_props) brDrawPoolProps=function(){ _props(); if(g83Z()) g83Draw(); };
+}
+{ const _bd=typeof brDraw==='function'?brDraw:null;
+  if(_bd) brDraw=function(){
+    const r=_bd.apply(this,arguments);
+    if(!g83Z()) return r;
+    const S=MCS&&MCS.br; if(!S||S.slideAnim||MCS.cut) return r;
+    if(typeof partyBubble==='function'){
+      for(const p of g83List()) if(p.bub) partyBubble(p, p.hh||0.95, 0.1);
+    }
+    if(!dialog&&!MENU){
+      const t=g83TalkTarget();
+      if(t&&typeof txt==='function') txt((typeof IS_TOUCH!=='undefined'&&IS_TOUCH?'A: ':'Z: ')+'talk to '+t.name,200,205,'#ffe9a0',9,'center');
+    }
+    return r;
+  };
+}
+{ const _bl=typeof bldLight==='function'?bldLight:null;
+  bldLight=function(S){
+    if(g83Z()) return {fl:1.08, fogC:[230,214,186], fogK:0.026};
+    return _bl?_bl(S):null;
+  };
+}
+{ const _use=typeof brPoolUse==='function'?brPoolUse:null;
+  if(_use) brPoolUse=function(){ if(g83Use()) return true; return _use(); };
+}
+{ const _sc=typeof poiScareTick==='function'?poiScareTick:null;
+  if(_sc) poiScareTick=function(dt){ if(g83Z()) return; return _sc(dt); };
+}
+{ const _hs=typeof poiHostile==='function'?poiHostile:null;
+  if(_hs) poiHostile=function(){ if(g83Z()) return false; return _hs(); };
+}
+{ const _pr=typeof poiReset==='function'?poiReset:null;
+  if(_pr) poiReset=function(id){
+    const r=_pr(id);
+    const S=MCS&&MCS.br;
+    if(id==='glubbb'&&S){
+      if(S.poi){ S.poi.still=null; S.poi.watch=null; S.poi.door=null; S.poi.echo=null; S.poi.caller=null; S.poi.fig=null; S.poi.scare=null; }
+      S._g83=null;
+    }
+    return r;
+  };
+}
+
+if(typeof window!=='undefined') window.__G83={ list:()=>g83List(), z:g83Z, roster:()=>g83Roster().map(r=>r.id) };
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='db11558469802171';
+const GAME_BUILD='8328223784f2aeac';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
