@@ -16618,12 +16618,381 @@ if(typeof window!=='undefined') window.__F79={
   z:f79Z, froide:f79Froide, court:f79Court, glub:()=>f79Glub(), lurkers:()=>f79Lurkers()
 };
 
+// ======================= v55 / POI-70: Leafy Green World stage 1 town =======================
+// Turns the safe west village in LEAFY GREEN FOREST into LEAFY TOWN: better houses
+// you can walk into, a plaza around Sprout's shop, town music, and a banner.
+// Does not move the shop, Leafy, the treehouse, dungeons, flower, Glubbb, save,
+// checkpoints, teleport pad, jump barriers, or any existing villager lines.
+(function(){
+  const L70=window.L70={in:null, seen:false, gift:{}};
+
+  // Town is the safe west cluster (shop + the three nearby huts). East of this is still wild forest.
+  L70.inTown=function(x,y){
+    if(L70.in) return true;
+    if(typeof curA!=='number'||curA!==0) return false;
+    return x>=80&&x<=640&&y>=170&&y<=470;
+  };
+
+  // Three enterable cottages (existing hut feet). The two far-east huts stay as they are.
+  const HOUSES=[
+    {id:'twig',  name:"TWIG'S COTTAGE", x:170, y:300, roof:'#2b7a3f', wall:'#c9a06a', who:'TWIG', face:null,
+      lines:['* TWIG: This is my little house. The factory whistle still rings in my ears.','* TWIG: Sprout\'s shop is just outside. He is the only one they forgot to take.']},
+    {id:'maple', name:"MAPLE'S COTTAGE", x:470, y:190, roof:'#4a8a28', wall:'#e2d2a8', who:'MAPLE', face:null,
+      lines:['* MAPLE: I planted these window boxes myself.','* MAPLE: If you are looking for Leafy, he is in the big tree house down the path.']},
+    {id:'quiet', name:'THE QUIET HUT', x:560, y:330, roof:'#3a6a32', wall:'#b89468', who:'PALE LEAF', face:null,
+      lines:['* A leaf sits very still.','* PALE LEAF: I do not like the loud factory. In here it is quiet.']}
+  ];
+  L70.HOUSES=HOUSES;
+
+  function px(ctx,x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+
+  function makeHouse(H){
+    const c=document.createElement('canvas'); c.width=58; c.height=70; const t=c.getContext('2d');
+    // shadow
+    px(t,6,64,48,4,'rgba(0,0,0,.25)');
+    // walls
+    px(t,8,28,42,36,'#1a1008'); px(t,9,29,40,34,H.wall);
+    // planks
+    for(let y=31;y<62;y+=5) px(t,9,y,40,1,'rgba(80,40,16,.25)');
+    // leafy roof
+    for(let i=0;i<16;i++) px(t,4+i,14+i,50-2*i,2, i%2?H.roof:'#1f5a2e');
+    px(t,22,12,14,4,'#1a4020'); // chimney block
+    px(t,24,6,8,8,'#5a4030'); px(t,25,5,6,3,'#3a2a20');
+    // windows
+    px(t,13,36,10,10,'#000'); px(t,14,37,8,8,'#ffe08a'); px(t,18,37,1,8,'#1a1008'); px(t,14,41,8,1,'#1a1008');
+    px(t,35,36,10,10,'#000'); px(t,36,37,8,8,'#c8ecff'); px(t,40,37,1,8,'#1a1008'); px(t,36,41,8,1,'#1a1008');
+    // flower box
+    px(t,12,46,12,4,'#6a3a18'); px(t,14,44,2,3,'#e12832'); px(t,18,44,2,3,'#ffd23a'); px(t,22,44,2,3,'#ff78c8');
+    // door
+    px(t,24,46,10,17,'#0c0806'); px(t,25,47,8,16,'#5a3a1e'); px(t,31,54,2,2,'#e8d080');
+    return c;
+  }
+  function makeWell(){
+    const c=document.createElement('canvas'); c.width=28; c.height=26; const t=c.getContext('2d');
+    px(t,4,16,20,8,'#6a6a70'); px(t,5,17,18,6,'#9a9aa4');
+    px(t,8,14,12,8,'#1a3a5a'); px(t,10,16,8,4,'#3a7ab0'); px(t,12,17,3,2,'#9ad0f0');
+    px(t,6,8,2,10,'#5a3a1e'); px(t,20,8,2,10,'#5a3a1e'); px(t,6,6,16,3,'#3a2414');
+    px(t,12,4,4,8,'#8a5a2a'); // crank
+    return c;
+  }
+  function makeSign(){
+    const c=document.createElement('canvas'); c.width=56; c.height=28; const t=c.getContext('2d');
+    px(t,26,10,4,18,'#3a2414');
+    px(t,2,0,52,14,'#1a1008'); px(t,3,1,50,12,'#9a6a3a');
+    t.font='bold 7px "Courier New",monospace'; t.textAlign='center'; t.textBaseline='top';
+    t.fillStyle='#ffe9a0'; t.fillText('LEAFY TOWN',28,3);
+    return c;
+  }
+  function makeLantern(){
+    const c=document.createElement('canvas'); c.width=10; c.height=22; const t=c.getContext('2d');
+    px(t,4,8,2,14,'#3a2414'); px(t,1,2,8,8,'#1a1008'); px(t,2,3,6,6,'#ffd23a'); px(t,3,4,4,4,'#fff6a0');
+    return c;
+  }
+  function makeFence(){
+    const c=document.createElement('canvas'); c.width=24; c.height=12; const t=c.getContext('2d');
+    px(t,0,5,24,2,'#e8e0d0');
+    for(let x=1;x<24;x+=4){ px(t,x,0,2,12,'#f4f0e0'); px(t,x,0,2,1,'#fff'); }
+    return c;
+  }
+  function makeBox(){
+    const c=document.createElement('canvas'); c.width=14; c.height=10; const t=c.getContext('2d');
+    px(t,0,4,14,6,'#6a3a18'); px(t,1,5,12,4,'#8a5a2a');
+    px(t,2,1,3,5,'#2b7a3f'); px(t,6,0,3,6,'#e12832'); px(t,10,2,3,4,'#ffd23a');
+    return c;
+  }
+
+  const IM={};
+  function imgs(){
+    if(IM.house) return IM;
+    HOUSES.forEach(H=>{ IM['h_'+H.id]=makeHouse(H); });
+    IM.well=makeWell(); IM.sign=makeSign(); IM.lantern=makeLantern(); IM.fence=makeFence(); IM.box=makeBox();
+    return IM;
+  }
+
+  // Plaza props (y is foot). Kept off the main west path (y~380, x<=320) except the sign south of the path edge.
+  const PROPS=[
+    {k:'well',    x:230, y:318, im:'well',    col:[-10,-8,20,10]},
+    {k:'sign',    x:155, y:398, im:'sign',    col:[-4,-8,8,8]},
+    {k:'lantern', x:150, y:360, im:'lantern', col:[-2,-4,4,6]},
+    {k:'lantern', x:360, y:360, im:'lantern', col:[-2,-4,4,6]},
+    {k:'fence',   x:150, y:250, im:'fence',   col:[-12,-4,24,6]},
+    {k:'fence',   x:174, y:250, im:'fence',   col:[-12,-4,24,6]},
+    {k:'fence',   x:320, y:300, im:'fence',   col:[-12,-4,24,6]},
+    {k:'box',     x:150, y:330, im:'box',     col:[-6,-4,12,6]},
+    {k:'box',     x:360, y:330, im:'box',     col:[-6,-4,12,6]},
+    {k:'lantern', x:430, y:210, im:'lantern', col:[-2,-4,4,6]},
+    {k:'box',     x:500, y:210, im:'box',     col:[-6,-4,12,6]}
+  ];
+
+  // Plaza sweeper — same x as an existing villager (250) so jump barriers do not move
+  const SWEEP={type:'l70npc',x:250,y:360,noBlock:false,who:'BROOM LEAF',
+    lines:['* BROOM LEAF: I sweep the path so nobody trips on a twig.','* BROOM LEAF: The wild forest starts east of town. Watch your step.']};
+
+  function attach(){
+    // enlarge the three town-hut footprints a little, still above the path
+    HOUSES.forEach(H=>{
+      const i=colliders.findIndex(c=>c[0]===H.x-18&&c[1]===H.y-12&&c[2]===36);
+      if(i>=0) colliders.splice(i,1);
+      colliders.push([H.x-24,H.y-14,48,16]);
+    });
+    PROPS.forEach(p=>{ if(p.col) colliders.push([p.x+p.col[0], p.y+p.col[1], p.col[2], p.col[3]]); });
+    if(typeof HOME_NPCS!=='undefined'){
+      if(!HOME_NPCS.some(n=>n.type==='l70npc')) HOME_NPCS.push(SWEEP);
+      // a readable town sign NPC at the sign foot (x=200, near hut 170 / shop, may slightly nudge jumps — keep x=200
+      // which already sits close to hut 170 and save 150; slot 1 often starts ~200. Use noBlock and x=170 to be safe.)
+      const signNpc={type:'l70sign',x:155,y:398,noBlock:true,
+        lines:['* A wooden sign: LEAFY TOWN.','* Home of SPROUT\'S LEAF SHOP.','* EAST: Leafy\'s tree house, then Dungeon 1.','* WEST: the Frostroot Hills, later.']};
+      if(!HOME_NPCS.some(n=>n.type==='l70sign')) HOME_NPCS.push(signNpc);
+    }
+  }
+
+  function isTownHut(o){ return o&&o.kind==='hut'&&HOUSES.some(H=>H.x===o.x&&H.y===o.y); }
+
+  function drawProp(p){
+    const im=imgs()[p.im]; if(!im) return;
+    const x=Math.round(p.x-im.width/2-cam.x), y=Math.round(p.y-im.height-cam.y);
+    g.drawImage(im,x,y);
+  }
+  function drawHouse(H){
+    const im=imgs()['h_'+H.id]; if(!im) return;
+    const x=Math.round(H.x-im.width/2-cam.x), y=Math.round(H.y-im.height+4-cam.y);
+    g.drawImage(im,x,y);
+  }
+  function drawPlazaFloor(){
+    // pale packed-dirt plaza around the shop, under the sprites
+    const x0=Math.round(120-cam.x), y0=Math.round(260-cam.y), w=280, h=130;
+    g.fillStyle='rgba(196,176,120,.28)';
+    g.fillRect(x0,y0,w,h);
+    g.fillStyle='rgba(170,150,100,.18)';
+    for(let i=0;i<10;i++) g.fillRect(x0+20+i*24, y0+10+(i%3)*36, 16, 3);
+  }
+
+  function drawHome(){
+    g.drawImage(IMG.ground,cam.x,cam.y,VW,VH,0,0,VW,VH);
+    drawPlazaFloor();
+    jbDraw();
+    updVillagers();
+    const list=[];
+    for(const o of DATA.objects){
+      if(isTownHut(o)) continue;
+      const x=o.x-o.ax-cam.x, y=o.y-o.ay-cam.y; if(x>VW||y>VH||x+o.w<0||y+o.h<0) continue;
+      list.push([o.y,()=>g.drawImage(IMG.atlas,o.sx,o.sy,o.w,o.h,x,y,o.w,o.h)]);
+    }
+    HOUSES.forEach(H=>list.push([H.y,()=>drawHouse(H)]));
+    PROPS.forEach(p=>list.push([p.y,()=>drawProp(p)]));
+    for(const n of npcs){ if(n.hide&&n.hide()) continue;
+      if(n.type==='save') list.push([n.y,()=>drawSaveStar(n)]);
+      else if(n.type==='vill') list.push([n.y,()=>drawVillager(n)]);
+      else if(n.type==='leafy'&&n.alive) list.push([n.y,()=>sprite('leafy',[0,2][Math.floor(T*2)%2],0,n.x-cam.x,n.y-cam.y)]);
+      else if(n.type==='gala') list.push([n.y,()=>sprite('gala',0,0,n.x-cam.x,n.y-cam.y)]);
+      else if(n.type==='shop') list.push([n.y,()=>drawShopkeep(n)]);
+      else if(n.type==='tp') list.push([n.y-12,()=>drawTPPad(n)]);
+      else if(n.type==='cp') list.push([n.y,()=>drawLantern(n.x-cam.x,n.y-cam.y,CP&&CP.id===n.id)]);
+      else if(n.type==='flower') list.push([n.y,()=>drawFlower(n)]);
+      else if(n.type==='glubbb') list.push([n.y,()=>sprite('glubbb',Math.floor(T*4)%4,0,n.x-cam.x,n.y-cam.y)]);
+      else if(n.type==='l70npc') list.push([n.y,()=>drawSweep(n)]);
+    }
+    DUNS.forEach((d,i)=>{ if(d.area===0) list.push([d.ent.y,()=>drawEntrance(d,i)]); });
+    list.push([SHOP.y,drawShop]);
+    list.push([P.y,()=>owDrawKnight()]);
+    list.sort((a,b)=>a[0]-b[0]); list.forEach(l=>l[1]());
+    g.drawImage(IMG.shafts,cam.x,cam.y,VW,VH,0,0,VW,VH);
+    drawExitSign(40,370,AREA_NAMES[1],-1);
+    drawOWHud();
+  }
+
+  function drawSweep(n){
+    const x=Math.round(n.x-cam.x), y=Math.round(n.y-cam.y);
+    // reuse factory-leaf "down" row, plus a little broom
+    if(typeof drawVillager==='function'){
+      const fake={type:'vill',x:n.x,y:n.y,kind:'down',walk:true,flip:false,ph:1.2};
+      drawVillager(fake);
+    }
+    g.fillStyle='#8a5a2a'; g.fillRect(x+8,y-18,2,16); g.fillStyle='#c8a060'; g.fillRect(x+6,y-22,8,5);
+  }
+
+  // ---------- interiors ----------
+  function enterHouse(H){
+    L70.in=H.id; L70._out={x:P.x,y:P.y,dir:P.dir};
+    P.x=200; P.y=210; P.dir=3;
+    encGrace=9; AREA_BANNER=null;
+    if(SFX&&SFX.ok) SFX.ok();
+  }
+  function leaveHouse(){
+    const o=L70._out||{x:HOUSES[0].x,y:HOUSES[0].y+18,dir:0};
+    L70.in=null;
+    P.x=o.x; P.y=o.y; P.dir=0;
+    encGrace=1.2;
+  }
+  function houseOf(){ return HOUSES.find(h=>h.id===L70.in); }
+
+  function inBlocked(x,y){
+    // room is 80..320 x, 70..220 y, door mat at bottom center is open
+    if(x<90||x>310||y<84||y>222) return true;
+    if(y>214&&x>=180&&x<=220) return false; // door
+    // table
+    if(x>118&&x<172&&y>148&&y<166) return true;
+    // bed
+    if(x>246&&x<304&&y>138&&y<168) return true;
+    // npc
+    if(Math.abs(x-200)<10&&Math.abs(y-128)<6) return true;
+    return false;
+  }
+
+  function drawInside(){
+    const H=houseOf(); if(!H) return;
+    // walls and floor
+    g.fillStyle='#1a120c'; g.fillRect(0,0,VW,VH);
+    g.fillStyle='#5a3a22'; g.fillRect(40,40,320,180);
+    g.fillStyle='#c9a06a'; g.fillRect(48,48,304,164);
+    // floor boards
+    g.fillStyle='rgba(80,40,16,.2)';
+    for(let y=80;y<210;y+=8) g.fillRect(48,y,304,1);
+    // back wall
+    g.fillStyle=H.wall; g.fillRect(48,48,304,36);
+    g.fillStyle=H.roof; g.fillRect(48,48,304,8);
+    // windows
+    g.fillStyle='#000'; g.fillRect(80,58,36,22); g.fillStyle='#c8ecff'; g.fillRect(82,60,32,18);
+    g.fillStyle='#1a1008'; g.fillRect(97,60,2,18); g.fillRect(82,69,32,1);
+    g.fillStyle='#000'; g.fillRect(284,58,36,22); g.fillStyle='#ffe08a'; g.fillRect(286,60,32,18);
+    g.fillStyle='#1a1008'; g.fillRect(301,60,2,18); g.fillRect(286,69,32,1);
+    // table with legs, sitting on the floor
+    g.fillStyle='#1a1008'; g.fillRect(118,148,52,6); g.fillStyle='#8a5a2a'; g.fillRect(120,150,48,4);
+    g.fillStyle='#5a3a1e'; g.fillRect(124,154,4,12); g.fillRect(162,154,4,12);
+    g.fillStyle='#e12832'; g.fillRect(130,146,8,6); g.fillStyle='#ffd23a'; g.fillRect(144,146,8,6);
+    // bed with pillow and blanket, sitting on the floor
+    g.fillStyle='#1a1008'; g.fillRect(246,138,58,30); g.fillStyle='#6a8ad0'; g.fillRect(248,140,54,26);
+    g.fillStyle='#4a6ab0'; g.fillRect(262,148,40,18);
+    g.fillStyle='#e8e0d0'; g.fillRect(248,140,16,22);
+    g.fillStyle='#5a3a1e'; g.fillRect(250,166,6,8); g.fillRect(292,166,6,8);
+    // rug
+    g.fillStyle='#6a2a2a'; g.fillRect(170,176,60,20); g.fillStyle='#8a3a3a'; g.fillRect(172,178,56,16);
+    // door (bottom)
+    g.fillStyle='#0c0806'; g.fillRect(184,200,32,24); g.fillStyle='#5a3a1e'; g.fillRect(186,202,28,22);
+    g.fillStyle='#e8d080'; g.fillRect(208,214,3,3);
+    txt(H.name,200,28,'#ffe9a0',10,'center');
+    txt('walk to the door to leave',200,228,'#ccc',8,'center');
+    // resident
+    const nx=200, ny=128;
+    if(typeof sprite==='function'&&IMG.fleaf) sprite('fleaf',Math.floor(T*2)%2,0,nx,ny);
+    else { g.fillStyle='#58c050'; g.fillRect(nx-6,ny-16,12,16); }
+    // player
+    const X=P.x, Y=P.y;
+    g.fillStyle='rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(Math.round(X),Math.round(Y-1),9,4,0,0,Math.PI*2); g.fill();
+    sprite('knight',P.frame,P.dir,X,Y);
+    drawOWHud();
+  }
+
+  function updateInside(dt){
+    cam.x=0; cam.y=0;
+    if(pressed.j&&(dialog||MENU)) pressed.a=true;
+    if(dialog){ updateDialog(dt); return; }
+    if(MENU){ updateMenu(); P.frame=0; return; }
+    if(pressed.b){ openInv(); return; }
+    let dx=(held.right?1:0)-(held.left?1:0), dy=(held.down?1:0)-(held.up?1:0);
+    const sp=88;
+    if(dx||dy){
+      if(dx&&dy){dx*=0.7071;dy*=0.7071;}
+      P.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
+      const nx=P.x+dx*sp*dt, ny=P.y+dy*sp*dt;
+      if(!inBlocked(nx,P.y)) P.x=nx; if(!inBlocked(P.x,ny)) P.y=ny;
+      P.anim+=dt*8; P.frame=Math.floor(P.anim)%4;
+    } else { P.frame=0; P.anim=0; }
+    // talk to resident
+    if(pressed.a){
+      const fx=P.x+[0,-14,14,0][P.dir], fy=P.y+[12,0,0,-12][P.dir];
+      if(Math.hypot(fx-200,fy-128)<22){
+        const H=houseOf(); owFace=null; say(H.lines);
+      }
+    }
+    // leave through the door
+    if(P.y>=214&&P.x>=180&&P.x<=220) leaveHouse();
+  }
+
+  function tryEnter(){
+    if(curA!==0||L70.in||dialog||MENU||ENC) return;
+    if(!pressed.a && true){
+      // walk onto a door mat or press A facing the door
+    }
+    for(const H of HOUSES){
+      const doorX=H.x, doorY=H.y+6;
+      const near=Math.abs(P.x-doorX)<14 && P.y>H.y-2 && P.y<H.y+20;
+      const facing=P.dir===3 && Math.abs(P.x-doorX)<16 && Math.abs(P.y-(H.y+8))<16;
+      if(near&&(pressed.a||(P.dir===3&&Math.abs(P.y-doorY)<8))){ enterHouse(H); return; }
+      if(pressed.a&&facing){ enterHouse(H); return; }
+    }
+  }
+
+  function tickBanner(){
+    if(curA!==0||L70.in||!L70.inTown(P.x,P.y)) return;
+    if(!L70.seen){ L70.seen=true; AREA_BANNER={t:2.4,name:'LEAFY TOWN'}; }
+  }
+
+  // ---------- hooks ----------
+  attach();
+  if(typeof jbAvoid==='function'){
+    const _ja=jbAvoid;
+    jbAvoid=function(k){
+      const pts=_ja(k)||[];
+      // town sign / sweeper must not shove the first log-pile tutorial
+      if(k===0&&typeof AREA_NPCS!=='undefined'){
+        const skip=new Set((AREA_NPCS[0]||[]).filter(n=>n&&(n.type==='l70sign'||n.type==='l70npc')).map(n=>n.x+','+n.y));
+        return pts.filter(([x,y])=>!skip.has(x+','+y));
+      }
+      return pts;
+    };
+    JBARS=null;
+  }
+
+
+  if(typeof drawOverworld==='function'){
+    const _d=drawOverworld;
+    drawOverworld=function(){
+      if(L70.in){ drawInside(); return; }
+      if(curA===0){ drawHome(); return; }
+      return _d();
+    };
+  }
+  if(typeof updateOverworld==='function'){
+    const _u=updateOverworld;
+    updateOverworld=function(dt){
+      if(L70.in){ updateInside(dt); return; }
+      _u(dt);
+      if(state==='overworld'&&curA===0&&!dialog&&!MENU&&!ENC){ tickBanner(); tryEnter(); }
+    };
+  }
+  if(typeof talk==='function'){
+    const _t=talk;
+    talk=function(n){
+      if(n&&(n.type==='l70npc'||n.type==='l70sign')){ owFace=null; say(n.lines); return; }
+      return _t(n);
+    };
+  }
+  if(typeof owSafe==='function'){
+    const _s=owSafe;
+    owSafe=function(x,y){ if(L70.in||L70.inTown(x,y)) return true; return _s(x,y); };
+  }
+  if(typeof mus43Wanted==='function'){
+    const _w=mus43Wanted;
+    mus43Wanted=function(){
+      try{
+        if(typeof state!=='undefined'&&(state==='battle'||(typeof B!=='undefined'&&B))) return _w();
+        if(typeof MENU!=='undefined'&&MENU&&MENU.kind==='shop') return 'town';
+        if(state==='overworld'&&typeof curA==='number'&&curA===0&&(L70.in||L70.inTown(P.x,P.y))) return 'town';
+      }catch(e){}
+      return _w();
+    };
+  }
+
+  window.__L70=L70;
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f77918788773f2af';
+const GAME_BUILD='e8859a3872ee719a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updShow(build){ if(window._updOffer) return; window._updOffer=build; const el=document.getElementById('upd'); if(!el) return;
