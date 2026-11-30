@@ -19659,12 +19659,576 @@ window.__F65={
 };
 })();
 
+/* v66 — TRUE FORM GALAMETY, Multiverse Chaos Chapter 2.
+   Keeps the scripted coconut-BONK fight (MC_BOSS.galamety) 1:1.
+   After the escape (or when a FILE 1 save with gala_escaped talks to the
+   peak machine), he bursts back in his TRUE FORM: a giant rainbow eye with
+   a BLACK CIRCLE CORE, spiky black spider legs radiating out, and red
+   tentacles curling around. 1v1, harder than Ultimate Leafy, instant retry.
+   Beating him sucks him into a portal to the void, then VOID (his brother,
+   Glitch Virus look) watches a TV, opens a rift, and says his line. */
+(function(){
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const FLAG='gala_true';
+  const LINE='very, very interesting. Ill venge you, BROTHER';
+
+  PXS.gshard=[
+    {a:'#c060ff',b:'#fff8d0',c:'#40e060'},
+    ['..b..','.aba.','bacbb','.cbc.','.c.c.']
+  ];
+
+  function gapPick(n,g){
+    const a=Math.max(0,Math.min(n-g,rnd(0,n-g+0.99)|0));
+    return {a,b:a+g};
+  }
+
+  /* Harder than Leafy: faster, denser, but every volley keeps a gap. */
+  BA.gt_bolts=function(b,dt,bx,m=1){
+    if(!T6(b,'gtb',dt,0.18/m)) return;
+    SET6(b,'gtb',0.72/m);
+    const n=7, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.38,act:0.34,c:COLS[i%COLS.length],cw:'#fff4a0'});
+    }
+  };
+  BA.gt_rows=function(b,dt,bx,m=1){
+    if(!T6(b,'gtr',dt,0.24/m)) return;
+    SET6(b,'gtr',0.82/m);
+    const n=5, h=(B_(bx)-T_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx),y:T_(bx)+i*h+1,w:R_(bx)-L_(bx),h:h-2,
+        warn:0.4,act:0.32,c:COLS[(i+2)%COLS.length],cw:'#fff4a0'});
+    }
+  };
+  BA.gt_claws=function(b,dt,bx,m=1){
+    if(!T6(b,'gtc',dt,0.48/m)) return;
+    SET6(b,'gtc',0.82/m);
+    const left=rnd()<0.5, x=left?L_(bx)-4:R_(bx)+4, y=T_(bx)+6+rnd()*(B_(bx)-T_(bx)-12);
+    const n=7;
+    for(let i=0;i<n;i++){
+      const a=aimA(b,x,y)+(-1+i/(n-1)*2)*0.48;
+      const sp=58+i*3;
+      PX(b,{n:'rainbow',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:2.6,life:3.2});
+    }
+  };
+  BA.gt_shards=function(b,dt,bx,m=1){
+    if(!T6(b,'gts',dt,0.38/m)) return;
+    SET6(b,'gts',0.7/m);
+    const pts=[
+      [L_(bx)+4,T_(bx)+4],[R_(bx)-4,T_(bx)+4],
+      [L_(bx)+4,B_(bx)-4],[R_(bx)-4,B_(bx)-4]
+    ];
+    const k=3+((rnd()*2)|0);
+    for(let i=0;i<k;i++){
+      const p=pts[(rnd()*pts.length)|0];
+      const a=aimA(b,p[0],p[1])+(rnd()-0.5)*0.3;
+      const sp=34+rnd()*16;
+      PX(b,{n:'gshard',x:p[0],y:p[1],vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+        r:3.2,life:3.8,hm:0.85});
+    }
+  };
+  BA.gt_cross=function(b,dt,bx,m=1){
+    if(!T6(b,'gtx',dt,0.28/m)) return;
+    SET6(b,'gtx',0.8/m);
+    const nc=7, nr=5;
+    const w=(R_(bx)-L_(bx))/nc, h=(B_(bx)-T_(bx))/nr;
+    const gc=gapPick(nc,1), gr=gapPick(nr,1);
+    const col=(rnd()*nc)|0, row=(rnd()*nr)|0;
+    if(!(col>=gc.a&&col<gc.b)){
+      ZONE(b,{x:L_(bx)+col*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.4,act:0.32,c:COLS[col%COLS.length],cw:'#fff4a0'});
+    }
+    if(!(row>=gr.a&&row<gr.b)){
+      ZONE(b,{x:L_(bx),y:T_(bx)+row*h+1,w:R_(bx)-L_(bx),h:h-2,
+        warn:0.4,act:0.32,c:COLS[(row+3)%COLS.length],cw:'#fff4a0'});
+    }
+  };
+  BA.gt_storm=function(b,dt,bx,m=1){
+    BA.gt_bolts(b,dt,bx,1.2*m);
+    BA.gt_shards(b,dt,bx,1.15*m);
+    BA.gt_claws(b,dt,bx,0.9*m);
+  };
+
+  Object.assign(PATTERNS,{
+    gt_a:mix(['gt_bolts'],['gt_claws',1.05]),
+    gt_b:mix(['gt_rows'],['gt_shards',1.1]),
+    gt_c:mix(['gt_cross'],['gt_claws',0.95]),
+    gt_d:mix(['gt_bolts',1.15],['gt_shards',1.2]),
+    gt_rage:mix(['gt_storm',1.2],['gt_rows',0.9])
+  });
+
+  MC_BOSS.galatrue=mkBoss({
+    id:'galatrue', name:'TRUE FORM GALAMETY', sheet:'gala',
+    hp:240, atk:5, gold:110, xp:100, scale:3.2,
+    mc:true, mcBoss:FLAG, bg:'void', dboss:true,
+    attacks:['gt_a','gt_b','gt_c','gt_d'],
+    attacks2:['gt_d','gt_c','gt_a','gt_b'],
+    rage:'gt_rage',
+    spareAfter:6, dur:6.4,
+    intros:['* A giant rainbow eye stares at you. The black circle core does not blink.','* TRUE FORM GALAMETY: This is what I really am.'],
+    check:'* TRUE FORM GALAMETY - ATK 5 DEF 5\n* A giant rainbow eye with a black circle core, spiky black legs, and red tentacles.\n* Harder than Ultimate Leafy.',
+    flavor:[
+      '* The black circle core stares without blinking.',
+      '* Red tentacles curl around the rainbow eye.',
+      '* Spiky black legs tick against the air.',
+      '* GALAMETY: You saw a shadow of me. This is the rest.'
+    ],
+    acts:[
+      ['Stare','* The black core in the center of the rainbow eye does not look away.'],
+      ['Call out','* You shout his name. The tentacles curl tighter. The peak shakes.'],
+      ['Stand firm','* You plant your feet. The eye notices. It does not slow down.']
+    ],
+    thresholds:[
+      [0.6,['* The rainbow around the black core burns brighter.','* GALAMETY: Now I stop holding back!']],
+      [0.3,['* Red tentacles whip the air. The black legs spike outward.','* GALAMETY: THE VOID IS HUNGRY!']]
+    ],
+    onEnd:g66End
+  });
+
+  /* ---- pixel helpers ------------------------------------------------ */
+  function disc(cx,cy,r,col){
+    const R=Math.max(1,r|0), x0=Math.round(cx), y0=Math.round(cy);
+    g.fillStyle=col;
+    for(let y=-R;y<=R;y++){
+      const w=Math.sqrt(R*R-y*y)|0;
+      g.fillRect(x0-w,y0+y,w*2+1,1);
+    }
+  }
+  function pixLine(x0,y0,x1,y1,col,w){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const t=w||1;
+    g.fillStyle=col;
+    for(let i=0;i<=n;i++){
+      g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),t,t);
+    }
+  }
+  function bolt(ctx,x0,y0,x1,y1,c){
+    ctx.save(); ctx.strokeStyle=c; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(x0,y0);
+    const n=6;
+    for(let i=1;i<=n;i++){
+      const u=i/n, x=x0+(x1-x0)*u+(Math.random()-0.5)*10, y=y0+(y1-y0)*u+(Math.random()-0.5)*8;
+      ctx.lineTo(i===n?x1:x,i===n?y1:y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  function portal(cx,cy,r,t){
+    for(let i=5;i>=0;i--){
+      g.strokeStyle=COLS[(i+((t*8)|0))%COLS.length];
+      g.lineWidth=2;
+      g.beginPath(); g.ellipse(cx,cy,r+i*3+Math.sin(t*6)*2,r*0.62+i*2,t*0.4,0,Math.PI*2); g.stroke();
+    }
+    g.fillStyle='#05010c';
+    g.beginPath(); g.ellipse(cx,cy,Math.max(2,r-2),Math.max(2,r*0.55),t*0.4,0,Math.PI*2); g.fill();
+  }
+
+  /* TRUE FORM: rainbow eye, BLACK CIRCLE CORE, spiky black legs, red tentacles. */
+  function g66DrawEye(cx,cy,sc,t,mode){
+    const suck=mode==='suck'?1:0;
+    const sx=sc*(suck?0.7:1);
+    const cx2=cx, cy2=cy+(suck?16:0);
+    const rEye=Math.round(20*sx), rCore=Math.round(13*sx);
+    const t0=t||0;
+
+    const nLeg=14;
+    for(let i=0;i<nLeg;i++){
+      const base=i/nLeg*Math.PI*2 + 0.04;
+      const wob=Math.sin(t0*2.8+i)*0.1;
+      const len=(34+(i%3)*10)*sx;
+      let x=cx2+Math.cos(base)*(rEye-2), y=cy2+Math.sin(base)*(rEye-2);
+      for(let s=0;s<3;s++){
+        const a=base+wob+(s===1?0.18:s===2?-0.1:0);
+        const seg=len/3*(s===2?1.2:1);
+        const nx=x+Math.cos(a)*seg, ny=y+Math.sin(a)*seg*(suck&&s===2?1.25:1);
+        const w=s===0?4:s===1?3:2;
+        pixLine(x,y,nx,ny,'#050508',w);
+        pixLine(x+1,y,nx+1,ny,'#1c1c24',1);
+        if(s===2){
+          pixLine(nx,ny,nx+Math.cos(a)*8*sx,ny+Math.sin(a)*8*sx,'#000',2);
+          pixLine(nx,ny,nx+Math.cos(a+0.65)*7*sx,ny+Math.sin(a+0.65)*7*sx,'#000',2);
+          pixLine(nx,ny,nx+Math.cos(a-0.65)*7*sx,ny+Math.sin(a-0.65)*7*sx,'#000',2);
+        }
+        x=nx; y=ny;
+      }
+    }
+
+    function tentacles(front){
+      const nTen=8;
+      for(let i=0;i<nTen;i++){
+        if(front ? i%2===0 : i%2===1) continue;
+        const ang0=i/nTen*Math.PI*2 + t0*0.35;
+        const steps=22, len=1.9;
+        for(let s=0;s<steps;s++){
+          const u=s/steps;
+          const ang=ang0 + u*len + Math.sin(t0*2.1+i+u*4)*0.45;
+          const rad=rEye+3 + u*18*sx + Math.sin(t0*3+i+u*5)*3*sx;
+          const x=cx2+Math.cos(ang)*rad, y=cy2+Math.sin(ang)*rad;
+          const col=u>0.85?'#ff7a68':((s%4)===0?'#7a0c12':'#e0141c');
+          const w=u<0.25?4:u<0.6?3:2;
+          g.fillStyle=col;
+          g.fillRect(Math.round(x),Math.round(y),w,w);
+          if(s%5===0 && u>0.15 && u<0.8){
+            g.fillStyle='#9a1018';
+            g.fillRect(Math.round(x+w),Math.round(y),2,2);
+          }
+        }
+      }
+    }
+    tentacles(false);
+
+    const R=rEye, x0=Math.round(cx2), y0=Math.round(cy2);
+    for(let y=-R;y<=R;y++){
+      for(let x=-R;x<=R;x++){
+        const d=x*x+y*y;
+        if(d<=rEye*rEye && d>=(rCore-1)*(rCore-1)){
+          const ang=(Math.atan2(y,x)+Math.PI)/(Math.PI*2);
+          const ci=((ang*COLS.length)+t0*0.3)%COLS.length;
+          g.fillStyle=COLS[ci|0];
+          g.fillRect(x0+x,y0+y,1,1);
+        }
+      }
+    }
+    ringRim(cx2,cy2,rEye,'#fff8d0');
+    disc(cx2,cy2,rCore,'#000000');
+    ringRim(cx2,cy2,rCore,'#1a1a22');
+    g.fillStyle='#fff8d0';
+    g.fillRect(x0-Math.round(rCore*0.5), y0-Math.round(rCore*0.48), 2, 2);
+    g.fillStyle=COLS[(t0*8|0)%COLS.length];
+    g.fillRect(x0-Math.round(rCore*0.5)+2, y0-Math.round(rCore*0.48)+1, 1, 1);
+    tentacles(true);
+  }
+  function ringRim(cx,cy,r,col){
+    const R=Math.max(1,r|0), x0=Math.round(cx), y0=Math.round(cy);
+    g.fillStyle=col;
+    for(let a=0;a<360;a+=5){
+      const rad=a*Math.PI/180;
+      g.fillRect(x0+Math.round(Math.cos(rad)*R), y0+Math.round(Math.sin(rad)*R), 1, 1);
+    }
+  }
+
+  /* ---- VOID (Roblox-like, Glitch Virus: black + rainbow outline) ---- */
+  function rainbowEdge(x,y,w,h){
+    for(let i=0;i<w;i++){
+      g.fillStyle=COLS[i%COLS.length];
+      g.fillRect(x+i,y,1,1); g.fillRect(x+i,y+h-1,1,1);
+    }
+    for(let i=0;i<h;i++){
+      g.fillStyle=COLS[i%COLS.length];
+      g.fillRect(x,y+i,1,1); g.fillRect(x+w-1,y+i,1,1);
+    }
+  }
+  function outlineRect(x,y,w,h,t){
+    g.fillStyle='#000';
+    g.fillRect(x,y,w,h);
+    rainbowEdge(x,y,w,h);
+  }
+  function g66DrawVoid(cx,cy,t,face,sc){
+    const S=sc||2;
+    const x=Math.round(cx), y=Math.round(cy);
+    const u=v=>Math.round(v*S);
+    const tw=Math.sin((t||0)*2)*3*S;
+    pixLine(x-u(2),y+u(10), x-u(16)+tw,y+u(2), '#000', Math.max(2,u(2)));
+    pixLine(x-u(16)+tw,y+u(2), x-u(24)+tw,y+u(10), '#000', Math.max(2,u(2)));
+    g.fillStyle=COLS[4];
+    g.fillRect(Math.round(x-u(25)+tw), y+u(9), u(3), u(3));
+    for(let i=0;i<4;i++){
+      const sx=x+(face?u(11):-u(11)), sy=y-u(10)+i*u(5);
+      const dir=face?1:-1;
+      pixLine(sx,sy, sx+dir*u(10-i), sy-u(8), i%2?'#39e020':COLS[i%COLS.length], Math.max(2,u(2)));
+    }
+    outlineRect(x-u(8),y+u(14),u(7),u(16),t);
+    outlineRect(x+u(1),y+u(14),u(7),u(16),t);
+    outlineRect(x-u(10),y-u(6),u(20),u(22),t);
+    if(face===2){
+      outlineRect(x+u(10),y-u(2),u(16),u(6),t);
+      g.fillStyle='#1a1a1a'; g.fillRect(x+u(25),y-u(8),u(9),u(12));
+      rainbowEdge(x+u(25),y-u(8),u(9),u(12));
+      g.fillStyle='#e02030'; g.fillRect(x+u(27),y-u(6),u(2),u(2));
+      g.fillStyle='#40e060'; g.fillRect(x+u(31),y-u(6),u(2),u(2));
+      g.fillStyle='#40a0ff'; g.fillRect(x+u(27),y-u(2),u(2),u(2));
+    }else{
+      outlineRect(x-u(16),y-u(2),u(7),u(16),t);
+      outlineRect(x+u(9),y-u(2),u(7),u(16),t);
+    }
+    outlineRect(x-u(9),y-u(26),u(18),u(20),t);
+    pixLine(x-u(7),y-u(26), x-u(13),y-u(36), '#000', Math.max(2,u(3)));
+    pixLine(x+u(6),y-u(26), x+u(12),y-u(36), '#000', Math.max(2,u(3)));
+    g.fillStyle=COLS[5];
+    g.fillRect(x-u(14),y-u(37),u(3),u(3)); g.fillRect(x+u(11),y-u(37),u(3),u(3));
+    if(face){
+      g.fillStyle='#f0f8ff'; g.fillRect(x-u(5),y-u(18),u(4),u(4)); g.fillRect(x+u(2),y-u(18),u(4),u(4));
+      g.fillStyle='#40a0ff';
+      g.fillRect(x-u(4),y-u(17),u(2),u(2)); g.fillRect(x+u(3),y-u(17),u(2),u(2));
+      g.fillStyle='#c01020';
+      g.fillRect(x-u(1),y-u(7),u(3),u(3));
+      g.fillRect(x-u(6),y-u(8),u(5),u(5));
+      g.fillRect(x+u(2),y-u(8),u(5),u(5));
+    }
+  }
+
+  /* TV with two antennas; screen shows Galamety vs the Multiversal Devourer. */
+  function g66DrawTV(tx,ty,t){
+    const x=Math.round(tx), y=Math.round(ty);
+    /* two antennas */
+    pixLine(x+18,y, x+8,y-18, '#c8c0b0', 2);
+    pixLine(x+30,y, x+42,y-20, '#c8c0b0', 2);
+    g.fillStyle='#e8e0d0'; g.fillRect(x+7,y-20,3,3); g.fillRect(x+41,y-22,3,3);
+    /* set */
+    g.fillStyle='#2a241c'; g.fillRect(x,y,50,36);
+    g.fillStyle='#1a1610'; g.fillRect(x+2,y+2,46,28);
+    /* screen: void fight */
+    g.fillStyle='#08041a'; g.fillRect(x+5,y+4,40,24);
+    /* stars */
+    g.fillStyle='#c8c0ff';
+    for(let i=0;i<8;i++) g.fillRect(x+7+(i*11+(t*20|0))%38, y+5+(i*7)%22, 1, 1);
+    /* serpent (Multiversal Devourer) */
+    let sx=x+8, sy=y+16;
+    for(let i=0;i<14;i++){
+      const a=i*0.45 + t*2;
+      sx=x+8+i*2.4; sy=y+16+Math.sin(a)*5;
+      g.fillStyle=i<2?'#6a2040':'#3a1450';
+      g.fillRect(Math.round(sx),Math.round(sy),3,3);
+    }
+    /* head of the serpent */
+    g.fillStyle='#5a1860'; g.fillRect(x+40,y+13,6,7);
+    g.fillStyle='#f0e080'; g.fillRect(x+44,y+15,2,2);
+    /* small true-form Galamety on the screen (eye + black core) */
+    disc(x+16,y+12,5,'#000');
+    const R=7, x0=x+16, y0=y+12;
+    for(let yy=-R;yy<=R;yy++){
+      for(let xx=-R;xx<=R;xx++){
+        const d=xx*xx+yy*yy;
+        if(d<=R*R && d>=4*4){
+          const ang=(Math.atan2(yy,xx)+Math.PI)/(Math.PI*2);
+          g.fillStyle=COLS[(ang*COLS.length)|0];
+          g.fillRect(x0+xx,y0+yy,1,1);
+        }
+      }
+    }
+    disc(x+16,y+12,3,'#000');
+    /* knobs */
+    g.fillStyle='#6a6048'; g.fillRect(x+8,y+31,4,3); g.fillRect(x+16,y+31,4,3);
+  }
+
+  /* Jagged rift to the void. */
+  function g66DrawRift(cx,cy,t,open){
+    const x=Math.round(cx), y=Math.round(cy);
+    const h=70+open*20, scale=1.4+open*0.5;
+    g.fillStyle='#05010c';
+    g.beginPath();
+    g.moveTo(x, y-h);
+    const zig=[-14,-4,16,-12,18,-2,-16,8,15,-8,-12,6];
+    for(let i=0;i<zig.length;i++){
+      g.lineTo(x+zig[i]*scale, y-h + (i+1)/(zig.length+1)*h*2);
+    }
+    g.lineTo(x, y+h);
+    g.closePath(); g.fill();
+    g.strokeStyle='#000'; g.lineWidth=4; g.stroke();
+    const pts=[[x,y-h]];
+    for(let i=0;i<zig.length;i++) pts.push([x+zig[i]*scale, y-h+(i+1)/(zig.length+1)*h*2]);
+    pts.push([x,y+h]);
+    for(let i=0;i<pts.length-1;i++){
+      g.strokeStyle=COLS[i%COLS.length];
+      g.lineWidth=3;
+      g.beginPath(); g.moveTo(pts[i][0],pts[i][1]); g.lineTo(pts[i+1][0],pts[i+1][1]); g.stroke();
+    }
+    g.fillStyle='#e8e0ff';
+    for(let i=0;i<10;i++) g.fillRect(x-3+(i%4)*3, y-28+i*8, 1, 1);
+  }
+
+  function peakSky(t){
+    const sky=g.createLinearGradient(0,0,0,VH);
+    sky.addColorStop(0,'#120818'); sky.addColorStop(0.55,'#2a1430'); sky.addColorStop(1,'#1a1020');
+    g.fillStyle=sky; g.fillRect(0,0,VW,VH);
+    g.fillStyle='#3a2a28'; g.fillRect(0,G0||208,VW,VH-(G0||208));
+    g.fillStyle='#2a1c18'; g.fillRect(0,(G0||208)+8,VW,VH);
+    if(((t*7)|0)%5!==0){
+      bolt(g,40,-4,90,70,COLS[((t*9)|0)%COLS.length]);
+      bolt(g,280,-4,240,80,COLS[((t*9)+2|0)%COLS.length]);
+    }
+  }
+
+  function g66DrawCine(stage){
+    const t=(typeof T==='number'?T:0);
+    peakSky(t);
+    portal(200,118,28+stage*10,t);
+    if(stage===0){
+      /* first glimpse: eye coming out of the portal */
+      g66DrawEye(200,118,0.85,t,'idle');
+    }else{
+      g66DrawEye(200,96,1.45,t,'idle');
+      bolt(g,200,40,160,90,COLS[(t*10|0)%COLS.length]);
+      bolt(g,200,40,240,95,COLS[(t*10+3|0)%COLS.length]);
+    }
+    g.fillStyle='#fff8d0';
+    for(let i=0;i<8;i++){
+      const x=40+((i*47+(t*40|0))%320), y=(G0||208)-4-(i%3)*3;
+      g.fillRect(x,y,2,2);
+    }
+  }
+
+  function g66DrawSuck(stage){
+    const t=(typeof T==='number'?T:0);
+    peakSky(t);
+    if(stage===0){
+      portal(200,150,36,t);
+      g66DrawEye(200,96,1.4,t,'idle');
+    }else{
+      portal(200,128,52,t*1.4);
+      g66DrawEye(200,132,1.15,t,'suck');
+      /* pull streaks */
+      for(let i=0;i<8;i++){
+        g.fillStyle=COLS[i%COLS.length];
+        const x=200+(i-4)*8, y=70+((t*30+i*9)|0)%50;
+        g.fillRect(x,y,1,8);
+      }
+    }
+  }
+
+  function g66DrawEnd(stage){
+    const t=(typeof T==='number'?T:0);
+    /* dark room */
+    g.fillStyle='#07060c'; g.fillRect(0,0,VW,VH);
+    g.fillStyle='#0c0a14'; g.fillRect(0,170,VW,VH-170);
+    /* faint room edges */
+    g.fillStyle='#14121c'; g.fillRect(0,40,18,VH); g.fillRect(VW-18,40,18,VH);
+    /* TV glow */
+    g.fillStyle='rgba(80,40,120,0.18)'; g.fillRect(210,70,120,90);
+    g66DrawTV(250,72,t);
+    if(stage===0){
+      /* Void in the shadows, watching, back partly turned */
+      g66DrawVoid(100,145,t,0,2);
+    }else if(stage===1){
+      g66DrawVoid(140,145,t,2,2); /* grabs remote */
+    }else if(stage===2){
+      g66DrawVoid(108,145,t,2,2);
+      g66DrawRift(200,100,t,1);
+    }else{
+      /* turns around and speaks */
+      g66DrawVoid(200,140,t,1,2);
+      g66DrawRift(70,100,t,1.2);
+    }
+  }
+
+  function g66DrawPeakEmpty(){
+    const t=(typeof T==='number'?T:0);
+    peakSky(t);
+  }
+
+  function g66Start(){
+    if(mcFlag(FLAG)) return false;
+    if(state==='battle') return false;
+    P.hp=P.max;
+    dialog=null;
+    mcCut([
+      {draw:()=>g66DrawCine(0), lines:[
+        '* The portal behind him flares open again!',
+        '* Rainbow lightning cracks across Todust\'s Peak.',
+        '* GALAMETY: You thought a coconut would stop me?'
+      ]},
+      {draw:()=>g66DrawCine(1), lines:[
+        '* He bursts back out of the portal.',
+        '* A giant rainbow eye opens. In its center is a BLACK CIRCLE CORE.',
+        '* Spiky black legs radiate out. Red tentacles curl around it.',
+        '* GALAMETY: Look at me, One. This is my TRUE FORM!'
+      ]}
+    ],()=>{ P.hp=P.max; mcFight(MC_BOSS.galatrue,null); });
+    return true;
+  }
+
+  function g66End(k){
+    P.hp=P.max; mcSet(FLAG,k||'win'); mcSave(); MC_RC=null;
+    const first=k==='spare'
+      ?['* You lower your weapon. The black core stares at you.',
+        '* A portal to the void rips open anyway.']
+      :['* TRUE FORM GALAMETY staggers. The rainbow around the core flickers.',
+        '* A portal to the void rips open beneath him!'];
+    mcCut([
+      {draw:()=>g66DrawSuck(0), lines:first.concat(['* The void pulls him in. Legs, tentacles, the giant eye... all of him.'])},
+      {draw:()=>g66DrawSuck(1), lines:['* He is sucked into a portal to the void.','* The peak goes quiet.']},
+      {draw:()=>g66DrawEnd(0), lines:[
+        '* A dark room. A TV is on.',
+        '* A figure sits in the shadows, watching.',
+        '* On the screen, GALAMETY fights a huge serpent in the void.',
+        '* THE MULTIVERSAL DEVOURER coils around him.'
+      ]},
+      {draw:()=>g66DrawEnd(1), lines:['* The figure grabs a remote control.']},
+      {draw:()=>g66DrawEnd(2), lines:['* A jagged rift tears open. You can see the void on the other side.']},
+      {draw:()=>g66DrawEnd(3), lines:['* The figure turns around.','* VOID: '+LINE]},
+      {draw:()=>g66DrawPeakEmpty(), lines:[
+        '* The rift snaps shut. You are back on Todust\'s Peak.',
+        '* The machine is still waiting. Talk to it to travel on.'
+      ]}
+    ],()=>{});
+  }
+
+  /* After the coconut escape lines, start the burst / transform cine. */
+  MC_BOSS.galamety.onEnd=function(k){
+    P.hp=P.max; mcSet('gala_escaped'); mcSave(); MC_RC=null;
+    say([
+      '* You got away. Your HP is back to full.',
+      '* Your machine is waiting on the peak. (Talk to it to travel on.)',
+      '* ...The portal behind him is still flickering.'
+    ],()=>{ g66Start(); });
+  };
+
+  /* FILE 1 / return visits: talk to the machine before travel to start the fight. */
+  const peak=(MC_CH[2].rooms||[]).find(r=>r.name==="TODUST'S PEAK");
+  const mach=peak&&(peak.objs||[]).find(o=>o.k==='machine');
+  if(mach){
+    mach.talk=function(){
+      if(mcFlag('gala_escaped')&&!mcFlag(FLAG)){
+        g66Start();
+        return;
+      }
+      mcNextChapter();
+    };
+  }
+
+  /* Instant retry: dying to the true form restarts the fight, no walk back. */
+  const _hurt=hurt;
+  hurt=function(){
+    const was=B&&B.cfg&&B.cfg.id==='galatrue';
+    _hurt();
+    if(was&&state==='gameover'&&MCS) MCS._g66retry=true;
+  };
+  const _resp=mcRespawn;
+  mcRespawn=function(){
+    if(MCS&&(MCS._g66retry||(B&&B.cfg&&B.cfg.id==='galatrue'))){
+      MCS._g66retry=false;
+      P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null; state='mc';
+      say(['* TRUE FORM GALAMETY overwhelms you.','* The black core blinks. You get back up. (Try again!)'],
+        ()=>{ P.hp=P.max; mcFight(MC_BOSS.galatrue,null); });
+      return;
+    }
+    return _resp();
+  };
+
+  /* Battle sprite: draw the beholder, not the old gala sheet. */
+  const _sprite=sprite;
+  sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+    if(n==='gala'&&state==='battle'&&B&&B.cfg&&B.cfg.id==='galatrue'){
+      g66DrawEye(200, 64, 0.95, B.t||0, 'idle');
+      return;
+    }
+    return _sprite(n,c,r,x,y,s,fw,fh,axx,ayy);
+  };
+
+  window.__G66={
+    start:g66Start, drawCine:g66DrawCine, drawEye:g66DrawEye,
+    drawSuck:g66DrawSuck, drawEnd:g66DrawEnd, FLAG, LINE,
+    boss:()=>MC_BOSS.galatrue
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='dacc6002647fd347';
+const GAME_BUILD='11904e29d797a237';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
