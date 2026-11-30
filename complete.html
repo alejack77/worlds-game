@@ -2465,7 +2465,10 @@ function mcBlocked(x,y){ const x0=Math.floor((x-6)/16), x1=Math.floor((x+5)/16),
   for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++){ const s=mcSolidT(tx,ty); if(s) return s==='block'?[tx,ty]:true; }
   for(const o of mcObjs()) if(o.solid&&Math.abs(o.x-x)<o.solid&&y>o.y-12&&y<o.y+3) return true;
   return false; }
-function mcObjs(){ const r=mcRoom(), st=mcRS(); return (r.objs||[]).filter((o,i)=>!st.gone[i]&&!(o.show&&!o.show())&&!(o.hide&&o.hide())); }
+const MC_WALKER_AWAY=75; // seconds: after a walker/chaser fight (win, spare or flee) they stay hidden at least this long, and only come back when you re-enter the room after the timer
+function mcAwayActive(st,i){ return !!(st&&st.away&&st.away[i]!=null); } // stays hidden until mcEnterRoom clears an expired timer
+function mcClearExpiredAway(){ const st=typeof mcRS==='function'&&MCS?mcRS():null; if(!st||!st.away) return; const t=MCS.time||0; for(const k of Object.keys(st.away)){ if(st.away[k]<=t) delete st.away[k]; } }
+function mcObjs(){ const r=mcRoom(), st=mcRS(); return (r.objs||[]).filter((o,i)=>!st.gone[i]&&!mcAwayActive(st,i)&&!(o.show&&!o.show())&&!(o.hide&&o.hide())); }
 function mcFlag(f){ return !!(MCS&&MCS.flags[f]); }
 function mcSet(f,v=true){ MCS.flags[f]=v; }
 function mcToast(msg,t=2.2){ MCS.toast={msg,t}; }
@@ -2539,7 +2542,7 @@ function mcContinue(s){ MCS=Object.assign(mcNew(),s); MCS.diff=diffOk(MCS.diff);
     if(typeof doomPlace==='function') doomPlace(); }
   if(MCS.flags.boss_abomb&&!P.keys.includes('mc_stick')){ P.keys.push('mc_stick'); MCS.flags.got_stick=true; } mcEnterRoom(MCS.ch,MCS.room,null); P.x=s.x||MCS.ex; P.y=s.y||MCS.ey; mcToast('* Welcome back, The One.'); }
 // ---------- rooms ----------
-function mcEnterRoom(ch,room,from){ const nc=ch!==MCS.ch; MCS.ch=ch; MCS.room=room; MC_RC=null; const r=mcRoom(); { const st=mcRS(); if(from&&!r.side&&!st.solved&&st.blocks.length){ st.blocks=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='B') st.blocks.push([x,y]); })); } }   // stuck blocks reset when you leave and come back
+function mcEnterRoom(ch,room,from){ const nc=ch!==MCS.ch; MCS.ch=ch; MCS.room=room; MC_RC=null; const r=mcRoom(); mcClearExpiredAway(); { const st=mcRS(); if(from&&!r.side&&!st.solved&&st.blocks.length){ st.blocks=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='B') st.blocks.push([x,y]); })); } }   // stuck blocks reset when you leave and come back
   if(from==='w'){ P.x=392; P.y=clamp(P.y,24,228); } else if(from==='e'){ P.x=8; P.y=clamp(P.y,24,228); }
   else if(from==='n'){ P.y=220; P.x=clamp(P.x,24,376); } else if(from==='s'){ P.y=24; P.x=clamp(P.x,24,376); }
   else if(from&&from.x!==undefined){ P.x=from.x; P.y=from.y; }
@@ -2615,6 +2618,7 @@ function mcUpdate(dt){
     if(!/[1-4]/.test(t)) MCS.lastPad=null; }
   // objects
   for(const o of mcObjs()){ const d=Math.hypot(o.x-P.x,o.y-P.y);
+    if(o.wait>0){ o.wait-=dt; continue; }
     if(o.touch&&d<(o.rad||14)){ if(typeof pickBlockedNear==='function'&&pickBlockedNear(o.x,o.y,(o.rad||14)+22,[P.x,P.y])) continue; o.touch(o); if(state!=='mc') return; }
     if(o.k==='chaser') mcChaser(o,dt);
     if(o.k==='walker') mcWalker(o,dt); }
@@ -2658,8 +2662,14 @@ function mcChaser(o,dt){ if(o.wait>0){ o.wait-=dt; return; } const a=Math.atan2(
 // ---------- battles ----------
 function mcFight(cfg,o){ MCS.fightObj=o||null; startBattle(cfg,null); }
 function mcBattleEnd(k,cfg){ const o=MCS&&MCS.fightObj; MCS.fightObj=null;
-  if(o&&k!=='flee'){ const r=mcRoom(), i=(r.objs||[]).indexOf(o); if(i>=0) mcRS().gone[i]=true; o.dead=true; }
-  if(o&&k==='flee'&&(o.k==='walker'||o.k==='chaser')){ o.x=o.x0!==undefined?o.x0:o.x; o.wait=2; if(o.k==='chaser'){ P.x=MCS.ex; P.y=MCS.ey; } }
+  if(o&&(o.k==='walker'||o.k==='chaser')){
+    const r=mcRoom(), i=(r.objs||[]).indexOf(o);
+    if(i>=0){ const st=mcRS(); st.away=st.away||{}; st.away[i]=(MCS.time||0)+MC_WALKER_AWAY; if(st.gone) delete st.gone[i]; }
+    o.dead=false; if(o.x0!==undefined) o.x=o.x0;
+    if(k==='flee'&&o.k==='chaser'){ P.x=MCS.ex; P.y=MCS.ey; }
+    encGrace=Math.max(encGrace||0,1.5);
+  }else if(o&&k!=='flee'){ const r=mcRoom(), i=(r.objs||[]).indexOf(o); if(i>=0) mcRS().gone[i]=true; o.dead=true; }
+  if(o&&k==='flee'&&o.k!=='walker'&&o.k!=='chaser'){ o.x=o.x0!==undefined?o.x0:o.x; o.wait=2; }
   if(cfg.mcBoss&&(k!=='flee'||cfg.noKill)){ B=null; state='mc'; encGrace=2; const f=cfg.mcBoss; mcSet(f,k); mcSave(); if(cfg.onEnd) cfg.onEnd(k); return true; }
   return false; }
 function mcRespawn(){ if(MCS.lab){ labRespawnFight(); return; } P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null; state='mc'; mcEnterRoom(MCS.ch,MCS.room,{x:MCS.ex,y:MCS.ey}); encGrace=2; mcToast('* You get back up. (Back at the room entrance.)'); }
@@ -17815,6 +17825,7 @@ if(typeof window!=='undefined') window.__F79={
   }
 
   if(typeof window!=='undefined') window.__PWA59={ open:pwaOpen, collect:pwaCollect, apply:pwaApply, code:pwaCode, fromCode:pwaFromCode, register:pwaRegister, btn:BTN };
+  window.__pwaOpen=pwaOpen; window.__pwaBtn=BTN;
 })();
 
 // ======================= v60: device-aware DOWNLOAD + Android INSTALL =======================
@@ -20241,12 +20252,685 @@ window.__F65={
   };
 })();
 
+/* v67 — GLITCH REALM (the third world / "third game"), part 1.
+   A new world-select entry. Does NOT overwrite Multiverse Chaos ch3
+   (Underwater). The Ch2 peak machine still travels to Underwater.
+   Unlock: beat TRUE FORM GALAMETY (gala_true) or the GR unlock key.
+   Part 1: Heroes Enterprises intro + HQ + Glitch Outskirts.
+   Later: more areas, ANTIOANE THE FIRST, locked THE GLITCH CORE
+   (Alejandro will design the final area). */
+(function(){
+  const GR_KEY='worlds_glitch_unlocked';
+  const GR_SAVE='worlds_gr_v1';
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  let GRS=null;
+
+  function grUnlocked(){
+    try{ if(localStorage.getItem(GR_KEY)==='1') return true; }catch(e){}
+    try{
+      if(typeof MCS!=='undefined'&&MCS&&MCS.flags&&MCS.flags.gala_true) return true;
+      if(typeof mcReadSlot==='function'){
+        for(let i=0;i<3;i++){ const s=mcReadSlot(i); if(s&&s.flags&&s.flags.gala_true) return true; }
+      }
+    }catch(e){}
+    return false;
+  }
+  function grUnlock(){ try{ localStorage.setItem(GR_KEY,'1'); }catch(e){} }
+
+  function grNew(){ return {room:0,flags:{},rs:{},time:0,v:1,ex:80,ey:140}; }
+  function grFlag(k){ return !!(GRS&&GRS.flags[k]); }
+  function grSet(k,v=true){ GRS.flags[k]=v; }
+  function grSave(){
+    if(!GRS||!P) return;
+    try{ localStorage.setItem(GR_SAVE, JSON.stringify({...GRS,cut:null,toast:null,x:P.x,y:P.y,P:{hp:P.hp,max:P.max,lv:P.lv,exp:P.exp,kills:P.kills,spares:P.spares,gold:P.gold,inv:P.inv&&P.inv.slice(),keys:P.keys&&P.keys.slice()}})); }catch(e){}
+  }
+  function grLoad(){
+    try{ const s=JSON.parse(localStorage.getItem(GR_SAVE)||'null'); return s; }catch(e){ return null; }
+  }
+
+  /* ---------- rooms (25 x 15) ---------- */
+  const GR_ROOMS=[
+    {name:'HEROES ENTERPRISES HQ', banner:true, start:[80,140], e:1, map:[
+      "#########################",
+      "#.......................#",
+      "#..######.....######....#",
+      "#..#....#.....#....#....#",
+      "#..#....#.....#....#....#",
+      "#..######.....######....#",
+      "#.......................#",
+      "#........................",
+      "#..........###...........",
+      "#..........#.#...........",
+      "#..........###...........",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#########################"],
+      objs:[
+        {k:'agent',x:200,y:148,trad:22,talk:()=>say(grFlag('got_tracker')?[
+          '* AGENT: The DNA tracker is locked. Follow the signal east.',
+          '* AGENT: ULTRA THREAT LEVEL. Be careful out there, Knight.'
+        ]:[
+          '* AGENT: You are The Knight, right? Good. This is an ULTRA THREAT LEVEL mission.',
+          '* AGENT: Track GALAMETY. The DNA tracker is on the desk. Pick it up.'
+        ])},
+        {k:'desk',x:200,y:152-24,trad:20,talk:()=>{
+          if(grFlag('got_tracker')) say(['* The desk is clear. You already have the DNA TRACKER.','* The little screen still says: TRACKING: VOID']);
+          else { grSet('got_tracker'); grSave(); say(['* You pick up the DNA TRACKER. It is cold and slightly glitchy.','* It boots... DNA lock... "GALAMETY"?','* ...wait. The name on the screen is VOID.','* It tracked VOID, Galamety\'s brother, by accident.']); }
+        }},
+        {k:'screen',x:280,y:72,trad:20,talk:()=>say(['* A wall screen flashes:','* HEROES ENTERPRISES','* MISSION: TRACK GALAMETY','* THREAT: ULTRA','* The photo next to the name keeps flickering. It does not look quite right.'])},
+        {k:'note',x:56,y:100,trad:20,talk:()=>say([
+          '* HEROES ENTERPRISES FIELD NOTE: THE OBSERVERS.',
+          '* They are said to be the strongest things in the universe.',
+          '* They hide from The One, because he is the chosen one.',
+          '* They spread the GLITCH VIRUS by playing hide and seek.',
+          '* People who wanted powers and get found just glitch and fade away.',
+          '* Someone as strong-willed as The One or VOID gets the virus... and becomes unstoppable.'
+        ])}
+      ]},
+    {name:'GLITCH OUTSKIRTS', banner:true, start:[24,124], w:0, e:null, seq:[1,2,3], map:[
+      "#########################",
+      "#**.................***.#",
+      "#*...1...............**.#",
+      "#.......................#",
+      "#........~~~............#",
+      "#....................2..#",
+      "##########GGG############",
+      "#.......................#",
+      "#...~~~..........3......#",
+      "#.......................#",
+      "#**.....................#",
+      "#***................***.#",
+      "#.......................#",
+      "#.......................#",
+      "#########################"],
+      objs:[
+        {k:'walker',x:240,y:56,x0:160,x1:300,sp:28,en:'zombieant',trad:16},
+        {k:'sign',x:360,y:124,trad:22,talk:()=>say([
+          '* The DNA tracker beeps hard toward the east.',
+          '* A glitchy sign flickers: the signal continues into a darker spore field...',
+          '* (More of GLITCH REALM is coming soon. The final area is not open yet.)'
+        ])},
+        {k:'note',x:120,y:200,trad:20,talk:()=>say([
+          '* A torn note lies in the static.',
+          '* "Do not play hide and seek with the eyes in the dark."',
+          '* "If they find you and you only wanted power, you fade."',
+          '* "If you are strong-willed, like The One or Void, the Glitch Virus stays. You do not stop."'
+        ])},
+        {k:'obs',x:48,y:36,trad:36,hide:0},
+        {k:'obs',x:344,y:36,trad:36,hide:0},
+        {k:'obs',x:56,y:180,trad:36,hide:0}
+      ]}
+  ];
+
+  function grRoom(){ return GR_ROOMS[GRS.room]; }
+  function grRS(){ const k='r'+GRS.room; return GRS.rs[k]||(GRS.rs[k]={solved:false,seq:0,gone:{}}); }
+  function grTile(tx,ty){
+    const m=grRoom().map; if(ty<0||ty>=15||tx<0||tx>=25) return '#'; return m[ty][tx];
+  }
+  function grSolid(tx,ty){
+    const c=grTile(tx,ty), st=grRS();
+    if(c==='#') return true;
+    if(c==='G'&&!st.solved) return true;
+    return false;
+  }
+  function grBlocked(x,y){
+    if(typeof adminNcOn==='function'&&adminNcOn()) return false;
+    const x0=Math.floor((x-6)/16), x1=Math.floor((x+5)/16), y0=Math.floor((y-5)/16), y1=Math.floor((y+1)/16);
+    for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++) if(grSolid(tx,ty)) return true;
+    return false;
+  }
+
+  const OBS_LINE='jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3';
+  function grObsTalk(o){
+    if(o) o.hide=Math.max(o.hide||0,0.4);
+    say([
+      '* An Observer peeks out... then flinches. It will not play hide and seek with The One.',
+      '* '+OBS_LINE,
+      '* It ducks back into the dark.'
+    ]);
+  }
+  function grDrawObs(o){
+    const hide=Math.max(0,Math.min(1,o.hide||0));
+    const sc=1-hide*0.7;
+    if(sc<0.18) return;
+    const cx=Math.round(o.x), cy=Math.round(o.y+hide*14);
+    const t=(typeof T==='number'?T:0);
+    /* black blob / spike body */
+    g.fillStyle='#000';
+    g.beginPath();
+    g.moveTo(cx, cy-Math.round(16*sc));
+    g.lineTo(cx+Math.round(11*sc), cy-Math.round(6*sc));
+    g.lineTo(cx+Math.round(9*sc), cy+Math.round(8*sc));
+    g.lineTo(cx-Math.round(9*sc), cy+Math.round(8*sc));
+    g.lineTo(cx-Math.round(11*sc), cy-Math.round(6*sc));
+    g.closePath(); g.fill();
+    /* extra spikes */
+    g.fillRect(cx-2, cy-Math.round(20*sc), 4, Math.round(8*sc));
+    g.fillRect(cx+Math.round(8*sc), cy-Math.round(2*sc), Math.round(6*sc), 3);
+    g.fillRect(cx-Math.round(14*sc), cy-Math.round(2*sc), Math.round(6*sc), 3);
+    /* scribbly rainbow outline: red / yellow / green / blue */
+    const oc=['#ff3040','#ffe040','#40e060','#40a0ff'];
+    const pts=[
+      [cx, cy-Math.round(16*sc)],
+      [cx+Math.round(11*sc), cy-Math.round(6*sc)],
+      [cx+Math.round(9*sc), cy+Math.round(8*sc)],
+      [cx-Math.round(9*sc), cy+Math.round(8*sc)],
+      [cx-Math.round(11*sc), cy-Math.round(6*sc)]
+    ];
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i], b=pts[(i+1)%pts.length];
+      g.strokeStyle=oc[i%oc.length]; g.lineWidth=1.5;
+      g.beginPath();
+      g.moveTo(a[0],a[1]);
+      const mx=(a[0]+b[0])/2+(Math.sin(t*6+i)*2), my=(a[1]+b[1])/2+(Math.cos(t*5+i)*2);
+      g.lineTo(mx,my); g.lineTo(b[0],b[1]); g.stroke();
+    }
+    /* big white slit eye */
+    const ew=Math.round(10*sc), eh=Math.max(2,Math.round(4*sc));
+    g.fillStyle='#fff';
+    g.fillRect(cx-Math.floor(ew/2), cy-Math.round(6*sc)-Math.floor(eh/2), ew, eh);
+    g.fillStyle='#000';
+    g.fillRect(cx-1, cy-Math.round(6*sc)-Math.floor(eh/2), 2, eh);
+  }
+
+  /* ---------- intro cine ---------- */
+  function grDrawIntro(stage){
+    const t=(typeof T==='number'?T:0);
+    g.fillStyle='#05060c'; g.fillRect(0,0,VW,VH);
+    /* desk / office gloom */
+    g.fillStyle='#10121a'; g.fillRect(0,160,VW,80);
+    if(stage===0){
+      /* ringing call */
+      g.fillStyle='#0c1020'; g.fillRect(130,50,140,80);
+      g.fillStyle='#1a2040'; g.fillRect(136,56,128,52);
+      txt('INCOMING CALL',200,64,'#9ef',10,'center');
+      txt('HEROES ENTERPRISES',200,80,'#ffe14a',10,'center');
+      if(Math.floor(t*4)%2){ g.fillStyle='#40e060'; g.fillRect(190,100,20,8); }
+      if(typeof sprite==='function'&&IMG.knight) sprite('knight',0,0,200,190,1);
+    }else if(stage===1){
+      txt('HEROES ENTERPRISES',200,36,'#ffe14a',12,'center');
+      txt('ULTRA THREAT LEVEL',200,56,'#ff4040',12,'center');
+      /* briefing silhouette */
+      g.fillStyle='#000'; g.fillRect(170,80,60,70);
+      for(let i=0;i<6;i++){ g.fillStyle=COLS[i]; g.fillRect(172+i*9,80,2,70); }
+      if(IMG.knight) sprite('knight',0,0,200,200,1);
+    }else if(stage===2){
+      /* DNA tracker handoff */
+      g.fillStyle='#1a1a22'; g.fillRect(170,90,60,40);
+      g.fillStyle='#0a0a10'; g.fillRect(176,96,48,24);
+      g.fillStyle=COLS[(t*8|0)%COLS.length]; g.fillRect(188,104,24,8);
+      txt('DNA TRACKER',200,70,'#9ef',10,'center');
+      if(IMG.knight) sprite('knight',0,2,140,200,1);
+      /* agent blocky */
+      g.fillStyle='#203050'; g.fillRect(250,150,20,40); g.fillStyle='#f0d0a0'; g.fillRect(254,140,12,12);
+    }else{
+      /* tracker locked onto VOID */
+      g.fillStyle='#0a0614'; g.fillRect(0,0,VW,VH);
+      g.fillStyle='#1a1a22'; g.fillRect(150,70,100,70);
+      g.fillStyle='#08041a'; g.fillRect(156,76,88,50);
+      txt('DNA LOCK',200,58,'#f66',10,'center');
+      txt('VOID',200,100,'#c8f',16,'center');
+      if(typeof window.__G66==='object'&&__G66.drawEnd){
+        /* tiny void-like figure under the screen */
+      }
+      g.fillStyle='#000'; g.fillRect(186,160,28,36);
+      ['#ff3040','#ffe040','#40e060','#40a0ff'].forEach((c,i)=>{ g.fillStyle=c; g.fillRect(185,160+i*9,1,9); g.fillRect(214,160+i*9,1,9); });
+    }
+  }
+
+  function grStartIntro(){
+    GRS.cut={list:[
+      {draw:()=>grDrawIntro(0), lines:[
+        '* Your device rings. INCOMING CALL: HEROES ENTERPRISES.',
+        '* A calm voice: Knight. We need you. Now.'
+      ]},
+      {draw:()=>grDrawIntro(1), lines:[
+        '* HEROES ENTERPRISES: This is an ULTRA THREAT LEVEL mission.',
+        '* Target: GALAMETY. He is missing. The last signal was a void portal.',
+        '* You are the Knight they called. This is your mission.'
+      ]},
+      {draw:()=>grDrawIntro(2), lines:[
+        '* They slide a small device across the desk. A DNA TRACKER.',
+        '* HEROES ENTERPRISES: This will lock onto Galamety\'s DNA. Follow it.'
+      ]},
+      {draw:()=>grDrawIntro(3), lines:[
+        '* The tracker boots. DNA lock... searching...',
+        '* It beeps. The name on the screen is VOID.',
+        '* HEROES ENTERPRISES: ...that can\'t be right. It should be Galamety.',
+        '* The tracker accidentally locked onto VOID, Galamety\'s brother.',
+        '* The signal is already pulling you east, into a glitched place.'
+      ]}
+    ],i:-1,then:()=>{ grSet('intro_done'); grSet('got_tracker'); GRS.room=0; P.x=80; P.y=140; grSave(); }};
+    grCutNext();
+  }
+  function grCutNext(){
+    const c=GRS.cut; if(!c) return;
+    c.i++;
+    if(c.i>=c.list.length){ const th=c.then; GRS.cut=null; if(th) th(); return; }
+    say(c.list[c.i].lines,()=>grCutNext());
+  }
+
+  /* ---------- enter / leave ---------- */
+  function grEnsureP(){
+    if(P&&P.max>=20&&P.hp>0){ /* keep current knight */ }
+    else if(typeof mcBaseP==='function'){ mcBaseP(); P.lv=6; P.max=40; P.hp=40; }
+    if(P.hp>P.max) P.hp=P.max;
+  }
+  function grEnterRoom(i,from){
+    GRS.room=i; const r=grRoom();
+    if(from==='w'){ P.x=392; } else if(from==='e'){ P.x=8; }
+    else if(r.start){ P.x=r.start[0]; P.y=r.start[1]; }
+    GRS.ex=P.x; GRS.ey=P.y;
+    if(r.banner) GRS.banner=2.0;
+    dialog=null;
+  }
+  function grStart(opts){
+    grUnlock();
+    const saved=(opts&&opts.fresh)?null:grLoad();
+    GRS=saved&&saved.v?saved:grNew();
+    grEnsureP();
+    if(saved&&saved.P){ /* don't overwrite a mid-session knight; apply if P looks default? keep P */ }
+    if(saved&&saved.x){ P.x=saved.x; P.y=saved.y; }
+    D=null; B=null; MENU=null; ENC=null;
+    state='gr';
+    if(opts&&opts.skipIntro){ grSet('intro_done'); grSet('got_tracker'); }
+    if(!grFlag('intro_done')) grStartIntro();
+    else if(saved&&saved.x){ /* already placed */ }
+    else grEnterRoom(GRS.room||0);
+  }
+  function grLeave(){
+    grSave();
+    GRS=null;
+    openWorlds();
+  }
+  function grRespawn(){
+    P.hp=P.max; B=null; MENU=null; dialog=null; ENC=null; state='gr';
+    if(GRS){ P.x=GRS.ex||80; P.y=GRS.ey||140; }
+  }
+
+  /* ---------- update / draw ---------- */
+  function grUpdate(dt){
+    if(!GRS) return;
+    GRS.time=(GRS.time||0)+dt;
+    if(GRS.banner){ GRS.banner-=dt; if(GRS.banner<=0) GRS.banner=0; }
+    if(dialog){ updateDialog(dt); return; }
+    if(GRS.cut) return;
+    if(MENU){ updateMenu(); return; }
+    if(pressed.b||pressed.inv){
+      grSave();
+      say(['* Save complete. Return to the world select? (Talk to the door, or press Z again from the menu later.)','* (Press X again in a moment... for now you stay in GLITCH REALM.)','* Tip: walk to the HQ west wall or open the world select from the title later.'],()=>{});
+      /* X = save + confirm leave */
+      GRS._leaveAsk=true;
+      return;
+    }
+    if(GRS._leaveAsk){ GRS._leaveAsk=false; }
+
+    const r=grRoom();
+    let dx=(held.right?1:0)-(held.left?1:0), dy=(held.down?1:0)-(held.up?1:0);
+    const sp=80;
+    if(dx||dy){
+      if(dx&&dy){ dx*=0.7071; dy*=0.7071; }
+      P.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?2:1):(dy>0?0:3);
+      const nx=P.x+dx*sp*dt, ny=P.y+dy*sp*dt;
+      if(!grBlocked(nx,P.y)) P.x=nx;
+      if(!grBlocked(P.x,ny)) P.y=ny;
+      P.anim=(P.anim||0)+dt*8; P.frame=Math.floor(P.anim)%4;
+    }else P.frame=0;
+    P.y=clamp(P.y,8,236);
+
+    /* pad puzzle in outskirts */
+    if(r.seq){
+      const st=grRS();
+      if(!st.solved){
+        const t=grTile(Math.floor(P.x/16),Math.floor((P.y-3)/16));
+        if(/[1-3]/.test(t)&&GRS.lastPad!==t){
+          GRS.lastPad=t;
+          const want=String(r.seq[st.seq]);
+          if(t===want){ st.seq++; SFX&&SFX.ok&&SFX.ok(); if(st.seq>=r.seq.length){ st.solved=true; grSet('gate_open'); say(['* The glitch gate flickers and comes apart.','* The DNA tracker beeps toward the east.']); } }
+          else { st.seq=0; if(SFX&&SFX.hurt) SFX.hurt(); }
+        }
+      }
+    }
+
+    /* exits */
+    if(P.x<3){ const to=r.w; if(typeof to==='number'&&to>=0){ grEnterRoom(to,'w'); grSave(); return; } P.x=3; }
+    if(P.x>397){ const to=r.e; if(typeof to==='number'&&to>=0){ if(r===GR_ROOMS[0]&&!grFlag('got_tracker')){ P.x=397; say(['* The agent calls: Take the DNA TRACKER from the desk first!']); return; } grEnterRoom(to,'e'); grSave(); return; } P.x=397; }
+
+    /* Observers peek from the dark, then duck away as The One gets close. */
+    (r.objs||[]).forEach(o=>{
+      if(o.k!=='obs') return;
+      const d=Math.hypot(o.x-P.x,o.y-P.y);
+      const tgt=d<80?1:0;
+      o.hide=(o.hide||0)+(tgt-(o.hide||0))*Math.min(1,dt*3.5);
+      if(!o.talk) o.talk=()=>grObsTalk(o);
+    });
+
+    /* talk */
+    if(pressed.a){
+      const o=grNear();
+      if(o&&o.k==='obs'){ grObsTalk(o); return; }
+      if(o&&o.talk){ o.talk(); return; }
+    }
+
+    /* walkers */
+    const st=grRS();
+    (r.objs||[]).forEach((o,i)=>{
+      if(o.k!=='walker'||o.dead||st.gone[i]) return;
+      o.dir=o.dir||1;
+      o.x+=(o.dir)*(o.sp||24)*dt;
+      if(o.x>o.x1) o.dir=-1;
+      if(o.x<o.x0) o.dir=1;
+      if(Math.hypot(o.x-P.x,o.y-P.y)<(o.trad||16) && !(typeof adminNcOn==='function'&&adminNcOn())){
+        if(!st.gone[i]&&!o.dead) grFight(o,i);
+      }
+    });
+
+    /* ADMIN button visibility */
+    if(typeof ADMIN_NC!=='undefined'&&ADMIN_NC&&ADMIN_NC.btn){
+      const show=state==='gr'&&!GRS.cut&&!dialog;
+      ADMIN_NC.btn.style.display=show?'flex':'none';
+    }
+  }
+
+  function grNear(){
+    const r=grRoom();
+    let best=null,bd=1e9;
+    (r.objs||[]).forEach(o=>{
+      if(!o.talk) return;
+      const d=Math.hypot((o.x||0)-P.x,(o.y||0)-P.y);
+      if(d<(o.trad||20)&&d<bd){ bd=d; best=o; }
+    });
+    return best;
+  }
+
+  function grFight(o,i){
+    const st=grRS();
+    let cfg;
+    try{ cfg=typeof pickEnemy==='function'?pickEnemy(['zombieant'],6,'zombieant'):null; }catch(e){ cfg=null; }
+    if(!cfg){ cfg={id:'zombieant',name:'ZOMBIE SPORE ANT',hp:40,atk:4,sheet:'en_zombieant',pattern:'za_spores',attacks:['za_spores','za_lash','za_mind'],spareAfter:3,gold:20,intro:'* A ZOMBIE SPORE ANT blocks the glitchy path!'}; }
+    cfg={...cfg, mc:false};
+    const idx=i;
+    const ent={k:'gr'+idx};
+    startBattle(cfg,ent);
+    retState='gr';
+    const _leave=typeof leaveBattle==='function'?null:null;
+    /* mark gone on win/spare via wrap once */
+    GRS._pendingWalker=idx;
+  }
+
+  function grDrawTiles(){
+    const r=grRoom(), st=grRS();
+    for(let y=0;y<15;y++){
+      for(let x=0;x<25;x++){
+        const c=r.map[y][x], X=x*16, Y=y*16;
+        if(r===GR_ROOMS[0]){
+          /* HQ: dark office */
+          if(c==='#'){ g.fillStyle='#1a1e2a'; g.fillRect(X,Y,16,16); g.fillStyle='#2a3148'; g.fillRect(X,Y,16,2); }
+          else { g.fillStyle='#12141c'; g.fillRect(X,Y,16,16); g.fillStyle='#1a1c28'; if((x+y)%2) g.fillRect(X,Y,16,16); }
+        }else{
+          if(c==='#'){ g.fillStyle='#0a0812'; g.fillRect(X,Y,16,16); g.fillStyle=COLS[(x+y)%COLS.length]; g.fillRect(X+7,Y+7,2,2); }
+          else if(c==='G'&&!st.solved){ g.fillStyle='#201028'; g.fillRect(X,Y,16,16); g.fillStyle=COLS[(x+Math.floor(T*6))%COLS.length]; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+          else if(c==='G'&&st.solved){ g.fillStyle='#101018'; g.fillRect(X,Y,16,16); }
+          else if(c==='*'){ g.fillStyle='#14101c'; g.fillRect(X,Y,16,16); if(((x*3+y*5+Math.floor(T*8))%7)===0){ g.fillStyle=COLS[(x+y)%COLS.length]; g.fillRect(X+((x*5)%13),Y+((y*3)%13),2,2); } }
+          else if(c==='~'){ g.fillStyle='#1a2410'; g.fillRect(X,Y,16,16); g.fillStyle='#5a8040'; g.fillRect(X+3,Y+6,10,4); }
+          else if(/[1-3]/.test(c)){
+            g.fillStyle='#161018'; g.fillRect(X,Y,16,16);
+            const on=st.seq>=r.seq.indexOf(+c);
+            g.fillStyle=on?COLS[+c-1]:'#3a3040';
+            g.fillRect(X+3,Y+3,10,10);
+            txt(c,X+8,Y+4,on?'#fff':'#888',8,'center');
+          }else { g.fillStyle='#101018'; g.fillRect(X,Y,16,16); g.fillStyle='#181820'; if((x+y)%3===0) g.fillRect(X,Y,16,16); }
+        }
+      }
+    }
+  }
+
+  function grDraw(){
+    if(!GRS) return;
+    if(GRS.cut){
+      const s=GRS.cut.list[Math.max(0,GRS.cut.i)];
+      if(s&&s.draw) s.draw(); else { g.fillStyle='#000'; g.fillRect(0,0,VW,VH); }
+      if(typeof drawDialog==='function') drawDialog(12,166,376,66,null);
+      return;
+    }
+    const r=grRoom();
+    /* sky / backdrop */
+    if(r===GR_ROOMS[0]){ g.fillStyle='#0c0e16'; g.fillRect(0,0,VW,VH); }
+    else { g.fillStyle='#080610'; g.fillRect(0,0,VW,VH); }
+    grDrawTiles();
+    /* HQ decorations */
+    if(r===GR_ROOMS[0]){
+      txt('HEROES', 88, 42, '#ffe14a', 8, 'center');
+      txt('ENT.', 88, 52, '#ffe14a', 8, 'center');
+      txt('ULTRA', 280, 42, '#ff4040', 8, 'center');
+      txt('THREAT', 280, 52, '#ff4040', 8, 'center');
+      /* screen flicker */
+      g.fillStyle=Math.floor(T*4)%2?'#203060':'#152040';
+      g.fillRect(232,40,80,48);
+    }
+    /* objs */
+    const st=grRS();
+    (r.objs||[]).forEach((o,i)=>{
+      if(o.k==='walker'&&(o.dead||st.gone[i])) return;
+      if(o.k==='agent'){
+        g.fillStyle='#203050'; g.fillRect(o.x-6,o.y-16,12,16);
+        g.fillStyle='#f0d0a0'; g.fillRect(o.x-4,o.y-24,8,8);
+        g.fillStyle='#ffe14a'; g.fillRect(o.x-5,o.y-8,10,3);
+      }else if(o.k==='desk'){
+        g.fillStyle='#2a2418'; g.fillRect(o.x-14,o.y-6,28,10);
+        if(!grFlag('got_tracker')){ g.fillStyle='#1a1a22'; g.fillRect(o.x-6,o.y-10,12,6); g.fillStyle='#40e060'; g.fillRect(o.x-3,o.y-8,6,3); }
+      }else if(o.k==='screen'){ /* drawn in tiles */ }
+      else if(o.k==='sign'||o.k==='note'){
+        g.fillStyle='#2a2030'; g.fillRect(o.x-8,o.y-18,16,18);
+        g.fillStyle=COLS[Math.floor(T*6)%COLS.length]; g.fillRect(o.x-6,o.y-16,12,10);
+        if(o.k==='note'){ g.fillStyle='#e8dcc0'; g.fillRect(o.x-5,o.y-14,10,8); g.fillStyle='#2a2030'; g.fillRect(o.x-3,o.y-11,6,1); }
+      }else if(o.k==='obs'){ grDrawObs(o);
+      }else if(o.k==='walker'){
+        /* zombie spore ant, gore-free: ant + mushroom stalk */
+        const x=Math.round(o.x), y=Math.round(o.y);
+        g.fillStyle='#3a3020'; g.fillRect(x-7,y-6,14,8);
+        g.fillStyle='#6a5030'; g.fillRect(x-8,y-4,3,3); g.fillRect(x+5,y-4,3,3);
+        g.fillStyle='#c8b878'; g.fillRect(x-2,y-14,4,10);
+        g.fillStyle='#8a6a30'; g.fillRect(x-6,y-18,12,6);
+        g.fillStyle='#d6c48c'; g.fillRect(x-5,y-17,3,2);
+      }
+    });
+    /* knight */
+    if(typeof hopDrawKnight==='function') hopDrawKnight(P.x,P.y);
+    else if(typeof sprite==='function') sprite('knight',P.frame||0,P.dir||0,P.x,P.y);
+    /* HUD */
+    g.fillStyle='rgba(0,0,0,.7)'; g.fillRect(4,4,160,22);
+    txt(r.name,8,6,'#c8f',8);
+    if(grFlag('got_tracker')){
+      g.fillStyle='rgba(0,0,0,.75)'; g.fillRect(VW-130,4,126,26);
+      txt('DNA TRACKER', VW-67, 6, '#9ef', 8, 'center');
+      txt('TRACKING: VOID', VW-67, 16, '#f86', 8, 'center');
+    }
+    if(GRS.banner>0){
+      g.fillStyle='rgba(0,0,0,.7)'; g.fillRect(0,90,VW,28);
+      txt(r.name,200,96,'#ffe14a',12,'center');
+    }
+    if(typeof adminNcOn==='function'&&adminNcOn()&&typeof adminNcDraw==='function') adminNcDraw();
+    else if(typeof ADMIN_NC!=='undefined'&&ADMIN_NC&&ADMIN_NC.t>0){
+      txt('ADMIN NOCLIP  '+ADMIN_NC.t.toFixed(1)+'s',200,5,'#ffb0b0',8,'center');
+    }
+    if(typeof drawDialog==='function') drawDialog(12,166,376,66,null);
+    if(typeof drawMenu==='function') drawMenu();
+    txt(IS_TOUCH?'tap to walk / talk':'ARROWS move  Z talk  X save',200,228,'#889',6,'center');
+  }
+
+  /* ---------- world select: 3 cards ---------- */
+  const NEW_CARDS=[[10,40,122,150],[139,40,122,150],[268,40,122,150]];
+  function grInstallWorlds(){
+    if(typeof CARDS!=='undefined'){ CARDS.splice(0,CARDS.length,...NEW_CARDS); }
+    const _choose=chooseWorld;
+    chooseWorld=function(i){
+      if(i===2){
+        if(!grUnlocked()){ WS.msg='Beat TRUE FORM GALAMETY in Chapter 2 to unlock!'; WS.mt=2.4; if(typeof beep==='function') beep(160,0.15,'square',0.06); return; }
+        if(SFX&&SFX.ok) SFX.ok();
+        grStart();
+        return;
+      }
+      return _choose(i);
+    };
+    updateWorlds=function(dt){
+      WS.mt=Math.max(0,WS.mt-dt);
+      const btn=(typeof window.__pwaBtn!=='undefined'&&window.__pwaBtn)||[286,6,108,18];
+      const t=typeof LASTTAP!=='undefined'&&LASTTAP&&performance.now()-LASTTAP.t<200?LASTTAP:null;
+      if(t&&t.x>=btn[0]&&t.y>=btn[1]&&t.x<btn[0]+btn[2]&&t.y<btn[1]+btn[3]&&typeof window.__pwaOpen==='function'){
+        LASTTAP=null; window.__pwaOpen(); return;
+      }
+      if(pressed.left){ WS.sel=(WS.sel+CARDS.length-1)%CARDS.length; SFX.sel(); }
+      if(pressed.right){ WS.sel=(WS.sel+1)%CARDS.length; SFX.sel(); }
+      if(pressed.b){ state='title'; return; }
+      if(pressed.a){
+        if(t){ LASTTAP=null; const hit=CARDS.findIndex(([x,y,w,h])=>t.x>=x&&t.x<x+w&&t.y>=y&&t.y<y+h); if(hit<0) return; WS.sel=hit; }
+        chooseWorld(WS.sel);
+      }
+    };
+    const _dw=drawWorlds;
+    drawWorlds=function(){
+      drawStars();
+      txt('CHOOSE A WORLD',160,8,'#fff',12,'center');
+      const unl=typeof mcUnlocked==='function'?mcUnlocked():true;
+      const grU=grUnlocked();
+      const labels=[
+        {title:'LEAFY GREEN WORLD', sub: (typeof stones==='number'&&stones)?('Leaves: '+stones+'/8'):'PLAY', col:'#bfe86a', lock:false},
+        {title:'MULTIVERSE CHAOS', sub: unl?'PLAY':'LOCKED', col: unl?'#c8f':'#888', lock:!unl},
+        {title:'GLITCH REALM', sub: grU?'PLAY':'LOCKED', col: grU?'#f8a':'#888', lock:!grU}
+      ];
+      for(let i=0;i<3;i++){
+        const [x,y,w,h]=CARDS[i], L=labels[i], on=WS.sel===i;
+        g.fillStyle=on?'#ff0':'#555'; g.fillRect(x-2,y-2,w+4,h+4);
+        g.fillStyle=L.lock?'#1a1a1e':'#100818'; g.fillRect(x,y,w,h);
+        if(i===0){
+          if(IMG.leafy_title) g.drawImage(IMG.leafy_title, x+w/2-36, y+8, 72, 90);
+        }else if(i===1){
+          if(typeof drawPortal==='function') drawPortal(x+w/2, y+66, 18, L.lock);
+        }else{
+          /* glitch card art: static + a tracker */
+          for(let k=0;k<18;k++){ g.fillStyle=COLS[k%COLS.length]; g.fillRect(x+6+(k*17)%(w-12), y+10+(k*11)%90, 2, 2); }
+          g.fillStyle='#000'; g.fillRect(x+w/2-16, y+40, 32, 40);
+          for(let k=0;k<4;k++){ g.fillStyle=COLS[k]; g.fillRect(x+w/2-17, y+40+k*10, 1, 10); g.fillRect(x+w/2+16, y+40+k*10, 1, 10); }
+          g.fillStyle='#1a1a22'; g.fillRect(x+w/2-14, y+86, 28, 16);
+          g.fillStyle=grU?'#f66':'#444'; g.fillRect(x+w/2-10, y+90, 20, 8);
+        }
+        if(L.lock){
+          g.fillStyle='#c8a030'; g.fillRect(x+w/2-10, y+70, 20, 16);
+          g.fillStyle='#9a9aa4'; g.fillRect(x+w/2-6, y+62, 12, 10);
+        }
+        g.fillStyle='rgba(0,0,0,.8)'; g.fillRect(x, y+h-36, w, 36);
+        txt(L.title, x+w/2, y+h-32, L.col, 7, 'center');
+        txt(L.sub, x+w/2, y+h-18, L.lock?'#aaa':'#fff', 8, 'center');
+      }
+      if(WS.mt>0) txt(WS.msg,200,210,'#f66',8,'center');
+      else txt(IS_TOUCH?'tap a world':'←/→ choose   Z: enter   X: back',200,214,'#aaa',8,'center');
+      /* keep the corner DOWNLOAD button */
+      const btn=(typeof window.__pwaBtn!=='undefined'&&window.__pwaBtn)||[286,6,108,18];
+      if(typeof drawBtn==='function') drawBtn(btn,'DOWNLOAD', false);
+      else {
+        g.fillStyle='#1a3020'; g.fillRect(btn[0],btn[1],btn[2],btn[3]);
+        txt('DOWNLOAD', btn[0]+btn[2]/2, btn[1]+4, '#bfe86a', 8, 'center');
+      }
+    };
+  }
+
+  /* ---------- engine hooks ---------- */
+  const _step=step;
+  step=function(dt){
+    if(window.__GR_PAUSE) return;
+    if(state==='gameover'&&retState==='gr'){
+      if(typeof drawGameOver==='function') drawGameOver();
+      if(T>1&&pressed.a) grRespawn();
+      return;
+    }
+    if(state==='gr'){
+      if(typeof mus43Tick==='function') mus43Tick();
+      grUpdate(dt);
+      if(state==='gr') grDraw();
+      else if(state==='battle'&&typeof drawBattle==='function') drawBattle();
+      return;
+    }
+    return _step(dt);
+  };
+  const _sb=typeof startBattle==='function'?startBattle:null;
+  if(_sb){
+    startBattle=function(cfg,ent){
+      const from=state;
+      _sb(cfg,ent);
+      if(from==='gr') retState='gr';
+    };
+  }
+  const _leave=typeof leaveBattle==='function'?leaveBattle:null;
+  if(_leave){
+    leaveBattle=function(){
+      const k=B&&B.endKind, from=retState;
+      const pending=GRS&&GRS._pendingWalker;
+      _leave();
+      if(from==='gr'&&GRS&&pending!==undefined&&k&&k!=='flee'){
+        grRS().gone[pending]=true;
+        GRS._pendingWalker=undefined;
+        grSave();
+        state='gr';
+      }
+      if(from==='gr'&&state!=='battle') state='gr';
+    };
+  }
+
+  /* After the true form ending, unlock GR and mention it. */
+  if(typeof MC_BOSS!=='undefined'&&MC_BOSS.galatrue&&MC_BOSS.galatrue.onEnd){
+    const _end=MC_BOSS.galatrue.onEnd;
+    MC_BOSS.galatrue.onEnd=function(k){
+      grUnlock();
+      _end(k);
+      if(typeof MCS!=='undefined'&&MCS&&MCS.cut&&MCS.cut.list){
+        const last=MCS.cut.list[MCS.cut.list.length-1];
+        MCS.cut.list.push({draw:last&&last.draw, lines:[
+          '* HEROES ENTERPRISES is calling...',
+          '* A new world is unlocked: GLITCH REALM. (Open it from the world select.)'
+        ]});
+      }
+    };
+  }
+
+  /* X in GR: first save, second press leaves? Make X open a short confirm via pressed.b handling.
+     Better: after first X we said we stay; add a leave object in HQ. */
+  /* west of HQ: walking into a 'lobby door' - if x<3 and room 0, leave to worlds */
+  const _grUpdate=grUpdate;
+  // already: if P.x<3 and r.w is undefined for room 0 (w is undefined), P.x=3. Add a talk door.
+  GR_ROOMS[0].objs.push({k:'exitdoor',x:24,y:140,trad:22,talk:()=>{ grSave(); say(['* You step back from the briefing.','* (Returning to the world select. Your Glitch Realm save is kept.)'],()=>grLeave()); }});
+
+  grInstallWorlds();
+
+  function grForceIntro(stage){
+    if(!GRS) grStart({fresh:true});
+    if(!GRS.cut) grStartIntro();
+    const c=GRS.cut; if(!c||!c.list[stage]) return false;
+    c.i=stage; say(c.list[stage].lines); return true;
+  }
+  function grFinishIntro(){
+    const th=GRS&&GRS.cut&&GRS.cut.then;
+    if(GRS) GRS.cut=null; dialog=null;
+    if(th) th();
+    else if(GRS){ grSet('intro_done'); grSet('got_tracker'); GRS.room=0; P.x=80; P.y=140; }
+  }
+
+  window.__GR67={
+    start:grStart, unlocked:grUnlocked, unlock:grUnlock, rooms:GR_ROOMS, LINE:OBS_LINE, drawObs:grDrawObs,
+    forceIntro:grForceIntro, finishIntro:grFinishIntro,
+    pause:function(v){ window.__GR_PAUSE=!!v; },
+    tick:function(dt){ if(state==='gr'){ grUpdate(dt||0.05); if(state==='gr') grDraw(); } },
+    get GRS(){ return GRS; }, save:grSave, load:grLoad, KEY:GR_KEY
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='11904e29d797a237';
+const GAME_BUILD='3d36c86fbee7f88f';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
@@ -20256,7 +20940,7 @@ function updTryApply(){ if(!window._updPending||!window._updOffer) return; if(!u
   const el=document.getElementById('upd'); if(el){ el.innerHTML='<b>UPDATING...</b>'; el.style.display='block'; }
   setTimeout(updApply, 450); }
 function updApply(){ updSaveAll(); try{ const u=new URL(location.href); u.searchParams.set('v', window._updOffer||String(Date.now())); location.replace(u.toString()); }catch(e){ location.reload(); } }
-function updCheck(){ try{ const url=new URL('version.json', location.href); url.searchParams.set('t', String(Date.now()));
+function updCheck(){ try{ if(typeof location==='undefined'||!/^https?:$/.test(location.protocol)) return; const url=new URL('version.json', location.href); url.searchParams.set('t', String(Date.now()));
   fetch(url.toString(),{cache:'no-store',headers:{'Cache-Control':'no-cache','Pragma':'no-cache'}}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(j&&j.build&&j.build!==GAME_BUILD) updShow(j.build); }).catch(function(){}); }catch(e){} }
 setTimeout(updCheck,800); setInterval(updCheck,20000); setInterval(function(){ try{ updTryApply(); }catch(e){} }, 1000);
 requestAnimationFrame(frame);
