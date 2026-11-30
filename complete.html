@@ -20328,7 +20328,7 @@ window.__F65={
           '* Someone as strong-willed as The One or VOID gets the virus... and becomes unstoppable.'
         ])}
       ]},
-    {name:'GLITCH OUTSKIRTS', banner:true, start:[24,124], w:0, e:null, seq:[1,2,3], map:[
+    {name:'GLITCH OUTSKIRTS', banner:true, start:[24,124], w:0, e:2, seq:[1,2,3], map:[
       "#########################",
       "#**.................***.#",
       "#*...1...............**.#",
@@ -20336,9 +20336,9 @@ window.__F65={
       "#........~~~............#",
       "#....................2..#",
       "##########GGG############",
-      "#.......................#",
-      "#...~~~..........3......#",
-      "#.......................#",
+      "#........................",
+      "#...~~~..........3.......",
+      "#........................",
       "#**.....................#",
       "#***................***.#",
       "#.......................#",
@@ -20348,8 +20348,8 @@ window.__F65={
         {k:'walker',x:240,y:56,x0:160,x1:300,sp:28,en:'zombieant',trad:16},
         {k:'sign',x:360,y:124,trad:22,talk:()=>say([
           '* The DNA tracker beeps hard toward the east.',
-          '* A glitchy sign flickers: the signal continues into a darker spore field...',
-          '* (More of GLITCH REALM is coming soon. The final area is not open yet.)'
+          '* A glitchy sign flickers: INFECTED GLITCH FOREST. Spore ants ahead.',
+          '* The signal is still VOID. The path continues east.'
         ])},
         {k:'note',x:120,y:200,trad:20,talk:()=>say([
           '* A torn note lies in the static.',
@@ -20370,8 +20370,12 @@ window.__F65={
   }
   function grSolid(tx,ty){
     const c=grTile(tx,ty), st=grRS();
-    if(c==='#') return true;
-    if(c==='G'&&!st.solved) return true;
+    if(c==='#'||c==='D') return true;
+    if(c==='G'&&!st.solved){
+      const r=grRoom();
+      if(r&&r.openIf&&grFlag(r.openIf)) return false;
+      return true;
+    }
     return false;
   }
   function grBlocked(x,y){
@@ -20513,8 +20517,8 @@ window.__F65={
 
   /* ---------- enter / leave ---------- */
   function grEnsureP(){
-    if(P&&P.max>=20&&P.hp>0){ /* keep current knight */ }
-    else if(typeof mcBaseP==='function'){ mcBaseP(); P.lv=6; P.max=40; P.hp=40; }
+    if(!(P&&P.max)){ if(typeof mcBaseP==='function') mcBaseP(); }
+    if(P&&P.max<36){ P.lv=Math.max(P.lv||1,6); P.max=40; if(P.hp<40) P.hp=40; }
     if(P.hp>P.max) P.hp=P.max;
   }
   function grEnterRoom(i,from){
@@ -20546,6 +20550,7 @@ window.__F65={
   }
   function grRespawn(){
     P.hp=P.max; B=null; MENU=null; dialog=null; ENC=null; state='gr';
+    if(GRS&&typeof GRS._retryBoss==='function'){ const fn=GRS._retryBoss; fn(); return; }
     if(GRS){ P.x=GRS.ex||80; P.y=GRS.ey||140; }
   }
 
@@ -20594,8 +20599,8 @@ window.__F65={
     }
 
     /* exits */
-    if(P.x<3){ const to=r.w; if(typeof to==='number'&&to>=0){ grEnterRoom(to,'w'); grSave(); return; } P.x=3; }
-    if(P.x>397){ const to=r.e; if(typeof to==='number'&&to>=0){ if(r===GR_ROOMS[0]&&!grFlag('got_tracker')){ P.x=397; say(['* The agent calls: Take the DNA TRACKER from the desk first!']); return; } grEnterRoom(to,'e'); grSave(); return; } P.x=397; }
+    if(P.x<3){ const to=typeof r.w==='function'?r.w():r.w; if(typeof to==='number'&&to>=0){ grEnterRoom(to,'w'); grSave(); return; } P.x=3; }
+    if(P.x>397){ const to=typeof r.e==='function'?r.e():r.e; if(typeof to==='number'&&to>=0){ if(r===GR_ROOMS[0]&&!grFlag('got_tracker')){ P.x=397; say(['* The agent calls: Take the DNA TRACKER from the desk first!']); return; } grEnterRoom(to,'e'); grSave(); return; } if(r.eastMsg){ P.x=397; say(r.eastMsg()); return; } P.x=397; }
 
     /* Observers peek from the dark, then duck away as The One gets close. */
     (r.objs||[]).forEach(o=>{
@@ -20605,6 +20610,9 @@ window.__F65={
       o.hide=(o.hide||0)+(tgt-(o.hide||0))*Math.min(1,dt*3.5);
       if(!o.talk) o.talk=()=>grObsTalk(o);
     });
+
+    /* custom ticks */
+    (r.objs||[]).forEach((o,i)=>{ if(o.tick) o.tick(o,dt,i); });
 
     /* talk */
     if(pressed.a){
@@ -20637,6 +20645,7 @@ window.__F65={
     const r=grRoom();
     let best=null,bd=1e9;
     (r.objs||[]).forEach(o=>{
+      if(o.gone&&o.gone()) return;
       if(!o.talk) return;
       const d=Math.hypot((o.x||0)-P.x,(o.y||0)-P.y);
       if(d<(o.trad||20)&&d<bd){ bd=d; best=o; }
@@ -20647,8 +20656,9 @@ window.__F65={
   function grFight(o,i){
     const st=grRS();
     let cfg;
-    try{ cfg=typeof pickEnemy==='function'?pickEnemy(['zombieant'],6,'zombieant'):null; }catch(e){ cfg=null; }
-    if(!cfg){ cfg={id:'zombieant',name:'ZOMBIE SPORE ANT',hp:40,atk:4,sheet:'en_zombieant',pattern:'za_spores',attacks:['za_spores','za_lash','za_mind'],spareAfter:3,gold:20,intro:'* A ZOMBIE SPORE ANT blocks the glitchy path!'}; }
+    const id=o.en||'zombieant';
+    try{ cfg=typeof pickEnemy==='function'?pickEnemy([id],7,id):null; }catch(e){ cfg=null; }
+    if(!cfg){ cfg={id:id,name:id==='zombieant'?'ZOMBIE SPORE ANT':id,hp:40,atk:4,sheet:'en_zombieant',pattern:'za_spores',attacks:['za_spores','za_lash','za_mind'],spareAfter:3,gold:20,intro:'* A glitched creature blocks the path!'}; }
     cfg={...cfg, mc:false};
     const idx=i;
     const ent={k:'gr'+idx};
@@ -20664,6 +20674,7 @@ window.__F65={
     for(let y=0;y<15;y++){
       for(let x=0;x<25;x++){
         const c=r.map[y][x], X=x*16, Y=y*16;
+        if(r.paintTile){ r.paintTile(c,X,Y,x,y,st); continue; }
         if(r===GR_ROOMS[0]){
           /* HQ: dark office */
           if(c==='#'){ g.fillStyle='#1a1e2a'; g.fillRect(X,Y,16,16); g.fillStyle='#2a3148'; g.fillRect(X,Y,16,2); }
@@ -20711,8 +20722,10 @@ window.__F65={
     }
     /* objs */
     const st=grRS();
+    if(r.paint) r.paint();
     (r.objs||[]).forEach((o,i)=>{
       if(o.k==='walker'&&(o.dead||st.gone[i])) return;
+      if(o.gone&&o.gone()) return;
       if(o.k==='agent'){
         g.fillStyle='#203050'; g.fillRect(o.x-6,o.y-16,12,16);
         g.fillStyle='#f0d0a0'; g.fillRect(o.x-4,o.y-24,8,8);
@@ -20726,6 +20739,7 @@ window.__F65={
         g.fillStyle=COLS[Math.floor(T*6)%COLS.length]; g.fillRect(o.x-6,o.y-16,12,10);
         if(o.k==='note'){ g.fillStyle='#e8dcc0'; g.fillRect(o.x-5,o.y-14,10,8); g.fillStyle='#2a2030'; g.fillRect(o.x-3,o.y-11,6,1); }
       }else if(o.k==='obs'){ grDrawObs(o);
+      }else if(o.draw){ o.draw(o);
       }else if(o.k==='walker'){
         /* zombie spore ant, gore-free: ant + mushroom stalk */
         const x=Math.round(o.x), y=Math.round(o.y);
@@ -20918,10 +20932,603 @@ window.__F65={
 
   window.__GR67={
     start:grStart, unlocked:grUnlocked, unlock:grUnlock, rooms:GR_ROOMS, LINE:OBS_LINE, drawObs:grDrawObs,
+    enter:grEnterRoom, flag:grFlag, set:grSet,
     forceIntro:grForceIntro, finishIntro:grFinishIntro,
     pause:function(v){ window.__GR_PAUSE=!!v; },
     tick:function(dt){ if(state==='gr'){ grUpdate(dt||0.05); if(state==='gr') grDraw(); } },
     get GRS(){ return GRS; }, save:grSave, load:grLoad, KEY:GR_KEY
+  };
+})();
+
+/* v68 — GLITCH REALM part 2.
+   Areas east of the Outskirts: Infected Glitch Forest, Fungus Caves,
+   ANTIOANE THE FIRST's lair (spare or kill), then a locked
+   THE GLITCH CORE (Alejandro designs the final area). */
+(function(){
+  if(typeof window==='undefined'||!window.__GR67) return;
+  const GR=__GR67;
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const FLAG='antioane';
+
+  function GRS(){ return GR.GRS; }
+  function flag(k){ return !!(GRS()&&GRS().flags&&GRS().flags[k]); }
+  function set(k,v){ if(typeof GR.set==='function') GR.set(k,v); else if(GRS()) GRS().flags[k]=v; }
+
+  /* ---------- new regular enemies (spare-able, gore-free) ---------- */
+  if(typeof ENEMIES!=='undefined'){
+    ENEMIES.push(
+      {id:'staticbit',name:'STATIC BIT',hp:36,atk:3,col:'#c8f',pattern:'sb_static',
+        attacks:['sb_static','sb_dash','sb_tear'],spareAfter:2,gold:22,exp:16,sheet:'staticbit',
+        intro:'* A STATIC BIT flickers out of the trees, rainbow outline buzzing!',
+        intros:['* A STATIC BIT flickers out of the trees, rainbow outline buzzing!'],
+        check:'* STATIC BIT - ATK 3 DEF 2\n* A tiny glitch bug. It is more static than bug.',
+        acts:[
+          ['Wave','* You wave. It stutters a little rainbow wave back.'],
+          ['Listen','* The static almost sounds like a song. Almost.'],
+          ['Stay still','* You freeze. It calms down and stops buzzing so loud.']
+        ],
+        flavor:['* The outline flickers red, then yellow, then green, then blue.','* It hops a pixel left, then a pixel right.','* Static pops like tiny fireworks.'],
+        hurt:['* The outline tears, then stitches itself back.'],
+        low:['* The Static Bit is fading in and out.'],
+        spareLines:['* The Static Bit blinks once, then zips back into the leaves.'],
+        defeatLines:['* The static pops out. A quiet pixel is left, then nothing.']},
+      {id:'myceling',name:'MYCELING',hp:42,atk:3,col:'#c8b878',pattern:'my_puff',
+        attacks:['my_puff','my_spread','my_roll'],spareAfter:3,gold:24,exp:18,sheet:'myceling',
+        intro:'* A MYCELING shuffles over, a walking mushroom cap on little ant legs!',
+        intros:['* A MYCELING shuffles over, a walking mushroom cap on little ant legs!'],
+        check:'* MYCELING - ATK 3 DEF 3\n* A mushroom that borrowed some ant legs. It looks very proud of them.',
+        acts:[
+          ['Pet cap','* You pat the cap. It wiggles, pleased.'],
+          ['Ask the way','* You ask about ANTIOANE THE FIRST. The cap droops a little, then points east.'],
+          ['Share shade','* You stand still and make a little shade. It settles down.']
+        ],
+        flavor:['* Spores puff off the cap like a sneeze.','* The little legs march in place.','* It leans toward the east, as if something is calling it.'],
+        hurt:['* The cap wobbles. A puff of kind, dusty spores.'],
+        low:['* The Myceling is tired of marching.'],
+        spareLines:['* The Myceling bows its cap and toddles off the path.'],
+        defeatLines:['* The cap settles into the dirt. It will grow back as a quieter mushroom.']}
+    );
+  }
+
+  /* bullet patterns: always leave a gap, beginner-friendly */
+  function gapPick(n,g){
+    const a=Math.max(0,Math.min(n-g,(Math.random()*(n-g+0.99))|0));
+    return {a,b:a+g};
+  }
+  BA.sb_bits=function(b,dt,bx,m=1){
+    if(!T6(b,'sbb',dt,0.22/m)) return;
+    SET6(b,'sbb',0.42/m);
+    const n=5, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:(Math.random()-0.5)*16,vy:36+Math.random()*20,
+        r:2.2,life:3.4,col:COLS[i%COLS.length]});
+    }
+  };
+  BA.sb_run=function(b,dt,bx,m=1){
+    if(!T6(b,'sbr',dt,0.7/m)) return;
+    SET6(b,'sbr',0.95/m);
+    const left=Math.random()<0.5;
+    const y=T_(bx)+8+Math.random()*(B_(bx)-T_(bx)-16);
+    PX(b,{n:'dust',x:left?L_(bx)-3:R_(bx)+3,y,vx:(left?1:-1)*58,vy:0,r:3,life:3.2,col:'#e8f'});
+  };
+  BA.sb_cols=function(b,dt,bx,m=1){
+    if(!T6(b,'sbc',dt,0.34/m)) return;
+    SET6(b,'sbc',0.86/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.42,act:0.3,c:COLS[i%COLS.length],cw:'#fff4a0'});
+    }
+  };
+  BA.my_puffs=function(b,dt,bx,m=1){
+    if(!T6(b,'myp',dt,0.28/m)) return;
+    SET6(b,'myp',0.5/m);
+    const n=4, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-3,vx:0,vy:28,ay:18,r:3.2,life:3.6,col:'#d6c48c'});
+    }
+  };
+  BA.my_ring=function(b,dt,bx,m=1){
+    if(!T6(b,'myr',dt,0.8/m)) return;
+    SET6(b,'myr',1.05/m);
+    const cx=(L_(bx)+R_(bx))/2, cy=(T_(bx)+B_(bx))/2, n=8;
+    /* skip 2 so there is a lane */
+    const skip=gapPick(n,2);
+    for(let i=0;i<n;i++){
+      if(i>=skip.a&&i<skip.b) continue;
+      const a=i/n*Math.PI*2;
+      PX(b,{n:'dust',x:cx,y:cy,vx:Math.cos(a)*32,vy:Math.sin(a)*32,r:2.6,life:3.2,col:'#8a6a30'});
+    }
+  };
+  BA.my_roll=function(b,dt,bx,m=1){
+    if(!T6(b,'myo',dt,0.7/m)) return;
+    SET6(b,'myo',0.9/m);
+    const left=Math.random()<0.5, y=T_(bx)+10+Math.random()*(B_(bx)-T_(bx)-20);
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y,vx:(left?1:-1)*48,vy:Math.sin(b.t*3)*10,r:3.6,life:3.4,col:'#c8b878'});
+  };
+
+  /* ANTIOANE THE FIRST — mind-control spores + summoned zombie ants */
+  BA.an_spores=function(b,dt,bx,m=1){
+    if(!T6(b,'ans',dt,0.26/m)) return;
+    SET6(b,'ans',0.58/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-3,vx:(Math.random()-0.5)*10,vy:30+Math.random()*16,
+        r:3,life:3.8,col:i%2?'#c8f878':'#a0e060'});
+    }
+  };
+  BA.an_mind=function(b,dt,bx,m=1){
+    if(!T6(b,'anm',dt,0.36/m)) return;
+    SET6(b,'anm',0.88/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,2);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.48,act:0.34,c:'#80e050',cw:'#e8ffb0'});
+    }
+  };
+  BA.an_rows=function(b,dt,bx,m=1){
+    if(!T6(b,'anr',dt,0.4/m)) return;
+    SET6(b,'anr',0.9/m);
+    const n=5, h=(B_(bx)-T_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx),y:T_(bx)+i*h+1,w:R_(bx)-L_(bx),h:h-2,
+        warn:0.44,act:0.3,c:'#d0b050',cw:'#fff4a0'});
+    }
+  };
+  BA.an_summon=function(b,dt,bx,m=1){
+    if(!T6(b,'anu',dt,0.85/m)) return;
+    SET6(b,'anu',1.15/m);
+    const left=Math.random()<0.5;
+    const lanes=3, h=(B_(bx)-T_(bx))/lanes, skip=gapPick(lanes,1);
+    for(let i=0;i<lanes;i++){
+      if(i>=skip.a&&i<skip.b) continue;
+      const y=T_(bx)+h*i+h*0.5;
+      PX(b,{n:'zant',x:left?L_(bx)-6:R_(bx)+6,y,vx:(left?1:-1)*42,vy:0,r:4.2,life:4.2,col:'#c8b878'});
+    }
+  };
+  BA.an_storm=function(b,dt,bx,m=1){
+    BA.an_spores(b,dt,bx,1.15*m);
+    BA.an_summon(b,dt,bx,0.95*m);
+    BA.an_mind(b,dt,bx,0.85*m);
+  };
+
+  Object.assign(PATTERNS,{
+    sb_static:mix(['sb_bits']),
+    sb_dash:mix(['sb_run'],['sb_bits',0.7]),
+    sb_tear:mix(['sb_cols'],['sb_bits',0.5]),
+    my_puff:mix(['my_puffs']),
+    my_spread:mix(['my_ring'],['my_puffs',0.7]),
+    my_roll:mix(['my_roll'],['my_puffs',0.6]),
+    an_a:mix(['an_spores'],['an_summon',1.05]),
+    an_b:mix(['an_mind'],['an_spores',0.9]),
+    an_c:mix(['an_rows'],['an_summon',0.95]),
+    an_d:mix(['an_spores',1.1],['an_mind',1.05]),
+    an_rage:mix(['an_storm',1.15],['an_rows',0.85])
+  });
+
+  if(typeof PXS!=='undefined'){
+    PXS.zant=[
+      {a:'#3a3020',b:'#c8b878',c:'#8a6a30'},
+      ['..b..','.bbb.','.aca.','aaaaa','.a.a.']
+    ];
+  }
+
+  /* ---------- pixel ANTIOANE THE FIRST (crown, fungus, gore-free) ---------- */
+  function drawAntioane(cx,cy,sc,t){
+    const s=sc||1, x=Math.round(cx), y=Math.round(cy), tm=t||0;
+    /* six ant legs */
+    for(let i=0;i<6;i++){
+      const side=i<3?-1:1, k=i%3;
+      const wob=Math.sin(tm*5+i)*2*s;
+      const lx=x+Math.round(side*(8+k*5)*s), ly=y+Math.round((6+k*3)*s+wob);
+      g.fillStyle='#2a2014';
+      g.fillRect(x+Math.round(side*6*s), y, lx-(x+Math.round(side*6*s)), 2);
+      g.fillRect(lx-1, y, 2, ly-y);
+      g.fillRect(lx-Math.round(3*s), ly, Math.round(6*s), 2);
+    }
+    /* segmented body */
+    g.fillStyle='#3a3020';
+    g.fillRect(x-Math.round(16*s), y-Math.round(6*s), Math.round(32*s), Math.round(14*s));
+    g.fillStyle='#2a2418';
+    g.fillRect(x-Math.round(12*s), y-Math.round(2*s), Math.round(24*s), Math.round(6*s));
+    g.fillStyle='#4a3c28';
+    g.fillRect(x-Math.round(14*s), y-Math.round(6*s), Math.round(28*s), 3);
+    /* fungus stalks + caps on the back */
+    const caps=[[-12,-20,'#c8b878'],[0,-26,'#e0d090'],[12,-20,'#b8a060']];
+    caps.forEach((c,i)=>{
+      const fx=x+Math.round(c[0]*s), fy=y+Math.round((c[1]+Math.sin(tm*2+i)*1.4)*s);
+      g.fillStyle='#e8dcc0'; g.fillRect(fx-1, fy, 3, Math.round(14*s));
+      g.fillStyle=c[2];
+      g.fillRect(fx-Math.round(7*s), fy-Math.round(6*s), Math.round(14*s), Math.round(8*s));
+      g.fillStyle='#fff4d0'; g.fillRect(fx-Math.round(3*s), fy-Math.round(4*s), Math.round(5*s), 2);
+    });
+    /* head + small pincers (not gory) */
+    g.fillStyle='#4a3c28';
+    g.fillRect(x-Math.round(9*s), y-Math.round(16*s), Math.round(18*s), Math.round(12*s));
+    g.fillStyle='#2a2014';
+    g.fillRect(x-Math.round(11*s), y-Math.round(10*s), Math.round(4*s), 2);
+    g.fillRect(x+Math.round(7*s), y-Math.round(10*s), Math.round(4*s), 2);
+    g.fillStyle='#140c08';
+    g.fillRect(x-Math.round(5*s), y-Math.round(13*s), 3, 3);
+    g.fillRect(x+Math.round(2*s), y-Math.round(13*s), 3, 3);
+    g.fillStyle='#c8f878';
+    g.fillRect(x-Math.round(4*s), y-Math.round(12*s), 1, 1);
+    g.fillRect(x+Math.round(3*s), y-Math.round(12*s), 1, 1);
+    /* royal crown */
+    g.fillStyle='#c89020';
+    g.fillRect(x-Math.round(8*s), y-Math.round(20*s), Math.round(16*s), Math.round(5*s));
+    g.fillStyle='#ffe14a';
+    g.fillRect(x-Math.round(8*s), y-Math.round(19*s), Math.round(16*s), 2);
+    g.fillRect(x-Math.round(8*s), y-Math.round(25*s), 3, Math.round(7*s));
+    g.fillRect(x-1, y-Math.round(28*s), 3, Math.round(9*s));
+    g.fillRect(x+Math.round(5*s), y-Math.round(25*s), 3, Math.round(7*s));
+    g.fillStyle='#fff4a0'; g.fillRect(x, y-Math.round(29*s), 2, 2);
+    /* spore motes */
+    if(Math.floor(tm*6)%2){
+      g.fillStyle='#c8f878';
+      for(let i=0;i<4;i++) g.fillRect(x-Math.round(18*s)+((Math.floor(tm*7)+i*9)%36)*s, y-Math.round(32*s+i), 2, 2);
+    }
+  }
+  if(typeof MC_BG!=='undefined'){
+    MC_BG.fungus=['#1a1408','#0a0804',function(b){
+      const tm=(typeof T==='number'?T:0);
+      for(let i=0;i<10;i++){
+        g.fillStyle=i%2?'#c8f878':'#8a6a30';
+        const x=(i*43+Math.floor(tm*20+i*8))%VW, y=16+(i*11+Math.floor(tm*8))%80;
+        g.fillRect(x,y,2,2);
+      }
+    }];
+  }
+
+  function bossCfg(){
+    return (typeof mkBoss==='function'?mkBoss:o=>o)({
+      id:'antioane', name:'ANTIOANE THE FIRST', sheet:'antioane',
+      hp:150, atk:4, gold:90, xp:80, scale:2.2,
+      mc:false, mcBoss:FLAG, dboss:false, boss:false,
+      grBoss:FLAG, bg:'fungus',
+      attacks:['an_a','an_b','an_c','an_d'],
+      attacks2:['an_d','an_c','an_a','an_b'],
+      rage:'an_rage',
+      spareAfter:4, dur:6.0,
+      intros:[
+        '* A crown of fungus catches the light. The spore-haze bows.',
+        '* ANTIOANE THE FIRST: So. The Knight. The tracker led you to ME, not Void.'
+      ],
+      check:'* ANTIOANE THE FIRST - ATK 4 DEF 4\n* A fungus ant who harnessed the zombie fungus to control all zombie spore ants.\n* The crown is heavy. The hive is listening.',
+      flavor:[
+        '* The caps on his back pulse in time with something far away.',
+        '* Spores drift by, then turn, as if they were told to.',
+        '* ANTIOANE THE FIRST: They listen because I listened first.',
+        '* Tiny ants in the walls go still, then take a step together.'
+      ],
+      acts:[
+        ['Bow','* You dip your head. The crown tips, just a little, in return.'],
+        ['Ask about the ants','* ANTIOANE THE FIRST: The fungus would have taken them. I took the fungus first.'],
+        ['Stand firm','* You do not look away. The hive rustles. He notices.']
+      ],
+      thresholds:[
+        [0.5,['* The crown flares. Spore ants pour from the walls, then freeze, waiting.','* ANTIOANE THE FIRST: HIVE. TO ME.']]
+      ],
+      onEnd:onBossEnd
+    });
+  }
+
+  function startBoss(){
+    const cfg=bossCfg();
+    const G=GRS();
+    if(G) G._retryBoss=function(){ P.hp=P.max; startBoss(); };
+    startBattle(cfg,null);
+    retState='gr';
+  }
+
+  function onBossEnd(k){
+    const G=GRS();
+    if(G) G._retryBoss=null;
+    set(FLAG,k);
+    if(typeof GR.save==='function') GR.save();
+    const more=k==='spare'?[
+      '* You tell him to let the ants go. The crown dips.',
+      '* ANTIOANE THE FIRST: ...I only wanted them safe. The fungus does not ask. I did.',
+      '* The hive loosens. He steps aside.',
+      '* The DNA TRACKER beeps hard, further east. Toward something bigger.'
+    ]:[
+      '* The crown splits. The fungus on his back goes dull. He slumps, still breathing.',
+      '* The hive goes quiet. No gore. Just a king who ran out of spores.',
+      '* The DNA TRACKER beeps hard, further east. Toward something bigger.'
+    ];
+    say(more,()=>{ if(typeof GR.save==='function') GR.save(); });
+  }
+
+  /* ---------- tile themes ---------- */
+  function paintForest(c,X,Y,x,y,st){
+    if(c==='#'){ g.fillStyle='#0c1408'; g.fillRect(X,Y,16,16); g.fillStyle='#1a2810'; g.fillRect(X,Y,16,2); }
+    else if(c==='G'&&!(st&&st.solved)){ g.fillStyle='#1a2810'; g.fillRect(X,Y,16,16); g.fillStyle='#7aaa40'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#10180c'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){ g.fillStyle='#141c10'; g.fillRect(X,Y,16,16); g.fillStyle='#3a5820'; g.fillRect(X+5,Y+2,6,12); g.fillStyle='#5a8030'; g.fillRect(X+2,Y,12,7); }
+    else if(c==='~'){ g.fillStyle='#182410'; g.fillRect(X,Y,16,16); g.fillStyle='#8a6a30'; g.fillRect(X+3,Y+6,10,5); g.fillStyle='#d6c48c'; g.fillRect(X+4,Y+4,8,5); }
+    else if(/[1-3]/.test(c)){
+      g.fillStyle='#161e10'; g.fillRect(X,Y,16,16);
+      const on=st&&st.seq>=(st.seq, [1,2,3].indexOf(+c)<0?0:[1,2,3].indexOf(+c));
+      const want=st&&st.seq>=0;
+      const lit=st&&typeof st.seq==='number'&&(st.solved||st.seq> [1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#c8f878':'#4a6030';
+      g.fillRect(X+3,Y+3,10,10);
+      txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else { g.fillStyle='#10180c'; g.fillRect(X,Y,16,16); if((x+y)%3===0){ g.fillStyle='#182010'; g.fillRect(X,Y,16,16); } }
+  }
+  function paintCave(c,X,Y,x,y,st){
+    if(c==='#'){ g.fillStyle='#1a140c'; g.fillRect(X,Y,16,16); g.fillStyle='#2a2218'; g.fillRect(X+6,Y,4,3); }
+    else if(c==='G'&&!(st&&st.solved)){ g.fillStyle='#2a1c10'; g.fillRect(X,Y,16,16); g.fillStyle='#c8b878'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#14100c'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){ g.fillStyle='#16120c'; g.fillRect(X,Y,16,16); g.fillStyle='#5a4a28'; g.fillRect(X+6,Y,4,16); }
+    else if(c==='~'){ g.fillStyle='#18140c'; g.fillRect(X,Y,16,16); g.fillStyle='#d6c48c'; g.fillRect(X+4,Y+5,8,6); }
+    else if(/[1-3]/.test(c)){
+      g.fillStyle='#16120c'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq> [1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#e0c040':'#5a4a20';
+      g.fillRect(X+3,Y+3,10,10);
+      txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else { g.fillStyle='#120e0a'; g.fillRect(X,Y,16,16); if((x+y)%4===0){ g.fillStyle='#1a1410'; g.fillRect(X,Y,16,16); } }
+  }
+  function paintLair(c,X,Y,x,y,st){
+    const open= (st&&st.solved)||flag(FLAG);
+    if(c==='#'){ g.fillStyle='#1a1008'; g.fillRect(X,Y,16,16); g.fillStyle='#c8a030'; if(y===0||y===14*16) g.fillRect(X,Y,16,2); }
+    else if(c==='G'&&!open){ g.fillStyle='#2a1808'; g.fillRect(X,Y,16,16); g.fillStyle='#e0c040'; g.fillRect(X+3,Y,2,16); g.fillRect(X+11,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#140c08'; g.fillRect(X,Y,16,16); }
+    else if(c==='~'){ g.fillStyle='#1a140c'; g.fillRect(X,Y,16,16); g.fillStyle='#8a6a30'; g.fillRect(X+2,Y+8,12,4); }
+    else { g.fillStyle='#140c08'; g.fillRect(X,Y,16,16); if((x+y)%2===0){ g.fillStyle='#1a120c'; g.fillRect(X,Y,16,16); } }
+  }
+  function paintCore(c,X,Y,x,y){
+    if(c==='#'){ g.fillStyle='#08060e'; g.fillRect(X,Y,16,16); g.fillStyle=COLS[(x+y)%COLS.length]; g.fillRect(X+7,Y+7,2,2); }
+    else if(c==='D'){ g.fillStyle='#000'; g.fillRect(X,Y,16,16); g.fillStyle=COLS[Math.floor(T*8)%COLS.length]; g.fillRect(X+1,Y,2,16); g.fillRect(X+13,Y,2,16); }
+    else { g.fillStyle='#0a0814'; g.fillRect(X,Y,16,16); }
+  }
+
+  function drawStatic(o){
+    const x=Math.round(o.x), y=Math.round(o.y), t=typeof T==='number'?T:0;
+    g.fillStyle='#0a0614'; g.fillRect(x-6,y-8,12,12);
+    g.fillStyle=COLS[Math.floor(t*10)%COLS.length];
+    g.fillRect(x-7,y-9,14,1); g.fillRect(x-7,y+3,14,1);
+    g.fillStyle='#fff'; g.fillRect(x-2,y-5,2,2); g.fillRect(x+2,y-3,2,2);
+  }
+  function drawMyce(o){
+    const x=Math.round(o.x), y=Math.round(o.y);
+    g.fillStyle='#3a3020'; g.fillRect(x-6,y-4,12,6);
+    g.fillStyle='#6a5030'; g.fillRect(x-7,y-2,3,3); g.fillRect(x+4,y-2,3,3);
+    g.fillStyle='#f0e8c0'; g.fillRect(x-1,y-12,3,8);
+    g.fillStyle='#c8b878'; g.fillRect(x-7,y-16,14,8);
+    g.fillStyle='#efe6c0'; g.fillRect(x-4,y-14,4,3);
+  }
+
+  function mkObs(x,y){ return {k:'obs',x,y,trad:36,hide:0}; }
+  function mkWalk(x,y,x0,x1,en,sp){
+    const o={k:'walker',x,y,x0,x1,sp:sp||26,en,trad:16};
+    if(en==='staticbit') o.draw=drawStatic;
+    if(en==='myceling') o.draw=drawMyce;
+    return o;
+  }
+
+  /* ---------- rooms 2..5 (25 x 15) ---------- */
+  function lenOk(map,name){
+    if(map.length!==15||map.some(r=>r.length!==25)) throw new Error('bad map '+name+' '+map.map(r=>r.length).join(','));
+    return map;
+  }
+
+  const FOREST={name:'INFECTED GLITCH FOREST', banner:true, start:[24,124], w:1, e:3, seq:[1,2,3],
+    paintTile:paintForest,
+    map:lenOk([
+      "#########################",
+      "#**.................***.#",
+      "#*......................#",
+      "#.......1...............#",
+      "#**...............~~~..*#",
+      "#.......................#",
+      "##########GGG############",
+      "#........................",
+      "#....~~~.........2.......",
+      "#.......................#",
+      "#**.................***.#",
+      "#...............3.......#",
+      "#.......................#",
+      "#........................",
+      "#########################"],'FOREST'),
+    objs:[
+      mkWalk(220,56,140,300,'zombieant',26),
+      mkWalk(260,200,160,320,'staticbit',32),
+      mkWalk(80,200,40,140,'myceling',22),
+      mkObs(48,36), mkObs(344,40),
+      {k:'note',x:80,y:56,trad:20,talk:()=>say([
+        '* A spore-stained page is pinned to a glitch-tree.',
+        '* "ANTIOANE THE FIRST found the fungus first."',
+        '* "He did not eat it. He listened. Then every spore ant listened too."',
+        '* "If you see the crown, you have found the king of the hive."'
+      ])},
+      {k:'note',x:360,y:200,trad:18,talk:()=>say([
+        '* A secret scratch behind the caps.',
+        '* "The Observers still will not play with The One."',
+        '* "They only watch the hive. They only hide."'
+      ])}
+    ]};
+
+  const CAVES={name:'FUNGUS CAVES', banner:true, start:[24,124], w:2, e:4, seq:[1,2,3],
+    paintTile:paintCave,
+    map:lenOk([
+      "#########################",
+      "###***.....##.....***####",
+      "###........##........####",
+      "#....1.....##...........#",
+      "#..........GG...........#",
+      "#.......................#",
+      "#####..............######",
+      "#........................",
+      "#...........2............",
+      "#.......................#",
+      "#####..............######",
+      "#..........##...........#",
+      "#......3...##...........#",
+      "#..........##............",
+      "#########################"],'CAVES'),
+    objs:[
+      mkWalk(200,88,120,280,'zombieant',24),
+      mkWalk(300,136,200,360,'myceling',20),
+      mkWalk(80,200,40,200,'staticbit',30),
+      mkObs(200,36), mkObs(48,200),
+      {k:'note',x:64,y:56,trad:18,talk:()=>say([
+        '* Words carved into the cave wall, very carefully.',
+        '* "I, ANTIOANE THE FIRST, take the zombie fungus so it cannot take them."',
+        '* "The ants will march. I will wear the crown. The hive will live."'
+      ])},
+      {k:'note',x:64,y:200,trad:16,talk:()=>say([
+        '* A soft cap grows in a hidden alcove. It is cool, not scary.',
+        '* You rest a hand on it. A little strength comes back.'
+      ],()=>{ if(!flag('cave_heal')){ set('cave_heal',true); P.hp=Math.min(P.max,(P.hp||0)+12); if(typeof GR.save==='function') GR.save(); } })},
+      {k:'sign',x:360,y:124,trad:20,talk:()=>say([
+        '* The DNA tracker shakes. The signal is close.',
+        '* A crown of fungus is painted on the cave wall, pointing east.'
+      ])}
+    ]};
+
+  const LAIR={name:"ANTIOANE'S LAIR", banner:true, start:[24,124], w:3,
+    openIf:FLAG,
+    e:()=>flag(FLAG)?5:null,
+    eastMsg:()=>['* A wall of spores blocks the east.','* The DNA tracker points through it... but you have to face ANTIOANE THE FIRST first.'],
+    paintTile:paintLair,
+    paint:function(){
+      /* throne */
+      g.fillStyle='#2a1c0c'; g.fillRect(176,40,48,28);
+      g.fillStyle='#e0c040'; g.fillRect(180,36,40,6); g.fillRect(188,24,24,14);
+      txt('THE',200,8,'#e0c040',8,'center');
+    },
+    map:lenOk([
+      "#########################",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#.......................#",
+      "#~~~.................~~~#",
+      "#.......................G",
+      "#########################"],'LAIR'),
+    objs:[
+      mkObs(48,40), mkObs(352,40),
+      {k:'note',x:56,y:200,trad:18,talk:()=>say([
+        '* A last note, in a steadier hand.',
+        '* "If The One comes, hide the hive. If Void comes... I do not know."',
+        '* "The tracker was never meant to find me."'
+      ])},
+      {k:'boss',x:200,y:140,trad:28,
+        gone:()=>flag(FLAG),
+        talk:()=>approachBoss(),
+        tick:function(o){
+          if(flag(FLAG)) return;
+          if(Math.hypot((o.x||0)-P.x,(o.y||0)-P.y)<(o.trad||28) && !dialog && !(GRS()&&GRS().cut)){
+            /* only auto-start once per approach via talk press; touch starts too but not every frame: */
+            if(!o._cd){ o._cd=true; approachBoss(); }
+          }else o._cd=false;
+        },
+        draw:function(o){ if(!flag(FLAG)) drawAntioane(o.x,o.y-8,1,typeof T==='number'?T:0); }
+      }
+    ]};
+
+  const CORE={name:'THE GLITCH CORE', banner:true, start:[24,124], w:4, e:null,
+    paintTile:paintCore,
+    eastMsg:()=>['* THE GLITCH CORE is sealed.','* (This final area is not open yet. You will design it.)'],
+    paint:function(){
+      /* huge sealed door */
+      g.fillStyle='#000'; g.fillRect(250,48,120,144);
+      for(let i=0;i<6;i++){ g.fillStyle=COLS[i]; g.fillRect(250,48+i*24,4,24); g.fillRect(366,48+i*24,4,24); }
+      g.fillStyle='#1a1020'; g.fillRect(270,80,80,80);
+      txt('THE',310,100,'#f8a',10,'center');
+      txt('GLITCH',310,114,'#f8a',10,'center');
+      txt('CORE',310,128,'#f8a',12,'center');
+      txt('COMING SOON',310,150,'#888',8,'center');
+    },
+    map:lenOk([
+      "#########################",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#.................#######",
+      "#########################"],'CORE'),
+    objs:[
+      mkObs(48,40),
+      {k:'sign',x:200,y:124,trad:26,talk:()=>say([
+        '* The DNA tracker screams, then goes almost quiet, like it is holding its breath.',
+        '* VOID\'s signal is behind this door. THE GLITCH CORE.',
+        '* The door is sealed. Glitch light crawls around the edges and stops.',
+        '* (The final area is coming soon. It is yours to design.)'
+      ])}
+    ]};
+
+  function approachBoss(){
+    if(flag(FLAG)) return;
+    say([
+      '* A crown of fungus catches the light. The spore-haze bows.',
+      '* ANTIOANE THE FIRST: So. The Knight. The tracker led you to ME, not Void.',
+      '* ANTIOANE THE FIRST: I harnessed the zombie fungus. Every spore ant here answers to me.',
+      '* The caps on his back pulse. The ants in the walls go still, then turn toward you.'
+    ],()=>startBoss());
+  }
+
+  /* install rooms: 0 HQ, 1 Outskirts, then 2..5 */
+  const rooms=GR.rooms;
+  if(rooms){
+    rooms.length=2;
+    rooms.push(FOREST,CAVES,LAIR,CORE);
+    if(rooms[1]) rooms[1].e=2;
+  }
+
+  /* leaveBattle: run boss onEnd when retState is gr (mcBattleEnd will not) */
+  const _leave=typeof leaveBattle==='function'?leaveBattle:null;
+  if(_leave){
+    leaveBattle=function(){
+      const k=B&&B.endKind, cfg=B&&B.cfg, from=retState;
+      _leave();
+      if(from==='gr'&&cfg&&cfg.id==='antioane'){
+        if(k&&k!=='flee'){ if(typeof cfg.onEnd==='function') cfg.onEnd(k); }
+        if(typeof state!=='undefined'&&state!=='battle') state='gr';
+      }
+    };
+  }
+
+  /* battle art: procedural ANTIOANE + STATIC BIT + summoned ants already use PXS */
+  const _sprite=typeof sprite==='function'?sprite:null;
+  if(_sprite){
+    sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+      if(n==='antioane'){ drawAntioane(200,64,1.45,(typeof B!=='undefined'&&B&&B.t)||0); return; }
+      if(n==='staticbit'){ drawStatic({x:200,y:86}); return; }
+      if(n==='myceling'){ drawMyce({x:200,y:90}); return; }
+      return _sprite(n,c,r,x,y,s,fw,fh,axx,ayy);
+    };
+  }
+
+  window.__GR68={
+    FLAG, startBoss, startRoom:function(i,opt){
+      if(!GRS()) GR.start({fresh:!!(opt&&opt.fresh), skipIntro:true});
+      if(GRS()&&GR.enter){ GR.enter(i); P.x=(GR.rooms[i]&&GR.rooms[i].start&&GR.rooms[i].start[0])||24; P.y=(GR.rooms[i]&&GR.rooms[i].start&&GR.rooms[i].start[1])||124; }
+    },
+    drawAntioane, rooms:()=>GR.rooms, flag, set
   };
 })();
 
@@ -20930,7 +21537,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='3d36c86fbee7f88f';
+const GAME_BUILD='7546b361bbae32a9';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
