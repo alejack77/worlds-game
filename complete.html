@@ -20353,7 +20353,7 @@ window.__F65={
         {k:'sign',x:360,y:124,trad:22,talk:()=>say([
           '* The DNA tracker beeps hard toward the east.',
           '* A glitchy sign flickers: INFECTED GLITCH FOREST. Spore ants ahead.',
-          '* The signal is still VOID. The path continues east.'
+          '* The DNA tracker still says: TRACKING: GALAMETY. The path continues east.'
         ])},
         {k:'note',x:120,y:200,trad:20,talk:()=>say([
           '* A torn note lies in the static.',
@@ -20601,7 +20601,7 @@ window.__F65={
 
     /* exits */
     if(P.x<3){ const to=typeof r.w==='function'?r.w():r.w; if(typeof to==='number'&&to>=0){ grEnterRoom(to,'w'); grSave(); return; } P.x=3; }
-    if(P.x>397){ const to=typeof r.e==='function'?r.e():r.e; if(typeof to==='number'&&to>=0){ if(r===GR_ROOMS[0]&&!grFlag('got_tracker')){ P.x=397; say(['* The agent calls: Take the DNA TRACKER from the desk first!']); return; } grEnterRoom(to,'e'); grSave(); return; } if(r.eastMsg){ P.x=397; say(r.eastMsg()); return; } P.x=397; }
+    if(P.x>397){ const to=typeof r.e==='function'?r.e():r.e; if(typeof to==='number'&&to>=0){ if(r===GR_ROOMS[0]&&!grFlag('got_tracker')){ P.x=397; say(['* The agent calls: Take the DNA TRACKER from the desk first!']); return; } grEnterRoom(to,'e'); grSave(); return; } if(r.eastMsg){ P.x=397; const _em=r.eastMsg(); if(_em&&_em.length) say(_em); return; } P.x=397; }
 
     /* Observers peek from the dark, then duck away as The One gets close. */
     (r.objs||[]).forEach(o=>{
@@ -23579,9 +23579,9 @@ window.__F65={
       mkObs(48,40), mkObs(352,40), mkObs(200,24),
       {k:'sign',x:80,y:216,trad:22,talk:()=>say([
         '* A weathered post sticks out of the rainbow sand.',
-        '* The DNA TRACKER spins in the static. It still says: TRACKING: VOID.',
-        '* "They thought they were tracking GALAMETY. They tracked his brother instead."',
-        '* "VOID walked this desert after the virus took him. The sand still remembers the rainbow."'
+        '* The DNA TRACKER spins in the static. It still says: TRACKING: GALAMETY.',
+        '* The sand here is loud with color, but the name on the screen has not changed.',
+        '* The signal is still east, toward the Core.'
       ])},
       {k:'note',x:64,y:56,trad:16,talk:()=>say([
         '* A buried cache under a dune. Inside: a still, cool flask and a scrap of paper.',
@@ -23629,7 +23629,7 @@ window.__F65={
       mkWalk(240,216,90,330,'packeteel',30),
       mkObs(48,56), mkObs(352,56), mkObs(200,48),
       {k:'sign',x:120,y:216,trad:22,talk:()=>say([
-        '* A server terminal blinks upside down: SIGNAL: VOID  —  VERY CLOSE.',
+        '* A server terminal blinks upside down: SIGNAL: VERY CLOSE.  NAME: GALAMETY?',
         '* "The Observers hide in the racks. They will not play hide and seek with The One."',
         '* "THE GLITCH CORE is east of here. The door is still sealed."',
         '* The DNA tracker holds its breath.'
@@ -24084,12 +24084,144 @@ window.__F65={
   };
 })();
 
+/* v75 — The DNA tracker stays on GALAMETY through every area, including
+   the glitch path, until the Void boss fight. Alejandro: keep it on
+   GALAMETY even after Salt Shore; you only realize it was tracking Void
+   at the boss fight. The reveal cine now plays at the sealed Glitch Core
+   door and just before VOID'S ULTIMATE NIGHTMARE / __VOID69.startFight.
+   After the reveal, the HUD says TRACKING: VOID. */
+(function(){
+  if(typeof window==='undefined'||!window.__GR67) return;
+  const GR=__GR67;
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+
+  function GRS(){ return GR.GRS; }
+  function flag(k){ return !!(GRS()&&GRS().flags&&GRS().flags[k]); }
+  function set(k,v){ if(typeof GR.set==='function') GR.set(k,v); else if(GRS()) GRS().flags[k]=v; }
+
+  function isFound(){
+    if(window.__FOUND_VOID) return true;
+    return flag('found_void');
+  }
+  function markFound(){
+    window.__FOUND_VOID=true;
+    set('found_void',true);
+    if(typeof GR.save==='function') GR.save();
+  }
+
+  function drawReveal(stage,t){
+    t=t||0;
+    g.fillStyle='#050208'; g.fillRect(0,0,typeof VW==='number'?VW:400,typeof VH==='number'?VH:240);
+    for(let i=0;i<120;i++){
+      const x=(i*97+((t*80)|0)*13)%(typeof VW==='number'?VW:400);
+      const y=(i*53+((t*60)|0)*7)%(typeof VH==='number'?VH:240);
+      g.fillStyle=(i+((t*20)|0))%5===0?'#fff':COLS[i%COLS.length];
+      g.fillRect(x,y,(i%7===0)?2:1,(i%7===0)?2:1);
+    }
+    g.fillStyle='#1a1a22'; g.fillRect(130,70,140,80);
+    g.fillStyle='#08041a'; g.fillRect(136,76,128,68);
+    txt('DNA TRACKER',200,82,'#9ef',8,'center');
+    const names=['GALAMETY','G4L4M3TY','G A L A','V0ID','VOID'];
+    const n=stage>=2?'VOID':names[Math.min(names.length-1, ((t*8)|0)%(stage?names.length:1))];
+    const col=n==='VOID'?'#f86':'#ffe14a';
+    if(stage===0) txt('TRACKING:',200,104,'#9ef',10,'center');
+    else txt('TRACKING:',200,104, (t*12|0)%2?'#fff':'#9ef',10,'center');
+    txt(n,200,126,col,14,'center');
+  }
+
+  let REVEAL=null;
+  const STEPS=[
+    ['* The world tears into static. The DNA TRACKER screams.'],
+    ['* The screen flickers: GALAMETY... G4L4M3TY... V0ID...'],
+    ['* It settles. TRACKING: VOID.','* ...It was never Galamety. It was tracking VOID, Galamety\'s brother, all along.']
+  ];
+
+  function startReveal(then){
+    if(isFound()){ if(then) then(); return false; }
+    if(REVEAL) return false;
+    REVEAL={i:0, then:then||null};
+    const G=GRS();
+    function finish(){
+      if(G&&G.cut) G.cut=null;
+      REVEAL=null;
+      markFound();
+      if(then) then();
+    }
+    if(G){
+      G.cut={list:STEPS.map((lines,i)=>({draw:()=>drawReveal(i>=2?2:i, typeof T==='number'?T:0), lines})), i:0, then:finish};
+    }
+    function next(){
+      if(!REVEAL) return;
+      REVEAL.i++;
+      if(REVEAL.i>=STEPS.length){ finish(); return; }
+      if(G&&G.cut) G.cut.i=REVEAL.i;
+      say(STEPS[REVEAL.i], next);
+    }
+    say(STEPS[0], next);
+    return true;
+  }
+
+  /* No more reveal (or auto-flip) when entering the Outskirts or later rooms. */
+  window.__grAfterEnter=function(){};
+
+  /* Draw the cine even if the fight was started outside Glitch Realm. */
+  const _step=typeof step==='function'?step:null;
+  if(_step){
+    step=function(dt){
+      if(REVEAL && typeof state!=='undefined' && state!=='gr'){
+        if(dialog && typeof updateDialog==='function') updateDialog(dt);
+        drawReveal(Math.min(2,REVEAL.i), typeof T==='number'?T:0);
+        if(typeof drawDialog==='function') drawDialog(12,166,376,66,null);
+        return;
+      }
+      return _step(dt);
+    };
+  }
+
+  /* Play the reveal, then start the Nightmare fight. */
+  if(window.__VOID69 && typeof __VOID69.startFight==='function'){
+    const _sf=__VOID69.startFight;
+    function wrapped(opt){
+      if(isFound()) return _sf(opt);
+      startReveal(function(){ _sf(opt); });
+    }
+    __VOID69.startFight=wrapped;
+    __VOID69.start=wrapped;
+  }
+
+  /* The Core door is where Void will be fought — reveal there too. */
+  const rooms=GR.rooms;
+  const core=rooms&&rooms.find(r=>r&&/GLITCH CORE/i.test(r.name||''));
+  if(core){
+    const sign=(core.objs||[]).find(o=>o.k==='sign');
+    if(sign&&sign.talk){
+      const _talk=sign.talk;
+      sign.talk=function(){
+        if(!isFound()){ startReveal(function(){ _talk(); }); return; }
+        _talk();
+      };
+    }
+    const _east=core.eastMsg;
+    core.eastMsg=function(){
+      if(!isFound()){
+        startReveal(function(){
+          say(_east?_east():['* THE GLITCH CORE is sealed.','* (This final area is not open yet. You will design it.)']);
+        });
+        return null;
+      }
+      return _east?_east():['* THE GLITCH CORE is sealed.','* (This final area is not open yet. You will design it.)'];
+    };
+  }
+
+  window.__GR75={ startReveal, drawReveal, isFound, markFound };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='cd8fa262f25317c4';
+const GAME_BUILD='d7c13867b8bf74a0';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
