@@ -25209,8 +25209,8 @@ window.__F65={
 // Moves: A punch (particle burst), B shoot, A+B laser, ABABCD all-sides
 // lasers, jump+joystick spin, A+C levitating spread punch. Leave room for
 // more moves later. Short intro, two areas.
-// v80: VOID is an AI ally (they are a team — he never fights Galamety).
-// First boss is the MULTIVERSAL DEVOURER. Beginner-friendly, gore-free.
+// v82: Void is not in the Ultraverse at all. Galamety fights the
+// MULTIVERSAL DEVOURER solo. Beginner-friendly, gore-free.
 (function(){
   const W=()=>typeof VW==='number'?VW:400;
   const H=()=>typeof VH==='number'?VH:240;
@@ -25238,7 +25238,7 @@ window.__F65={
       hp:72, max:72, inv:0, faceX:1, faceY:0,
       buf:[], bufT:0, cool:{},
       spinAcc:0, lastAng:null, didSpin:false,
-      bullets:[], parts:[], waste:[], foes:[], ally:null,
+      bullets:[], parts:[], waste:[], foes:[],
       showHelp:false
     };
   }
@@ -25268,8 +25268,6 @@ window.__F65={
     U.hp=U.max;
     for(const w of (r.waste||[])) U.waste.push({x:w.x,y:w.y,r:w.r,grow:w.grow,max:w.max});
     for(const f of (r.foes||[])) U.foes.push({x:f.x,y:f.y,hp:f.hp,max:f.hp,kind:f.kind,t:Math.random(),cd:1+Math.random(),hurt:0});
-    /* Void is always an ally here — never a foe */
-    U.ally={x:U.x-28, y:U.y+10, vx:0, vy:0, t:0, cd:0.7, hurt:0, dir:2, faceX:1, faceY:0};
     if(r.boss){
       U.foes.push(makeDevourer(50, 56));
       playMus('boss');
@@ -25278,8 +25276,8 @@ window.__F65={
 
   function makeDevourer(x,y){
     const f={
-      x,y, hp:200, max:200, kind:'devourer',
-      t:0, cd:1.8, hurt:0, phase:1,
+      x,y, hp:160, max:160, kind:'devourer',
+      t:0, cd:2.2, hurt:0, phase:1,
       u:0, state:'patrol', stateT:0,
       trail:[], path:[], face:1, tx:200, ty:140, hx:x, hy:y
     };
@@ -25464,7 +25462,7 @@ window.__F65={
     if(from==='p'){
       for(const f of U.foes){
         if(f.hp<=0) continue;
-        const rad=f.kind==='devourer'?0:(f.kind==='void'?16:8);
+        const rad=f.kind==='devourer'?0:8;
         const hit=f.kind==='devourer'?devourerHitAt(f,x,y,r):Math.hypot(f.x-x,f.y-y)<r+rad;
         if(!hit) continue;
         if(bullet){
@@ -25476,16 +25474,6 @@ window.__F65={
         if(typeof SFX!=='undefined'&&SFX.hit) SFX.hit();
       }
     }else{
-      /* enemy shots can shove Void, but he cannot die */
-      if(U.ally){
-        const A=U.ally;
-        if(Math.hypot(A.x-x,A.y-y)<r+12){
-          const dx=A.x-x, dy=A.y-y, L=Math.hypot(dx,dy)||1;
-          A.vx+=dx/L*180; A.vy+=dy/L*180; A.hurt=0.28;
-          burst(A.x,A.y,6,COLS[(U.t*6)|0],70);
-          if(bullet) bullet.life=0;
-        }
-      }
       if(U.inv>0||U.z>10) return;
       if(Math.hypot(U.x-x,U.y-y)<r+8){
         U.hp-=dmg; U.inv=0.8; U.flash=0.2; U.shake=5;
@@ -25608,7 +25596,7 @@ window.__F65={
     }
     U.bullets=U.bullets.filter(b=>b.life>0&&b.x>-20&&b.x<W()+20&&b.y>-20&&b.y<H()+20);
 
-    /* foes — Void is never in this list */
+    /* foes */
     for(const f of U.foes){
       if(f.hp<=0) continue;
       if(f.hurt>0) f.hurt-=dt;
@@ -25624,7 +25612,6 @@ window.__F65={
         updateDevourer(f,dt);
       }
     }
-    updateAlly(dt);
     /* particles */
     for(const p of U.parts){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.92; p.vy*=0.92; p.life-=dt; }
     U.parts=U.parts.filter(p=>p.life>0);
@@ -25644,7 +25631,7 @@ window.__F65={
   function updateDevourer(f,dt){
     const ph=f.hp/f.max<0.5?2:1;
     f.phase=ph;
-    const lap=ph===2?0.085:0.065; /* laps per second around the edge — slow, readable */
+    const lap=ph===2?0.075:0.055; /* slightly slower solo, still readable */
     if(f.state==='patrol'){
       f.u+=lap*dt;
       const p=edgePoint(f.u);
@@ -25657,13 +25644,13 @@ window.__F65={
           /* nudge off if it landed too close */
           const w=U.waste[U.waste.length-1];
           if(Math.hypot(w.x-U.x,w.y-U.y)<28){ w.x=U.x+40; w.y=U.y-10; }
-          f.cd=ph===2?1.35:1.8;
+          f.cd=ph===2?1.55:2.1;
           if(typeof beep==='function') beep(180,0.08,'sawtooth',0.04);
         }else if(roll<0.55){
           /* telegraph a maw lunge */
           f.state='telegraph'; f.stateT=0.7;
           f.tx=U.x; f.ty=U.y;
-          f.cd=ph===2?1.5:2.0;
+          f.cd=ph===2?1.7:2.2;
           U.shake=3;
           if(typeof beep==='function') beep(220,0.12,'square',0.05);
         }else{
@@ -25674,7 +25661,7 @@ window.__F65={
             const a=Math.atan2(dy,dx)+(i-(n-1)/2)*0.2;
             fireBullet(f.hx,f.hy, Math.cos(a), Math.sin(a), {spd:88,dmg:5,col:'#8040c8',from:'e',r:5,life:2.2});
           }
-          f.cd=ph===2?1.25:1.7;
+          f.cd=ph===2?1.45:2.0;
         }
       }
     }else if(f.state==='telegraph'){
@@ -25700,10 +25687,6 @@ window.__F65={
           if(typeof SFX!=='undefined'&&SFX.hurt) SFX.hurt();
           if(U.hp<=0){ U.hp=0; U.dead=1.2; }
         }
-      }
-      if(U.ally&&Math.hypot(U.ally.x-f.hx,U.ally.y-f.hy)<20){
-        const A=U.ally, L=Math.hypot(A.x-f.hx,A.y-f.hy)||1;
-        A.vx+=(A.x-f.hx)/L*220; A.vy+=(A.y-f.hy)/L*220; A.hurt=0.3;
       }
       if(f.stateT<=0){ f.state='return'; f.stateT=0.5; }
     }else if(f.state==='return'){
@@ -25734,42 +25717,6 @@ window.__F65={
       }
       f.trail=raw.slice(0, 260);
       if(pts.length>=2) f.path=pts;
-    }
-  }
-
-  function updateAlly(dt){
-    const A=U.ally;
-    if(!A) return;
-    if(A.hurt>0) A.hurt-=dt;
-    A.t+=dt; A.cd-=dt;
-    A.vx*=Math.pow(0.08,dt); A.vy*=Math.pow(0.08,dt);
-    const tx=U.x-U.faceX*26-8, ty=U.y-U.faceY*16+10;
-    A.x+= (tx-A.x)*3.4*dt + A.vx*dt;
-    A.y+= (ty-A.y)*3.4*dt + A.vy*dt;
-    A.x=Math.max(18,Math.min(W()-18,A.x));
-    A.y=Math.max(40,Math.min(H()-28,A.y));
-    /* face the nearest living foe, or Galamety's heading */
-    let foe=null, best=1e9;
-    for(const f of U.foes){
-      if(f.hp<=0) continue;
-      const hx=f.hx||f.x, hy=f.hy||f.y;
-      const d=Math.hypot(hx-A.x,hy-A.y);
-      if(d<best){ best=d; foe=f; }
-    }
-    if(foe){
-      A.faceX=(foe.hx||foe.x)-A.x; A.faceY=(foe.hy||foe.y)-A.y;
-    }else{ A.faceX=U.faceX; A.faceY=U.faceY; }
-    const L=Math.hypot(A.faceX,A.faceY)||1;
-    A.faceX/=L; A.faceY/=L;
-    A.dir=Math.abs(A.faceX)>Math.abs(A.faceY)?(A.faceX>0?2:1):(A.faceY>0?0:3);
-    if(A.cd<=0&&foe){
-      A.cd=0.9;
-      const col=COLS[((A.t*8)|0)%COLS.length];
-      fireBullet(A.x+A.faceX*10, A.y+A.faceY*8, A.faceX, A.faceY, {
-        spd:210, dmg:6, r:4, col, from:'p', life:1.2, blade:true
-      });
-      burst(A.x+A.faceX*12, A.y+A.faceY*8, 5, col, 50);
-      if(typeof beep==='function') beep(980,0.04,'square',0.03);
     }
   }
 
@@ -25852,16 +25799,6 @@ window.__F65={
     }
   }
 
-  function drawAlly(){
-    const A=U.ally;
-    if(!A) return;
-    const hx=A.x+(A.hurt>0?((Math.random()*3)-1.5):0);
-    const hy=A.y+(A.hurt>0?((Math.random()*2)-1):0);
-    if(typeof drawVoidV72==='function') drawVoidV72(hx, hy+8, U.t, A.faceX>=0?1:-1, 1.05);
-    else { g.fillStyle='#111'; g.fillRect(hx-10,hy-24,20,28); }
-    if(typeof txt==='function') txt('VOID',hx,hy-58,'#80e0ff',7,'center');
-  }
-
   function drawBossBar(){
     const f=U.foes.find(q=>q.kind==='devourer'&&q.hp>0);
     if(!f) return;
@@ -25928,7 +25865,7 @@ window.__F65={
     if(U.hint>0&&typeof txt==='function'){
       g.globalAlpha=Math.min(1,U.hint);
       const r=rooms()[U.room];
-      const msg=r&&r.boss?'DEVOURER — punch, shoot, laser. Jump the waste! Void has your back.'
+      const msg=r&&r.boss?'DEVOURER — punch, shoot, laser. Jump the waste!'
         :(typeof IS_TOUCH!=='undefined'&&IS_TOUCH?'A punch  B shoot  A+B laser  JUMP  C / D for combos'
           :'Z punch  X shoot  Z+X laser  SPACE jump  C / V for combos');
       txt(msg,200,H()-16,'#ffe080',7,'center');
@@ -25942,13 +25879,12 @@ window.__F65={
       g.fillStyle=COLS[i%COLS.length];
       g.fillRect((i*97)%W(), (i*53)%H(), 1, 1);
     }
-    drawGala(150, 168, 0, 2, U.t*2, 1.45);
-    if(typeof drawVoidV72==='function') drawVoidV72(250, 176, U.t, 2, 1.45);
+    drawGala(200, 168, 0, 0, U.t*2, 1.6);
     const lines=[
       'THE ULTRAVERSE',
       'You are GALAMETY — not The One.',
-      'VOID: Brother. We are a team. I will cover you.',
-      'GALAMETY: Stay close. The Devourer is waiting.'
+      'Punch, shoot, and weave combos.',
+      'The Multiversal Devourer is waiting.'
     ];
     g.fillStyle='rgba(0,0,0,0.62)'; g.fillRect(20,8,360,70);
     g.strokeStyle='#c8f'; g.strokeRect(20.5,8.5,359,69);
@@ -25995,7 +25931,6 @@ window.__F65={
       if(typeof txt==='function') txt('>',W()-14,130,'#ffe080',16,'center');
     }
     drawFoes();
-    drawAlly();
     if(!(U.inv>0&&Math.floor(U.t*12)%2)){
       drawGala(U.x, U.y, U.z, U.dir, U.frame, 1);
     }
@@ -26015,7 +25950,7 @@ window.__F65={
       g.fillStyle='rgba(0,0,20,0.45)'; g.fillRect(0,0,W(),H());
       if(typeof txt==='function'){
         txt('THE DEVOURER FADES',200,90,'#e0b0ff',16,'center');
-        txt('* Void stands with you. The Ultraverse goes quiet. For now.',200,120,'#fff',8,'center');
+        txt('* The Ultraverse goes quiet. For now.',200,120,'#fff',8,'center');
         txt('* More of Galamety\'s moves will come later.',200,140,'#aaa',8,'center');
       }
     }
@@ -26144,7 +26079,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='465c8ebfef8a9c90';
+const GAME_BUILD='956265596ceaa7fa';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
