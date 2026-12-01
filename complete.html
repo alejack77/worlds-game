@@ -22881,15 +22881,18 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v85: VOID — exact Galamety body + arms + normal head =======================
-// Body: Galamety's exact sprite without spider legs, all black, no T-shirt, no back spikes.
-// Head: flatten the peaked "mountain" cap into a normal rounded/square top.
-// Arms: two clear black arms with a rainbow outline, readable at game scale.
-// Keep: full rainbow outline, no mouth, dragon wings, tic-tac eyes, bow tie, glitch ghost.
-// No horns, antennas or tail. Not used in the Ultraverse.
+// ======================= v87: VOID — tall slim body + flowing cape =======================
+// Alejandro: "Why am i fat and have such weird arms here make me like this" + "Add the cape"
+// Tall, slim, ~5 heads tall, normal human-proportioned arms and legs, spiky
+// swept-up hair, thin neck, lean torso, black shoes. One arm relaxed, the
+// other holds the edge of a big flowing BLACK CAPE (rainbow edge).
+// The cape replaces the dragon wings so they don't clash.
+// Keep: all black, full rainbow outline, NO mouth, rainbow tic-tac eyes,
+// bow tie, glitch ghost. No T-shirt, back spikes, spider legs, horns,
+// antennas or tail. Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
-  let bodySheet=null, outlines=null; // outlines[row][col] = [{x,y}...] in frame space
+  const BODY='#08080e';
 
   function pixLine(x0,y0,x1,y1,col,w){
     const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
@@ -22924,15 +22927,6 @@ window.__F65={
       rainbowLine(a[0],a[1],b[0],b[1],t,w,seed+i);
     }
   }
-  function colByAngle(x,y,cx,cy,t){
-    const ang=(Math.atan2(y-cy,x-cx)+Math.PI)/(Math.PI*2);
-    return COLS[(((ang*COLS.length)+(t||0)*2)|0)%COLS.length];
-  }
-  function isRainbow(r,gv,b,a){
-    if(a<8) return false;
-    const mx=Math.max(r,gv,b), mn=Math.min(r,gv,b);
-    return mx-mn>90 && mx>150;
-  }
   function thickSeg(x0,y0,x1,y1,col,w){
     const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)*2));
     const r=w/2;
@@ -22941,6 +22935,15 @@ window.__F65={
       const u=i/n;
       g.fillRect(Math.round(x0+dx*u-r), Math.round(y0+dy*u-r), w, w);
     }
+  }
+  function slimLimb(x0,y0,x1,y1,t,s,th,seed){
+    const w=Math.max(2, Math.round(th));
+    const ow=Math.max(2, Math.round(1.25*s));
+    thickSeg(x0,y0,x1,y1,BODY,w);
+    const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy)||1;
+    const ox=-dy/L*(w/2), oy=dx/L*(w/2);
+    rainbowLine(x0+ox,y0+oy,x1+ox,y1+oy,t,ow,seed);
+    rainbowLine(x0-ox,y0-oy,x1-ox,y1-oy,t,ow,seed+2);
   }
 
   function ticTac(x,y,w,h,t,seed){
@@ -22999,171 +23002,105 @@ window.__F65={
     ticTac(x+2.0*s, y-ry*0.4, 3.0*s, 1.6*s, t, 3);
   }
 
-  function drawWing(cx,cy,side,t,s){
-    const ax=cx+side*3.0*s, ay=cy-28*s;
-    const wx=cx+side*18*s,  wy=cy-44*s;
-    const tips=[
-      [cx+side*24*s, cy-56*s],
-      [cx+side*32*s, cy-46*s],
-      [cx+side*32*s, cy-32*s],
-      [cx+side*24*s, cy-20*s]
-    ];
-    const mem=[[ax,ay],[wx,wy]].concat(tips).concat([[ax, ay+6*s]]);
-    poly(mem, '#08060c');
-    const inner=[[ax+side*1.5*s,ay+1*s],[wx,wy+1*s]];
-    for(let i=0;i<tips.length;i++) inner.push([tips[i][0]-side*3*s, tips[i][1]+1.5*s]);
-    poly(inner, '#101018');
-    rainbowEdge(mem, t, Math.max(2, Math.round(1.35*s)), side>0?2:0);
-    const boneW=Math.max(2, Math.round(1.4*s));
-    pixLine(ax,ay, wx,wy, '#1a1a22', boneW+1);
-    rainbowLine(ax,ay, wx,wy, t, Math.max(1,boneW-1), 1);
-    pixLine(ax,ay, tips[0][0],tips[0][1], '#1a1a22', boneW);
-    rainbowLine(ax,ay, tips[0][0],tips[0][1], t, Math.max(1,Math.round(s)), 3);
-    for(let i=0;i<tips.length;i++){
-      pixLine(wx,wy, tips[i][0],tips[i][1], '#14141c', boneW);
-      rainbowLine(wx,wy, tips[i][0],tips[i][1], t, Math.max(1,Math.round(s)), 2+i);
-      const dx=tips[i][0]-wx, dy=tips[i][1]-wy, L=Math.hypot(dx,dy)||1;
-      const px=tips[i][0]+dx/L*3.2*s, py=tips[i][1]+dy/L*3.2*s;
-      pixLine(tips[i][0],tips[i][1], px,py, '#0a0a10', Math.max(1,Math.round(s)));
-      rainbowLine(tips[i][0],tips[i][1], px,py, t, Math.max(1,Math.round(s)), 4+i);
+  /* Big flowing black cape, wider than the body, rainbow hem. */
+  function drawCape(cx,cy,dir,t,s,front,back){
+    const flutter=Math.sin(t*2.6)*3.5*s;
+    const flutter2=Math.cos(t*1.7+0.4)*2.2*s;
+    const ow=Math.max(2, Math.round(1.45*s));
+    /* attach at the shoulders */
+    const slx=cx-4.6*s, srx=cx+4.6*s, sy=cy-30.5*s;
+    let pts;
+    if(back){
+      /* cape covers the back and flares both ways, still reads as a cape */
+      pts=[
+        [slx, sy],
+        [srx, sy],
+        [cx+12*s+flutter, cy-38*s+flutter2],
+        [cx+20*s+flutter, cy-22*s],
+        [cx+18*s+flutter2, cy-2*s],
+        [cx+8*s, cy+1*s],
+        [cx, cy-5*s],
+        [cx-8*s, cy+1*s],
+        [cx-18*s-flutter2, cy-2*s],
+        [cx-20*s-flutter, cy-22*s],
+        [cx-12*s-flutter, cy-38*s-flutter2]
+      ];
+    }else if(front){
+      /* billows out and back to the right, like a real cloak in the wind */
+      pts=[
+        [slx+0.4*s, sy],
+        [srx, sy-0.8*s],
+        [cx+8*s, cy-44*s+flutter2],
+        [cx+16*s+flutter, cy-48*s],
+        [cx+24*s+flutter, cy-36*s+flutter2],
+        [cx+28*s+flutter, cy-20*s],
+        [cx+26*s+flutter2, cy-6*s],
+        [cx+20*s+flutter, cy+1.5*s],
+        [cx+12*s, cy-4*s],
+        [cx+6*s, cy-12*s],
+        [cx+1*s, sy+6*s]
+      ];
+    }else{
+      /* side view: cape streams out behind him */
+      const d=dir;
+      pts=[
+        [cx-d*2*s, sy],
+        [cx+d*3*s, sy+2*s],
+        [cx-d*8*s+flutter*d*0.2, cy-8*s],
+        [cx-d*22*s-flutter, cy-26*s+flutter2],
+        [cx-d*26*s-flutter2, cy-8*s],
+        [cx-d*18*s-flutter, cy+1.5*s],
+        [cx-d*6*s, cy-10*s]
+      ];
     }
+    poly(pts, '#07060c');
+    /* inner fold so it reads as cloth, not a flat blob */
+    if(front){
+      poly([
+        [srx-0.4*s, sy+0.5*s],
+        [cx+14*s+flutter*0.4, cy-40*s],
+        [cx+20*s+flutter*0.3, cy-18*s],
+        [cx+10*s, cy-10*s],
+        [cx+3*s, sy+4*s]
+      ], '#101018');
+      /* a second fold line so it reads as cloth, not a shield */
+      pixLine(cx+7*s, sy+1*s, cx+16*s+flutter*0.3, cy-16*s, '#181820', Math.max(1,Math.round(s)));
+    }
+    rainbowEdge(pts, t, ow, 1);
   }
 
-  /* Two clear hanging arms, black with a bright rainbow outline. */
-  function drawArm(cx,cy,side,t,s){
-    const th=Math.max(4, Math.round(4.6*s));
-    const ow=Math.max(2, Math.round(1.4*s));
-    const sx=cx+side*8.2*s, sy=cy-26.5*s;
-    const ex=cx+side*14.0*s, ey=cy-15.5*s;
-    const hx=cx+side*12.8*s, hy=cy-3.5*s;
-    thickSeg(sx,sy,ex,ey,'#08080e',th);
-    thickSeg(ex,ey,hx,hy,'#08080e',th);
-    disc(hx, hy+0.4*s, th*0.62, '#08080e');
-    const half=th/2;
-    /* outline both edges plus the outer side so it reads at game scale */
-    rainbowLine(sx, sy-half, ex, ey-half, t, ow, side>0?0:2);
-    rainbowLine(sx, sy+half, ex, ey+half, t, ow, side>0?1:3);
-    rainbowLine(ex, ey-half, hx, hy-half, t, ow, side>0?2:4);
-    rainbowLine(ex, ey+half, hx, hy+half, t, ow, side>0?3:5);
-    rainbowLine(sx+side*half, sy, ex+side*half, ey, t, ow, 1);
-    rainbowLine(ex+side*half, ey, hx+side*half, hy, t, ow, 4);
-    /* hand outline */
-    const steps=10;
-    for(let i=0;i<steps;i++){
-      const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2;
-      const r=th*0.62+ow*0.4;
-      rainbowLine(
-        hx+Math.cos(a0)*r, hy+0.4*s+Math.sin(a0)*r,
-        hx+Math.cos(a1)*r, hy+0.4*s+Math.sin(a1)*r,
-        t, ow, i
-      );
+  /* Spiky swept-up hair silhouette, all black, rainbow edge. */
+  function drawHair(cx, topY, t, s, face){
+    const ow=Math.max(2, Math.round(1.3*s));
+    const left=face===2||face<0;
+    const back=face===3;
+    const dir=left?-1:1;
+    /* skull top is just under the spikes */
+    const hx=cx, hy=topY;
+    let spikes;
+    if(back||face===0){
+      /* swept up and a little to the right, like the reference */
+      spikes=[
+        [hx-6.2*s, hy+1.5*s, hx-7.4*s, hy-6.5*s],
+        [hx-3.2*s, hy+0.5*s, hx-4.0*s, hy-10.0*s],
+        [hx-0.2*s, hy+0.2*s, hx+0.8*s,  hy-13.0*s],
+        [hx+2.8*s, hy+0.5*s, hx+5.2*s,  hy-10.5*s],
+        [hx+5.0*s, hy+1.2*s, hx+8.0*s,  hy-6.0*s]
+      ];
+    }else{
+      /* profile: spikes stream back */
+      spikes=[
+        [hx-dir*2.5*s, hy+0.5*s, hx-dir*1.0*s, hy-9.5*s],
+        [hx,            hy+0.2*s, hx+dir*2.5*s, hy-12.5*s],
+        [hx+dir*2.2*s, hy+0.6*s, hx+dir*7.5*s, hy-9.0*s],
+        [hx+dir*3.5*s, hy+1.5*s, hx+dir*9.5*s, hy-4.5*s]
+      ];
     }
-  }
-
-  /* Cut the peaked "mountain" helmet and fill a normal rounded-square head. */
-  function flattenHead(keep, W){
-    for(let fy=0; fy<4; fy++){
-      for(let fx=0; fx<4; fx++){
-        const xsAt=[];
-        for(let y=0; y<36; y++){
-          const xs=[];
-          for(let x=22; x<=41; x++){
-            if(keep[(fy*64+y)*W+(fx*64+x)]) xs.push(x);
-          }
-          xsAt[y]=xs;
-        }
-        let midL=32, midR=31, midN=0;
-        for(let y=26; y<=31; y++){
-          if(xsAt[y].length){
-            midL=Math.min(midL, xsAt[y][0]);
-            midR=Math.max(midR, xsAt[y][xsAt[y].length-1]);
-            midN++;
-          }
-        }
-        if(!midN || midR<=midL) continue;
-        /* front/back sit a tad higher; sides start ~1px lower */
-        const topY=(fy===1||fy===2)?20:21;
-        for(let y=0; y<topY; y++){
-          for(let x=20; x<=43; x++) keep[(fy*64+y)*W+(fx*64+x)]=0;
-        }
-        /* solid rounded-square cap: 2px corner inset on the top row, 1px on the next */
-        for(let y=topY; y<=32; y++){
-          const inset=(y===topY)?2:(y===topY+1)?1:0;
-          const L=midL+inset, R=midR-inset;
-          for(let x=L; x<=R; x++) keep[(fy*64+y)*W+(fx*64+x)]=1;
-        }
-      }
+    for(const sp of spikes){
+      const pts=[[sp[0]-1.3*s,sp[1]],[sp[0]+1.3*s,sp[1]],[sp[2],sp[3]]];
+      poly(pts, BODY);
+      rainbowEdge(pts, t, ow, 3);
     }
-  }
-
-  function buildBodySheet(){
-    const src=typeof IMG!=='undefined'&&IMG.gala;
-    if(!src||!src.width) return null;
-    const c=document.createElement('canvas');
-    c.width=src.width; c.height=src.height;
-    const ctx=c.getContext('2d');
-    ctx.drawImage(src,0,0);
-    const img=ctx.getImageData(0,0,c.width,c.height);
-    const d=img.data, W=c.width, H=c.height;
-    const keep=new Uint8Array(W*H);
-    /* EXACT Galamety body: head, torso, two legs. Drop rainbow spider arms. */
-    for(let fy=0; fy<4; fy++){
-      for(let fx=0; fx<4; fx++){
-        for(let y=0; y<64; y++){
-          for(let x=0; x<64; x++){
-            const gx=fx*64+x, gy=fy*64+y, i=(gy*W+gx)*4;
-            if(d[i+3]<8) continue;
-            if(isRainbow(d[i],d[i+1],d[i+2],d[i+3])) continue;
-            if(x<23||x>40) continue;
-            keep[gy*W+gx]=1;
-          }
-        }
-      }
-    }
-    flattenHead(keep, W);
-    /* keep a visible leg split so all-black doesn't fuse them into a blob */
-    for(let fy=0; fy<4; fy++){
-      for(let fx=0; fx<4; fx++){
-        for(let y=48; y<=62; y++){
-          for(let x=31; x<=32; x++){
-            keep[(fy*64+y)*W+(fx*64+x)]=0;
-          }
-        }
-      }
-    }
-    /* all black — T-shirt / C emblem / original face disappear. No back spikes added. */
-    for(let i=0;i<W*H;i++){
-      if(keep[i]){ d[i*4]=8; d[i*4+1]=8; d[i*4+2]=14; d[i*4+3]=255; }
-      else { d[i*4]=0; d[i*4+1]=0; d[i*4+2]=0; d[i*4+3]=0; }
-    }
-    ctx.putImageData(img,0,0);
-    const outs=[];
-    for(let fy=0; fy<4; fy++){
-      outs[fy]=[];
-      for(let fx=0; fx<4; fx++){
-        const pts=[];
-        for(let y=0; y<64; y++){
-          for(let x=0; x<64; x++){
-            const gx=fx*64+x, gy=fy*64+y;
-            if(keep[gy*W+gx]) continue;
-            let n=0;
-            if(x>0&&keep[gy*W+gx-1]) n++;
-            if(x<63&&keep[gy*W+gx+1]) n++;
-            if(y>0&&keep[(gy-1)*W+gx]) n++;
-            if(y<63&&keep[(gy+1)*W+gx]) n++;
-            if(n) pts.push({x,y});
-          }
-        }
-        outs[fy][fx]=pts;
-      }
-    }
-    bodySheet=c; outlines=outs;
-    return c;
-  }
-
-  function getSheet(){
-    if(bodySheet) return bodySheet;
-    return buildBodySheet();
   }
 
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
@@ -23174,72 +23111,134 @@ window.__F65={
     const back=face===3;
     const front=face===0||back;
     const dir=left?-1:1;
-    const row=back?3:front?0:(left?1:2);
-    const col=0; /* standing frame, same pose as Galamety */
-    const sheet=getSheet();
-    const ow=Math.max(2, Math.round(1.4*s));
+    const ow=Math.max(2, Math.round(1.35*s));
+    const armW=Math.max(2, Math.round(2.15*s));
+    const legW=Math.max(2, Math.round(2.35*s));
 
-    /* dragon wings first, behind the body */
+    /* cape first, behind the body — replaces the dragon wings */
+    drawCape(cx,cy,dir,tt,s,face===0,back);
+
+    /* little glitch ghost — beside him, not a tail, clear of the cape */
+    const gx=front?(cx-22*s):(cx-dir*22*s);
+    drawGhost(gx, cy-38*s, tt, s);
+
+    /* ----- long thin legs + black shoes, slight stride ----- */
+    const hipY=cy-18*s;
+    const lHipX=cx-2.2*s, rHipX=cx+2.2*s;
+    const lFootX=cx-(front?3.4:dir*1.2)*s, lFootY=cy;
+    const rFootX=cx+(front?4.2:dir*2.8)*s, rFootY=cy;
     if(front){
-      drawWing(cx,cy,-1,tt,s);
-      drawWing(cx,cy, 1,tt,s);
+      slimLimb(lHipX,hipY,lFootX,lFootY-2.2*s,tt,s,legW,0);
+      slimLimb(rHipX,hipY,rFootX,rFootY-2.2*s,tt,s,legW,2);
     }else{
-      drawWing(cx,cy, dir,tt,s);
+      /* far leg first */
+      slimLimb(cx-dir*1.4*s,hipY, cx-dir*2.4*s, lFootY-2.2*s, tt,s,legW,0);
+      slimLimb(cx+dir*1.4*s,hipY, cx+dir*3.0*s, rFootY-2.2*s, tt,s,legW,2);
     }
+    /* shoes */
+    function shoe(x,y){
+      const pts=[
+        [x-3.1*s, y-2.6*s],
+        [x+3.1*s, y-2.6*s],
+        [x+3.4*s, y],
+        [x-3.4*s, y]
+      ];
+      poly(pts, BODY);
+      rainbowEdge(pts, tt, Math.max(1,Math.round(s)), 4);
+    }
+    if(front){ shoe(lFootX,lFootY); shoe(rFootX,rFootY); }
+    else { shoe(cx-dir*2.4*s,lFootY); shoe(cx+dir*3.0*s,rFootY); }
 
-    /* little glitch ghost — beside him, not a tail */
-    drawGhost(cx+(front?24*s:dir*24*s), cy-40*s, tt, s);
+    /* ----- lean torso + thin neck ----- */
+    const shY=cy-30.5*s;
+    const waistY=cy-19*s;
+    const torso=[
+      [cx-4.6*s, shY],
+      [cx+4.6*s, shY],
+      [cx+3.3*s, waistY],
+      [cx-3.3*s, waistY]
+    ];
+    poly(torso, BODY);
+    rainbowEdge(torso, tt, ow, 0);
 
-    /* far arm first on side views so it sits slightly behind the body */
-    if(!front) drawArm(cx, cy, -dir, tt, s);
+    /* thin neck, clearly visible — this is what stops him looking chunky */
+    const neck=[
+      [cx-1.35*s, cy-34.2*s],
+      [cx+1.35*s, cy-34.2*s],
+      [cx+1.5*s, shY],
+      [cx-1.5*s, shY]
+    ];
+    poly(neck, BODY);
+    rainbowEdge(neck, tt, Math.max(1,Math.round(s)), 1);
 
-    if(sheet){
-      const fw=64,fh=64,axx=32,ayy=61;
-      g.drawImage(sheet, col*fw, row*fh, fw, fh,
-        Math.round(cx-axx*s), Math.round(cy-ayy*s), fw*s, fh*s);
-      /* bright rainbow outline around the WHOLE body, full rainbow in one frame */
-      const pts=(outlines&&outlines[row]&&outlines[row][col])||[];
-      const ox=cx-axx*s, oy=cy-ayy*s;
-      const px=ow;
-      for(let i=0;i<pts.length;i++){
-        g.fillStyle=colByAngle(pts[i].x, pts[i].y, 32, 40, tt);
-        const dx=Math.round(ox+pts[i].x*s), dy=Math.round(oy+pts[i].y*s);
-        g.fillRect(dx, dy, px, px);
+    /* ----- rounded-square head (normal, not a mountain) ----- */
+    const hcx=cx, hcy=cy-38.2*s;
+    const hw=5.0*s, hh=4.4*s;
+    const head=[
+      [hcx-hw+1.2*s, hcy-hh],
+      [hcx+hw-1.2*s, hcy-hh],
+      [hcx+hw,       hcy-hh+1.4*s],
+      [hcx+hw,       hcy+hh],
+      [hcx-hw,       hcy+hh],
+      [hcx-hw,       hcy-hh+1.4*s]
+    ];
+    poly(head, BODY);
+    rainbowEdge(head, tt, ow, 2);
+    drawHair(cx, hcy-hh, tt, s, face);
+
+    /* ----- arms: one relaxed, one raised holding the cape ----- */
+    const lSh=cx-4.6*s, rSh=cx+4.6*s;
+    if(front){
+      /* left arm hangs relaxed at his side */
+      const lEl=cx-7.2*s, lEy=cy-20*s;
+      const lHx=cx-6.6*s, lHy=cy-11.5*s;
+      slimLimb(lSh, shY+1*s, lEl, lEy, tt, s, armW, 1);
+      slimLimb(lEl, lEy, lHx, lHy, tt, s, armW, 3);
+      disc(lHx, lHy, armW*0.7, BODY);
+      const steps=8;
+      for(let i=0;i<steps;i++){
+        const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2, r=armW*0.7+1;
+        rainbowLine(lHx+Math.cos(a0)*r, lHy+Math.sin(a0)*r, lHx+Math.cos(a1)*r, lHy+Math.sin(a1)*r, tt, Math.max(1,Math.round(s)), i);
+      }
+      /* right arm raised, holding the cape's front edge */
+      const rEl=cx+10.5*s, rEy=cy-33*s;
+      const rHx=cx+14.5*s, rHy=cy-29*s;
+      slimLimb(rSh, shY+1*s, rEl, rEy, tt, s, armW, 2);
+      slimLimb(rEl, rEy, rHx, rHy, tt, s, armW, 4);
+      disc(rHx, rHy, armW*0.75, BODY);
+      for(let i=0;i<steps;i++){
+        const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2, r=armW*0.75+1;
+        rainbowLine(rHx+Math.cos(a0)*r, rHy+Math.sin(a0)*r, rHx+Math.cos(a1)*r, rHy+Math.sin(a1)*r, tt, Math.max(1,Math.round(s)), i);
       }
     }else{
-      /* fallback: boxy Galamety proportions, flat-top head */
-      g.fillStyle='#08080e';
-      g.fillRect(cx-7*s, cy-40*s, 14*s, 13*s);
-      g.fillRect(cx-8*s, cy-29*s, 16*s, 16*s);
-      g.fillRect(cx-6*s, cy-13*s, 5*s, 13*s);
-      g.fillRect(cx+1*s, cy-13*s, 5*s, 13*s);
+      /* far arm, slightly behind */
+      slimLimb(cx-dir*3*s, shY+1*s, cx-dir*5.5*s, cy-20*s, tt,s,armW,1);
+      slimLimb(cx-dir*5.5*s, cy-20*s, cx-dir*5.0*s, cy-12*s, tt,s,armW,3);
+      disc(cx-dir*5.0*s, cy-12*s, armW*0.65, BODY);
+      /* near arm holds the cape that streams behind */
+      const hx=cx-dir*12*s, hy=cy-30*s;
+      slimLimb(cx+dir*3*s, shY+1*s, cx-dir*6*s, cy-34*s, tt,s,armW,2);
+      slimLimb(cx-dir*6*s, cy-34*s, hx, hy, tt,s,armW,4);
+      disc(hx, hy, armW*0.75, BODY);
     }
 
-    /* near arm (or both, on front/back) in front of the body so they read clearly */
-    if(front){
-      drawArm(cx, cy, -1, tt, s);
-      drawArm(cx, cy,  1, tt, s);
-    }else{
-      drawArm(cx, cy, dir, tt, s);
-    }
-
-    /* bow tie on the CHEST, not a mouth on the face */
-    const bx=cx, by=cy-29*s;
-    const bowL=[[bx,by],[bx-5.0*s,by-2.2*s],[bx-4.8*s,by+2.2*s]];
-    const bowR=[[bx,by],[bx+5.0*s,by-2.2*s],[bx+4.8*s,by+2.2*s]];
+    /* bow tie on the CHEST / collar — not a mouth */
+    const bx=cx, by=cy-29.2*s;
+    const bowL=[[bx,by],[bx-4.2*s,by-1.8*s],[bx-4.0*s,by+1.8*s]];
+    const bowR=[[bx,by],[bx+4.2*s,by-1.8*s],[bx+4.0*s,by+1.8*s]];
     poly(bowL,'#3a0010'); poly(bowR,'#3a0010');
-    poly([[bx,by-1.5*s],[bx+1.7*s,by],[bx,by+1.5*s],[bx-1.7*s,by]], '#5a1020');
+    poly([[bx,by-1.2*s],[bx+1.4*s,by],[bx,by+1.2*s],[bx-1.4*s,by]], '#5a1020');
     rainbowEdge(bowL, tt, 1, 2);
     rainbowEdge(bowR, tt, 1, 3);
 
     /* small RAINBOW tic-tac eyes only — no mouth */
     if(!back){
       if(front){
-        ticTac(cx-3.6*s, cy-35*s, 5.0*s, 2.2*s, tt, 0);
-        ticTac(cx+3.6*s, cy-35*s, 5.0*s, 2.2*s, tt, 2);
+        ticTac(cx-2.6*s, hcy-0.2*s, 4.2*s, 1.9*s, tt, 0);
+        ticTac(cx+2.6*s, hcy-0.2*s, 4.2*s, 1.9*s, tt, 2);
       }else{
-        ticTac(cx+dir*1.2*s, cy-35*s, 4.6*s, 2.1*s, tt, 0);
-        ticTac(cx+dir*5.0*s, cy-34.8*s, 3.6*s, 1.9*s, tt, 2);
+        ticTac(cx+dir*1.0*s, hcy-0.2*s, 3.8*s, 1.8*s, tt, 0);
+        ticTac(cx+dir*3.8*s, hcy,       3.0*s, 1.6*s, tt, 2);
       }
     }
   }
@@ -23256,9 +23255,10 @@ window.__F65={
       g.fillStyle=COLS[i%COLS.length];
       g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
-    floorSpot(200, 208, 90, 14);
-    const s=sc||2.55;
-    drawVoidV72(200, 200, t||0.8, 0, s);
+    floorSpot(186, 208, 96, 14);
+    const s=sc||2.45;
+    /* a little left of centre so the cape has room to billow */
+    drawVoidV72(186, 200, t||0.8, 0, s);
     if(typeof txt==='function') txt('VOID', 200, 8, '#e0d0ff', 12, 'center');
   }
 
@@ -23270,15 +23270,16 @@ window.__F65={
       g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
     floorSpot(100, 206, 70, 12);
-    floorSpot(292, 206, 78, 12);
+    floorSpot(278, 206, 86, 12);
     const s=sc||2.15;
     if(typeof sprite==='function'&&typeof IMG!=='undefined'&&IMG.gala){
       sprite('gala', 0, 0, 100, 196, s);
     }
-    drawVoidV72(292, 196, t||0.8, 0, s);
+    /* Void a bit left of the old 292 so the cape stays on screen */
+    drawVoidV72(268, 196, t||0.8, 0, s);
     if(typeof txt==='function'){
       txt('GALAMETY', 100, 8, '#60e060', 10, 'center');
-      txt('VOID', 292, 8, '#e0d0ff', 10, 'center');
+      txt('VOID', 268, 8, '#e0d0ff', 10, 'center');
     }
   }
 
@@ -26315,7 +26316,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='e69687ec5266fb91';
+const GAME_BUILD='ed34a8dfbbd854a5';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
