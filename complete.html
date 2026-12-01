@@ -2549,8 +2549,17 @@ function mcEnterRoom(ch,room,from){ const nc=ch!==MCS.ch; MCS.ch=ch; MCS.room=ro
   else if(r.start){ P.x=r.start[0]; P.y=r.start[1]; }
   // never spawn inside a wall: nudge to the nearest open spot
   if(!r.side&&mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; } }
-  if(r.side){ P.vy=0; MCS.crumb={}; if(from==='e') P.y=r.sideY||P.y; else if(from==='w') P.y=r.sideYE||r.sideY||P.y; }
-  MCS.ex=P.x; MCS.ey=P.y; encGrace=1.2; resetEnc(); P.vy=0;
+  if(r.side){ P.vy=0; MCS.crumb={};
+    if(from==='e') P.y=r.sideY||P.y;
+    else if(from==='w') P.y=r.sideYE||r.sideY||P.y;
+    else if(!(from&&from.x!==undefined&&from.y!==undefined&&from.y<=230)){
+      if(r.start) P.y=r.start[1];
+      else if(from==='w') P.y=r.sideYE||r.sideY||P.y;
+      else P.y=r.sideY||r.sideYE||P.y;
+    }
+    if(P.y>230) P.y=r.sideY||r.sideYE||r.start&&r.start[1]||208;
+  }
+  MCS.ex=P.x; MCS.ey=P.y; if(r.side) MCS.cp={ch:MCS.ch,room:MCS.room,x:P.x,y:P.y}; encGrace=1.2; resetEnc(); P.vy=0;
   if(r.enter) r.enter(); if(nc||from) mcSave();
   if(r.banner&&!mcFlag('ban_'+ch+'_'+room)){ mcSet('ban_'+ch+'_'+room); AREA_BANNER={t:2.2,name:r.name}; } }
 function mcNextChapter(){ const n=MCS.ch+1;
@@ -2652,8 +2661,14 @@ function mcSideUpdate(dt,r){ const sp=86; let dx=(held.right?1:0)-(held.left?1:0
   if(!P.vy&&(mcSideSolid(P.x-5,P.y+1)||mcSideSolid(P.x+4,P.y+1))&&mcTile(Math.floor(P.x/16),Math.floor((P.y+2)/16))==='J'){ P.vy=-400; P.spring=true; beep(880,0.08,'triangle',0.06); }   // walking onto a spring
   if(MCS.crumb) for(const k in MCS.crumb){ const c=MCS.crumb[k]; if(c.gone>0){ c.gone-=dt; if(c.gone<=0) delete MCS.crumb[k]; } else { c.t-=dt; if(c.t<=0){ c.gone=3; beep(200,0.06,'square',0.04); } } }
   if(dx){ P.anim+=dt*9; P.frame=Math.floor(P.anim)%4; } else P.frame=0;
+  if(MCS.inv>0) MCS.inv-=dt;
   const tc=mcTile(Math.floor(P.x/16),Math.floor((P.y-2)/16));
-  if(tc==='^'||P.y>250){ P.hp=Math.max(1,P.hp-2); SFX.hurt(); mcToast(P.y>250?'* You fell! (-2 HP)':'* Ouch, spikes! (-2 HP)',1.5); P.x=MCS.ex; P.y=MCS.ey; P.vy=0; } }
+  const onSafe=(!P.vy||P.vy===0)&&(mcSideSolid(P.x-5,P.y+1)||mcSideSolid(P.x+4,P.y+1))&&tc!=='^'&&P.y<=240;
+  if(onSafe){ MCS.cp={ch:MCS.ch,room:MCS.room,x:P.x,y:P.y}; }
+  if((tc==='^'||P.y>250)&&!(MCS.inv>0)&&!MCS.dead&&!MCS._spikeDead){
+    if(typeof mcSideDie==='function') mcSideDie(P.y>250?'fall':'spikes');
+    else { P.hp=Math.max(1,P.hp-2); SFX.hurt(); mcToast(P.y>250?'* You fell! (-2 HP)':'* Ouch, spikes! (-2 HP)',1.5); P.x=MCS.ex; P.y=MCS.ey; P.vy=0; }
+  } }
 function mcWalker(o,dt){ if(o.dead) return; o.dir=o.dir||1; const r=mcRoom();
   if(r.side){ const nx=o.x+o.dir*o.sp*dt; if(!mcSideSolid(nx+o.dir*8,o.y+2)||mcSideSolid(nx+o.dir*8,o.y-6)||nx<o.x0||nx>o.x1) o.dir*=-1; else o.x=nx; }
   else { o.x+=o.dir*o.sp*dt; if(o.x<o.x0||o.x>o.x1) o.dir*=-1; } }
@@ -19688,7 +19703,7 @@ window.__F65={
 };
 })();
 
-/* v66/v79 — TRUE FORM GALAMETY, Multiverse Chaos Chapter 2.
+/* v66/v79 — TRUE FORM GALAMETY, final boss at the end of THE ULTRAVERSE.
    Keeps the scripted coconut-BONK fight (MC_BOSS.galamety) 1:1.
    After the escape (or when a FILE 1 save with gala_escaped talks to the
    peak machine), he bursts back in his TRUE FORM: Alejandro's drawing —
@@ -20239,8 +20254,13 @@ window.__F65={
     if(state==='battle') return false;
     P.hp=P.max;
     dialog=null;
+    const fromUltra=!!(MCS&&MCS._tfFromUltra);
     mcCut([
-      {draw:()=>g66DrawCine(0), lines:[
+      {draw:()=>g66DrawCine(0), lines: fromUltra?[
+        '* The Devourer is gone. The rift tears wider than before.',
+        '* A black portal climbs out of the wound in the world.',
+        '* GALAMETY: You thought that was the end, One?'
+      ]:[
         '* The portal behind him flares open again!',
         '* The portal behind him gets bigger than before.',
         '* GALAMETY: You thought a coconut would stop me?'
@@ -20274,11 +20294,20 @@ window.__F65={
       {draw:()=>g66DrawEnd(1), lines:['* The figure grabs a remote control.']},
       {draw:()=>g66DrawEnd(2), lines:['* A jagged rift tears open. You can see the void on the other side.']},
       {draw:()=>g66DrawEnd(3), lines:['* The figure turns around.','* VOID: '+LINE]},
-      {draw:()=>g66DrawPeakEmpty(), lines:[
+      {draw:()=>g66DrawPeakEmpty(), lines: (MCS&&MCS._tfFromUltra)?[
+        '* The rift snaps shut. THE ULTRAVERSE goes quiet.',
+        '* TRUE FORM GALAMETY is gone. You can go back to the world select.'
+      ]:[
         '* The rift snaps shut. You are back on Todust\'s Peak.',
         '* The machine is still waiting. Talk to it to travel on.'
       ]}
-    ],()=>{});
+    ],()=>{
+      if(MCS&&MCS._tfFromUltra){
+        MCS._tfFromUltra=false;
+        if(window.__UV78&&typeof __UV78.endToWorlds==='function') __UV78.endToWorlds();
+        else if(typeof openWorlds==='function') openWorlds();
+      }
+    });
   }
 
   /* After the coconut escape lines, start the burst / transform cine. */
@@ -20286,9 +20315,8 @@ window.__F65={
     P.hp=P.max; mcSet('gala_escaped'); mcSave(); MC_RC=null;
     say([
       '* You got away. Your HP is back to full.',
-      '* Your machine is waiting on the peak. (Talk to it to travel on.)',
-      '* ...The portal behind him is still flickering.'
-    ],()=>{ g66Start(); });
+      '* Your machine is waiting on the peak. (Talk to it to travel on.)'
+    ]);
   };
 
   /* FILE 1 / return visits: talk to the machine before travel to start the fight. */
@@ -20296,10 +20324,7 @@ window.__F65={
   const mach=peak&&(peak.objs||[]).find(o=>o.k==='machine');
   if(mach){
     mach.talk=function(){
-      if(mcFlag('gala_escaped')&&!mcFlag(FLAG)){
-        g66Start();
-        return;
-      }
+      /* True Form now waits at the end of THE ULTRAVERSE, not here at the start. */
       mcNextChapter();
     };
   }
@@ -20867,7 +20892,7 @@ window.__F65={
     const _choose=chooseWorld;
     chooseWorld=function(i){
       if(i===2){
-        if(!grUnlocked()){ WS.msg='Beat TRUE FORM GALAMETY in Chapter 2 to unlock!'; WS.mt=2.4; if(typeof beep==='function') beep(160,0.15,'square',0.06); return; }
+        if(!grUnlocked()){ WS.msg='Beat TRUE FORM GALAMETY at the end of THE ULTRAVERSE to unlock!'; WS.mt=2.4; if(typeof beep==='function') beep(160,0.15,'square',0.06); return; }
         if(SFX&&SFX.ok) SFX.ok();
         grStart();
         return;
@@ -25787,7 +25812,13 @@ window.__F65={
     }
     if(U.win>0){
       U.win-=dt;
-      if(U.win<=0) endToWorlds();
+      if(U.win<=0){
+        if(typeof window.__onUltraDevourerWin==='function'){
+          const keep=window.__onUltraDevourerWin();
+          if(keep===false) return;
+        }
+        endToWorlds();
+      }
       return;
     }
 
@@ -26313,12 +26344,179 @@ window.__F65={
   };
 })();
 
+// ======================= v89: 2-D spike death — tap / A / Z / Enter to respawn =======================
+// Alejandro (iPad): falling on spikes in the 2-D world, then clicking
+// respawn/retry did nothing. Spike / fall deaths now open a retry screen
+// that accepts a tap anywhere, the on-screen A button, and keyboard Z/Enter.
+// Respawn is at the last safe checkpoint with full HP. A 1-second
+// auto-respawn runs if nothing is pressed. Death cannot retrigger while
+// already dead or during post-respawn invulnerability.
+(function(){
+  function wantRetry(){
+    return !!(typeof pressed!=='undefined' && (pressed.a||pressed.j||pressed.start));
+  }
+
+  function safePoint(){
+    const r=(typeof mcRoom==='function'&&mcRoom())||{};
+    const fallbackY=r.sideY||r.sideYE||(r.start&&r.start[1])||208;
+    const fallbackX=(r.start&&r.start[0])||MCS.ex||40;
+    let cp=MCS.cp||{ch:MCS.ch,room:MCS.room,x:MCS.ex,y:MCS.ey};
+    if(cp.y==null||cp.y>230||cp.y<16){ cp={ch:MCS.ch,room:MCS.room,x:fallbackX,y:fallbackY}; }
+    return cp;
+  }
+
+  function mcSideDie(why){
+    if(!MCS||MCS.dead||MCS._spikeDead) return;
+    if((MCS.inv||0)>0) return;
+    MCS.dead={t:0, why:why||'spikes'};
+    MCS._spikeDead=true;
+    P.vy=0; P.spring=false;
+    if(typeof SFX!=='undefined'&&SFX.hurt) SFX.hurt();
+    if(typeof retState!=='undefined') retState='mc';
+    if(typeof T!=='undefined') T=0;
+    state='gameover';
+  }
+  window.mcSideDie=mcSideDie;
+
+  function mcSideRespawn(){
+    if(!MCS) return;
+    const cp=safePoint();
+    P.hp=P.max;
+    P.vy=0; P.spring=false; P.frame=0;
+    B=null; ENC=null; MENU=null; dialog=null;
+    MCS.dead=null; MCS._spikeDead=false; MCS.inv=1.25; MCS.crumb={};
+    state='mc';
+    if(typeof retState!=='undefined') retState='mc';
+    if(cp&&(cp.ch!==MCS.ch||cp.room!==MCS.room)){
+      mcEnterRoom(cp.ch, cp.room, {x:cp.x,y:cp.y});
+    }else{
+      P.x=cp.x; P.y=cp.y;
+    }
+    if(P.y>230){ const r=mcRoom()||{}; P.y=r.sideY||r.sideYE||208; }
+    if(typeof encGrace!=='undefined') encGrace=2;
+    if(typeof mcToast==='function') mcToast('* You get back up.');
+  }
+  window.mcSideRespawn=mcSideRespawn;
+
+  /* Only steal mcRespawn for an actual 2-D spike/fall death, never for boss retries. */
+  if(typeof mcRespawn==='function'){
+    const _resp=mcRespawn;
+    mcRespawn=function(){
+      if(MCS&&(MCS._spikeDead||MCS.dead)&&!MCS.lab){ mcSideRespawn(); return; }
+      const r=_resp.apply(this,arguments);
+      if(MCS&&(MCS._spikeDead||MCS.dead)){ MCS.dead=null; MCS._spikeDead=false; MCS.inv=Math.max(MCS.inv||0,1.25); }
+      if(P){ P.vy=0; P.spring=false; }
+      return r;
+    };
+  }
+
+  if(typeof drawGameOver==='function'){
+    const _dgo=drawGameOver;
+    drawGameOver=function(){
+      _dgo.apply(this,arguments);
+      if(!(MCS&&(MCS._spikeDead||MCS.dead))) return;
+      const why=(MCS.dead&&MCS.dead.why)||'spikes';
+      const t=MCS.dead?MCS.dead.t:(typeof T==='number'?T:0);
+      const left=Math.max(0,1-t);
+      txt(why==='fall'?'You fell!':'You fell on the spikes!',200,168,'#ff8080',12,'center');
+      txt(IS_TOUCH?'TAP ANYWHERE  or  A  to respawn':'TAP / Z / ENTER  or  A  to respawn',200,208,'#ffe080',10,'center');
+      if(left>0.02) txt('Auto-respawn in '+left.toFixed(1)+'s',200,222,'#aaa',8,'center');
+    };
+  }
+
+  /* Take over GAME OVER only for a marked 2-D spike/fall death.
+     Use MCS.dead.t so a leftover global T can never lock or skip the prompt. */
+  if(typeof step==='function'){
+    const _step=step;
+    step=function(dt){
+      const spikeGo=typeof state!=='undefined'&&state==='gameover'&&MCS&&(MCS._spikeDead||MCS.dead);
+      if(spikeGo){
+        if(MCS.dead) MCS.dead.t=(MCS.dead.t||0)+(dt||0);
+        if(typeof drawGameOver==='function') drawGameOver();
+        const goT=MCS.dead?MCS.dead.t:(typeof T==='number'?T:0);
+        if(goT>=1 || (goT>0.12 && wantRetry())){
+          mcSideRespawn();
+        }
+        return;
+      }
+      return _step(dt);
+    };
+  }
+
+  /* Paper-world chase spikes: full HP at the last checkpoint, no leftover locks. */
+  if(typeof f65Hurt==='function'){
+    const _h=f65Hurt;
+    f65Hurt=function(){
+      const before=typeof P!=='undefined'?P.hp:0;
+      _h.apply(this,arguments);
+      if(typeof F65!=='undefined'&&F65&&before>0&&P.hp>0&&F65.bannerName==='TRY AGAIN'){
+        P.hp=P.max;
+        F65.inv=Math.max(F65.inv||0,1.25);
+        F65.spikes=[];
+      }
+    };
+  }
+})();
+
+// ======================= v90: TRUE FORM GALAMETY waits at the end of THE ULTRAVERSE =======================
+// Alejandro: "Make true form galamety at the end of the world of the game, not beginning."
+// The fight itself is unchanged. It no longer auto-starts after the Chapter 2
+// coconut escape (or from the Todust's Peak machine). After the MULTIVERSAL
+// DEVOURER falls in THE ULTRAVERSE, True Form Galamety is the final boss.
+(function(){
+  function ensureMC(){
+    if(typeof MCS!=='undefined'&&MCS) return true;
+    try{
+      if(typeof MCSLOT==='number'&&typeof mcReadSlot==='function'){
+        const s=mcReadSlot(MCSLOT);
+        if(s&&typeof mcContinue==='function'){ mcContinue(s); return !!MCS; }
+      }
+    }catch(e){}
+    if(typeof mcNew==='function'){
+      MCS=mcNew();
+      if(typeof mcBaseP==='function' && !(P&&P.max)) mcBaseP();
+      return true;
+    }
+    return false;
+  }
+
+  function alreadyWon(){
+    return typeof mcFlag==='function' && !!mcFlag('gala_true');
+  }
+
+  function startTrueFormAtEnd(){
+    if(alreadyWon()) return false;
+    if(!ensureMC()) return false;
+    if(typeof P!=='undefined'&&P&&P.max) P.hp=P.max;
+    MCS._tfFromUltra=true;
+    dialog=null; B=null; MENU=null; ENC=null;
+    state='mc';
+    if(typeof retState!=='undefined') retState='mc';
+    if(window.__UV78){ /* hide Ultraverse C/D pads; fight uses the normal pad */ }
+    try{ const padC=document.getElementById('uv-btn-c'), padD=document.getElementById('uv-btn-d');
+      if(padC) padC.style.display='none'; if(padD) padD.style.display='none'; }catch(e){}
+    if(window.__G66&&typeof __G66.start==='function') return __G66.start();
+    if(typeof MC_BOSS!=='undefined'&&MC_BOSS.galatrue&&typeof mcFight==='function'){
+      mcFight(MC_BOSS.galatrue,null); return true;
+    }
+    return false;
+  }
+
+  window.__onUltraDevourerWin=function(){
+    if(alreadyWon()) return true; /* proceed to world select */
+    const ok=startTrueFormAtEnd();
+    return ok?false:true; /* false = do not endToWorlds, we took over */
+  };
+
+  window.__TF90={ start:startTrueFormAtEnd, ensureMC, alreadyWon };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='baaab21f27e05b6b';
+const GAME_BUILD='b16b26ec39fdc475';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
