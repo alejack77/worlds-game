@@ -20301,8 +20301,8 @@ window.__F65={
           '* AGENT: Track GALAMETY. The DNA tracker is on the desk. Pick it up.'
         ])},
         {k:'desk',x:200,y:152-24,trad:20,talk:()=>{
-          if(grFlag('got_tracker')) say(['* The desk is clear. You already have the DNA TRACKER.','* The little screen still says: TRACKING: VOID']);
-          else { grSet('got_tracker'); grSave(); say(['* You pick up the DNA TRACKER. It is cold and slightly glitchy.','* It boots... DNA lock... "GALAMETY"?','* ...wait. The name on the screen is VOID.','* It tracked VOID, Galamety\'s brother, by accident.']); }
+          if(grFlag('got_tracker')) say(['* The desk is clear. You already have the DNA TRACKER.','* The little screen still says: TRACKING: '+(grFlag('found_void')?'VOID.':'GALAMETY.')]);
+          else { grSet('got_tracker'); grSave(); say(['* You pick up the DNA TRACKER. It is cold and slightly glitchy.','* It boots... DNA lock... searching...','* TRACKING: GALAMETY. The agent nods. Follow the signal east.']); }
         }},
         {k:'screen',x:280,y:72,trad:20,talk:()=>say(['* A wall screen flashes:','* HEROES ENTERPRISES','* MISSION: TRACK GALAMETY','* THREAT: ULTRA','* The photo next to the name keeps flickering. It does not look quite right.'])},
         {k:'note',x:56,y:100,trad:20,talk:()=>say([
@@ -20455,17 +20455,14 @@ window.__F65={
       /* agent blocky */
       g.fillStyle='#203050'; g.fillRect(250,150,20,40); g.fillStyle='#f0d0a0'; g.fillRect(254,140,12,12);
     }else{
-      /* tracker locked onto VOID */
-      g.fillStyle='#0a0614'; g.fillRect(0,0,VW,VH);
+      /* tracker locked onto GALAMETY — the Void reveal comes later */
+      g.fillStyle='#05060c'; g.fillRect(0,0,VW,VH);
+      g.fillStyle='#10121a'; g.fillRect(0,160,VW,80);
       g.fillStyle='#1a1a22'; g.fillRect(150,70,100,70);
       g.fillStyle='#08041a'; g.fillRect(156,76,88,50);
-      txt('DNA LOCK',200,58,'#f66',10,'center');
-      txt('VOID',200,100,'#c8f',16,'center');
-      if(typeof window.__G66==='object'&&__G66.drawEnd){
-        /* tiny void-like figure under the screen */
-      }
-      g.fillStyle='#000'; g.fillRect(186,160,28,36);
-      ['#ff3040','#ffe040','#40e060','#40a0ff'].forEach((c,i)=>{ g.fillStyle=c; g.fillRect(185,160+i*9,1,9); g.fillRect(214,160+i*9,1,9); });
+      txt('DNA LOCK',200,58,'#9ef',10,'center');
+      txt('GALAMETY',200,100,'#ffe14a',12,'center');
+      if(IMG.knight) sprite('knight',0,0,200,200,1);
     }
   }
 
@@ -20486,10 +20483,9 @@ window.__F65={
       ]},
       {draw:()=>grDrawIntro(3), lines:[
         '* The tracker boots. DNA lock... searching...',
-        '* It beeps. The name on the screen is VOID.',
-        '* HEROES ENTERPRISES: ...that can\'t be right. It should be Galamety.',
-        '* The tracker accidentally locked onto VOID, Galamety\'s brother.',
-        '* The signal is already pulling you east, into a glitched place.'
+        '* It beeps. TRACKING: GALAMETY.',
+        '* HEROES ENTERPRISES: Follow the signal east. Bring him in.',
+        '* The path out of HQ looks ordinary. A meadow. A city. The sea.'
       ]}
     ],i:-1,then:()=>{ grSet('intro_done'); grSet('got_tracker'); GRS.room=0; P.x=80; P.y=140; grSave(); }};
     grCutNext();
@@ -20514,6 +20510,7 @@ window.__F65={
     GRS.ex=P.x; GRS.ey=P.y;
     if(r.banner) GRS.banner=2.0;
     dialog=null;
+    if(typeof window.__grAfterEnter==='function') window.__grAfterEnter(i,from);
   }
   function grStart(opts){
     grUnlock();
@@ -20745,7 +20742,7 @@ window.__F65={
     if(grFlag('got_tracker')){
       g.fillStyle='rgba(0,0,0,.75)'; g.fillRect(VW-130,4,126,26);
       txt('DNA TRACKER', VW-67, 6, '#9ef', 8, 'center');
-      txt('TRACKING: VOID', VW-67, 16, '#f86', 8, 'center');
+      txt(grFlag('found_void')?'TRACKING: VOID':'TRACKING: GALAMETY', VW-67, 16, grFlag('found_void')?'#f86':'#ffe14a', 8, 'center');
     }
     if(GRS.banner>0){
       g.fillStyle='rgba(0,0,0,.7)'; g.fillRect(0,90,VW,28);
@@ -22568,13 +22565,15 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v72: redesigned VOID sprite =======================
-// Matches Alejandro's Roblox avatar more closely: all-black body, shimmering
-// rainbow neon outlines (Glitch Virus), horns, glowing eyes, green and rainbow
-// blade spikes, tail, bow tie. Used in the TV ending and anywhere else Void
-// is drawn. Gore-free.
+// ======================= v72/v74: VOID sprite =======================
+// Alejandro: Void looked derpy / "like an ant". Reuse GALAMETY's normal
+// body (same silhouette and proportions), recolored all-black with
+// shimmering rainbow neon outlines (Glitch Virus), plus horns, glowing
+// menacing eyes, green/rainbow blade spikes, a tail and a bow tie.
+// No thin insect limbs, no segmented ant body. Gore-free.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  let baseSheet=null, phaseSheets=[];
 
   function pixLine(x0,y0,x1,y1,col,w){
     const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
@@ -22582,139 +22581,189 @@ window.__F65={
     g.fillStyle=col;
     for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
   }
-  /* shimmering rainbow outline — colors crawl along the edge */
-  function rainbowEdge(x,y,w,h,t){
-    const off=((t||0)*14)|0;
-    for(let i=0;i<w;i++){
-      g.fillStyle=COLS[(i+off)%COLS.length];
-      g.fillRect(x+i,y,1,1); g.fillRect(x+i,y+h-1,1,1);
-    }
-    for(let i=0;i<h;i++){
-      g.fillStyle=COLS[(i+off+2)%COLS.length];
-      g.fillRect(x,y+i,1,1); g.fillRect(x+w-1,y+i,1,1);
-    }
+
+  function isRainbow(r,gv,b){
+    const mx=Math.max(r,gv,b), mn=Math.min(r,gv,b);
+    return mx-mn>90 && mx>150;
   }
-  function outlineRect(x,y,w,h,t){
-    g.fillStyle='#000';
-    g.fillRect(x,y,w,h);
-    rainbowEdge(x,y,w,h,t);
+
+  /* Recolor Galamety's sheet: keep the rainbow arms, turn the body black. */
+  function buildBase(){
+    if(baseSheet) return baseSheet;
+    const src=typeof IMG!=='undefined'&&IMG.gala;
+    if(!src||!src.width) return null;
+    const c=document.createElement('canvas');
+    c.width=src.width; c.height=src.height;
+    const ctx=c.getContext('2d');
+    ctx.drawImage(src,0,0);
+    const img=ctx.getImageData(0,0,c.width,c.height);
+    const d=img.data, W=c.width, H=c.height;
+    for(let y=0;y<H;y++){
+      for(let x=0;x<W;x++){
+        const i=(y*W+x)*4;
+        if(d[i+3]<8) continue;
+        if(isRainbow(d[i],d[i+1],d[i+2])) continue;
+        /* body, legs, visor, chest ring — all black */
+        d[i]=8; d[i+1]=8; d[i+2]=14; d[i+3]=255;
+      }
+    }
+    ctx.putImageData(img,0,0);
+    baseSheet=c;
+    return baseSheet;
   }
-  function glowEye(x,y,s,t){
-    /* outer glow, white eye, bright pupil */
-    g.fillStyle='rgba(64,160,255,0.35)';
-    g.fillRect(x-1,y-1,s+2,s+2);
-    g.fillStyle='#f0f8ff';
-    g.fillRect(x,y,s,s);
-    g.fillStyle=((t*8)|0)%7===0?'#c060ff':'#40e8ff';
-    g.fillRect(x+1,y+1,Math.max(1,s-2),Math.max(1,s-2));
-    g.fillStyle='#fff';
-    g.fillRect(x,y,1,1);
+
+  /* Rainbow outline around the black body, colors crawl with phase. */
+  function sheetFor(t){
+    const base=buildBase();
+    if(!base) return null;
+    const phase=((t||0)*12|0)%6;
+    if(phaseSheets[phase]) return phaseSheets[phase];
+    const c=document.createElement('canvas');
+    c.width=base.width; c.height=base.height;
+    const ctx=c.getContext('2d');
+    ctx.drawImage(base,0,0);
+    const img=ctx.getImageData(0,0,c.width,c.height);
+    const d=img.data, W=c.width, H=c.height;
+    const out=ctx.createImageData(W,H);
+    out.data.set(d);
+    const o=out.data;
+    const col=i=>{
+      const hex=COLS[(i+phase)%COLS.length];
+      return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+    };
+    for(let y=1;y<H-1;y++){
+      for(let x=1;x<W-1;x++){
+        const i=(y*W+x)*4;
+        if(d[i+3]<8) continue;
+        /* only outline the black body, not the already-rainbow arms */
+        if(isRainbow(d[i],d[i+1],d[i+2])) continue;
+        let edge=false;
+        for(let oy=-1;oy<=1&&!edge;oy++) for(let ox=-1;ox<=1;ox++){
+          if(!ox&&!oy) continue;
+          const j=((y+oy)*W+(x+ox))*4;
+          if(d[j+3]<8) edge=true;
+        }
+        if(!edge) continue;
+        const [r,gv,b]=col(x+y);
+        o[i]=r; o[i+1]=gv; o[i+2]=b; o[i+3]=255;
+      }
+    }
+    ctx.putImageData(out,0,0);
+    phaseSheets[phase]=c;
+    return c;
+  }
+
+  function toS(cx,cy,lx,ly,s){
+    return [Math.round(cx+(lx-32)*s), Math.round(cy+(ly-61)*s)];
+  }
+
+  function drawOverlays(cx,cy,t,face,s){
+    const tt=t||0;
+    const front=!!face;
+    /* thick ram horns, curved out from the head — not thin antennae */
+    const hw=Math.max(3,Math.round(2.5*s));
+    const [hlx,hly]=toS(cx,cy,26,22,s);
+    const [hrx,hry]=toS(cx,cy,38,22,s);
+    pixLine(hlx,hly, hlx-6*s,hly-6*s, '#000', hw+1);
+    pixLine(hlx-6*s,hly-6*s, hlx-8*s,hly-14*s, '#000', hw);
+    pixLine(hrx,hry, hrx+6*s,hry-6*s, '#000', hw+1);
+    pixLine(hrx+6*s,hry-6*s, hrx+8*s,hry-14*s, '#000', hw);
+    pixLine(hlx,hly, hlx-6*s,hly-6*s, COLS[(tt*8|0)%6], Math.max(2,hw-1));
+    pixLine(hlx-6*s,hly-6*s, hlx-8*s,hly-14*s, COLS[(tt*8|0)%6], Math.max(1,hw-1));
+    pixLine(hrx,hry, hrx+6*s,hry-6*s, COLS[((tt*8|0)+2)%6], Math.max(2,hw-1));
+    pixLine(hrx+6*s,hry-6*s, hrx+8*s,hry-14*s, COLS[((tt*8|0)+2)%6], Math.max(1,hw-1));
+    g.fillStyle=COLS[(tt*8|0)%6];
+    g.fillRect(Math.round(hlx-10*s), Math.round(hly-16*s), Math.round(4*s), Math.round(4*s));
+    g.fillStyle=COLS[((tt*8|0)+2)%6];
+    g.fillRect(Math.round(hrx+6*s), Math.round(hry-16*s), Math.round(4*s), Math.round(4*s));
+
+    /* tail */
+    const [tx,ty]=toS(cx,cy,26,50,s);
+    const tw=Math.sin(tt*2.2)*3*s;
+    pixLine(tx,ty, tx-8*s+tw, ty+2*s, '#000', Math.max(2,Math.round(2*s)));
+    pixLine(tx-8*s+tw, ty+2*s, tx-14*s+tw, ty+8*s, '#000', Math.max(2,Math.round(2*s)));
+    g.fillStyle=COLS[(tt*8|0)%6];
+    g.fillRect(Math.round(tx-16*s+tw), Math.round(ty+7*s), Math.round(3*s), Math.round(3*s));
+
+    /* green + rainbow blade spikes on the shoulders */
+    const dir=front||face===2?1:-1;
+    for(let i=0;i<4;i++){
+      const [sx,sy]=toS(cx,cy, 42, 28+i*3, s);
+      const col=i%2?'#39e020':COLS[(i+(tt*6|0))%6];
+      pixLine(sx,sy, sx+dir*(10-i)*s, sy-(8-i)*s, '#000', Math.max(2,Math.round(s)));
+      pixLine(sx,sy, sx+dir*(10-i)*s, sy-(8-i)*s, col, Math.max(1,Math.round(s)));
+    }
+
+    if(front){
+      /* menacing glowing eyes over the visor — two slits, not four cute dots */
+      const eyes=[[29,27],[35,27]];
+      for(const [ex,ey] of eyes){
+        const [x,y]=toS(cx,cy,ex,ey,s);
+        const w=Math.max(2,Math.round(3*s)), h=Math.max(2,Math.round(2.5*s));
+        g.fillStyle='rgba(64,200,255,0.45)';
+        g.fillRect(x-2,y-2,w+4,h+4);
+        g.fillStyle='#f0f8ff';
+        g.fillRect(x,y,w,h);
+        g.fillStyle='#20d0ff';
+        g.fillRect(x+1,y+1,Math.max(1,w-2),Math.max(1,h-2));
+        g.fillStyle='#061018';
+        g.fillRect(x+Math.floor(w/2),y,Math.max(1,Math.round(s*0.6)),h);
+      }
+      /* bow tie on the chest, covering Galamety's white ring */
+      const [bx,by]=toS(cx,cy,32,38,s);
+      g.fillStyle='#000';
+      g.fillRect(bx-Math.round(2*s), by-Math.round(1.5*s), Math.round(4*s), Math.round(4*s));
+      g.beginPath(); g.moveTo(bx,by); g.lineTo(bx-7*s,by-4*s); g.lineTo(bx-7*s,by+5*s); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(bx,by); g.lineTo(bx+7*s,by-4*s); g.lineTo(bx+7*s,by+5*s); g.closePath(); g.fill();
+      g.fillStyle=COLS[(tt*10|0)%6];
+      g.fillRect(bx-Math.round(7*s), by-Math.round(4*s), Math.max(2,Math.round(s)), Math.round(9*s));
+      g.fillRect(bx+Math.round(6*s), by-Math.round(4*s), Math.max(2,Math.round(s)), Math.round(9*s));
+      g.fillRect(bx-Math.round(s), by-Math.round(s), Math.round(2*s), Math.round(2*s));
+    }
+
+    if(face===2){
+      /* remote in front of the right arm */
+      const [rx,ry]=toS(cx,cy,48,36,s);
+      g.fillStyle='#141414';
+      g.fillRect(rx,ry-Math.round(4*s), Math.round(6*s), Math.round(9*s));
+      const keys=['#e02030','#40e060','#40a0ff','#ffe040'];
+      keys.forEach((c,i)=>{
+        g.fillStyle=c;
+        g.fillRect(rx+Math.round((1+(i%2)*2)*s), ry-Math.round((2-Math.floor(i/2)*3)*s), Math.round(1.5*s), Math.round(1.5*s));
+      });
+    }
   }
 
   function drawVoidV72(cx,cy,t,face,sc){
-    const S=sc||2;
-    const x=Math.round(cx), y=Math.round(cy);
-    const u=v=>Math.round(v*S);
-    const tw=Math.sin((t||0)*2.2)*2.4*S;
-    const tt=t||0;
-
-    /* tail — longer, with a spiked rainbow tip */
-    const tx=x-u(2), ty=y+u(10);
-    pixLine(tx,ty, tx-u(14)+tw, ty-u(8), '#000', Math.max(2,u(2)));
-    pixLine(tx-u(14)+tw, ty-u(8), tx-u(24)+tw, ty+u(6), '#000', Math.max(2,u(2)));
-    pixLine(tx-u(24)+tw, ty+u(6), tx-u(28)+tw, ty+u(12), '#000', Math.max(2,u(2)));
-    /* tail tip + little spikes */
-    g.fillStyle=COLS[(tt*8|0)%COLS.length];
-    g.fillRect(Math.round(tx-u(29)+tw), ty+u(11), u(3), u(3));
-    pixLine(tx-u(26)+tw, ty+u(8), tx-u(30)+tw, ty+u(4), '#39e020', Math.max(1,u(1)));
-    pixLine(tx-u(26)+tw, ty+u(10), tx-u(32)+tw, ty+u(14), COLS[0], Math.max(1,u(1)));
-
-    /* green + rainbow blade spikes on the shoulder */
-    const dir=face?1:-1;
-    const sx0=x+(face?u(11):-u(11));
-    for(let i=0;i<5;i++){
-      const sy=y-u(12)+i*u(4);
-      const col=i%2?'#39e020':COLS[(i+(tt*6|0))%COLS.length];
-      pixLine(sx0,sy, sx0+dir*u(12-i), sy-u(9), '#000', Math.max(2,u(2)));
-      pixLine(sx0,sy, sx0+dir*u(12-i), sy-u(9), col, Math.max(1,u(1)));
+    const s=sc||2;
+    const x=cx, y=cy;
+    const sheet=sheetFor(t);
+    const row=face===2?1:face?0:3;
+    const col=0;
+    if(sheet){
+      const fw=64,fh=64,axx=32,ayy=61;
+      g.drawImage(sheet, col*fw, row*fh, fw, fh,
+        Math.round(x-axx*s), Math.round(y-ayy*s), fw*s, fh*s);
     }
-
-    /* legs */
-    outlineRect(x-u(8),y+u(14),u(7),u(17),tt);
-    outlineRect(x+u(1),y+u(14),u(7),u(17),tt);
-    /* shoes / tips */
-    g.fillStyle='#000';
-    g.fillRect(x-u(9),y+u(30),u(9),u(3));
-    g.fillRect(x+u(0),y+u(30),u(9),u(3));
-    rainbowEdge(x-u(9),y+u(30),u(9),u(3),tt);
-    rainbowEdge(x+u(0),y+u(30),u(9),u(3),tt);
-
-    /* torso */
-    outlineRect(x-u(11),y-u(7),u(22),u(22),tt);
-
-    /* bow tie — two triangles + knot, rainbow edge */
-    const bx=x-u(1), by=y+u(2);
-    g.fillStyle='#000';
-    g.fillRect(bx,by,u(3),u(3));
-    /* left and right bows */
-    g.beginPath(); g.moveTo(bx,by); g.lineTo(bx-u(6),by-u(3)); g.lineTo(bx-u(6),by+u(5)); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(bx+u(3),by); g.lineTo(bx+u(9),by-u(3)); g.lineTo(bx+u(9),by+u(5)); g.closePath(); g.fill();
-    rainbowEdge(bx,by,u(3),u(3),tt);
-    g.fillStyle=COLS[(tt*10|0)%COLS.length];
-    g.fillRect(bx-u(6),by-u(3),1,u(8));
-    g.fillRect(bx+u(8),by-u(3),1,u(8));
-
-    if(face===2){
-      /* arm out with the remote */
-      outlineRect(x+u(11),y-u(2),u(16),u(6),tt);
-      outlineRect(x+u(26),y-u(8),u(10),u(13),tt);
-      /* remote, more detailed */
-      g.fillStyle='#141414'; g.fillRect(x+u(27),y-u(7),u(8),u(11));
-      rainbowEdge(x+u(27),y-u(7),u(8),u(11),tt);
-      g.fillStyle='#e02030'; g.fillRect(x+u(29),y-u(5),u(2),u(2));
-      g.fillStyle='#40e060'; g.fillRect(x+u(32),y-u(5),u(2),u(2));
-      g.fillStyle='#40a0ff'; g.fillRect(x+u(29),y-u(1),u(2),u(2));
-      g.fillStyle='#ffe040'; g.fillRect(x+u(32),y-u(1),u(2),u(2));
-    }else{
-      outlineRect(x-u(17),y-u(2),u(7),u(16),tt);
-      outlineRect(x+u(10),y-u(2),u(7),u(16),tt);
-      /* hands */
-      outlineRect(x-u(18),y+u(13),u(6),u(5),tt);
-      outlineRect(x+u(11),y+u(13),u(6),u(5),tt);
-    }
-
-    /* head */
-    outlineRect(x-u(10),y-u(28),u(20),u(22),tt);
-    /* horns, thicker, with rainbow tips */
-    pixLine(x-u(7),y-u(28), x-u(14),y-u(40), '#000', Math.max(2,u(3)));
-    pixLine(x+u(6),y-u(28), x+u(13),y-u(40), '#000', Math.max(2,u(3)));
-    pixLine(x-u(7),y-u(28), x-u(14),y-u(40), COLS[(tt*6|0)%COLS.length], 1);
-    pixLine(x+u(6),y-u(28), x+u(13),y-u(40), COLS[((tt*6|0)+2)%COLS.length], 1);
-    g.fillStyle=COLS[(tt*8|0)%COLS.length];
-    g.fillRect(x-u(16),y-u(41),u(4),u(4));
-    g.fillRect(x+u(12),y-u(41),u(4),u(4));
-
-    if(face){
-      /* glowing eyes */
-      glowEye(x-u(6), y-u(20), u(5), tt);
-      glowEye(x+u(2), y-u(20), u(5), tt);
-      /* smile glint — small, not goofy */
-      g.fillStyle='#c01020';
-      g.fillRect(x-u(2),y-u(8),u(4),u(2));
-    }
-
-    /* rare outline glitch shimmer flash */
-    if(((tt*11)|0)%17===0){
-      g.fillStyle=COLS[(tt*20|0)%COLS.length];
-      g.fillRect(x-u(11), y-u(7), 1, u(22));
-    }
+    drawOverlays(x,y,t,face,s);
   }
 
   function drawVoidCloseup(t,sc){
     const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
-    g.fillStyle='#07060c'; g.fillRect(0,0,W,H);
-    g.fillStyle='#0c0a14'; g.fillRect(0,170,W,H-170);
-    drawVoidV72(200, 128, t||0, 1, sc||3.2);
+    g.fillStyle='#1a1824'; g.fillRect(0,0,W,H);
+    g.fillStyle='#12101a'; g.fillRect(0,188,W,H-188);
+    /* faint floor under each brother so black legs still read */
+    g.fillStyle='#241e30';
+    g.beginPath(); g.ellipse(110,172,46,10,0,0,Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(290,172,46,10,0,0,Math.PI*2); g.fill();
+    const s=sc||2.4;
+    /* Galamety on the left, Void on the right — same body, side by side */
+    if(typeof sprite==='function'&&typeof IMG!=='undefined'&&IMG.gala){
+      sprite('gala',0,0,110,170,s);
+    }
+    txt('GALAMETY',110,18,'#60e060',10,'center');
+    drawVoidV72(290,170,t||0,1,s);
+    txt('VOID',290,18,'#c8f',10,'center');
   }
 
   window.drawVoidV72=drawVoidV72;
@@ -23611,12 +23660,418 @@ window.__F65={
   };
 })();
 
+/* v74 — Normal worlds first after Heroes HQ, then the glitch path last.
+   Alejandro: "Add worlds, normal ones, Glitch Realm is the last one."
+   Also the tracker twist: HUD says TRACKING: GALAMETY until you enter
+   the glitch path (Outskirts), then a reveal cine flickers the readout
+   to VOID. The Glitch Core stays sealed. Gore-free, beginner-friendly. */
+(function(){
+  if(typeof window==='undefined'||!window.__GR67) return;
+  const GR=__GR67;
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+
+  function GRS(){ return GR.GRS; }
+  function flag(k){ return !!(GRS()&&GRS().flags&&GRS().flags[k]); }
+  function set(k,v){ if(typeof GR.set==='function') GR.set(k,v); else if(GRS()) GRS().flags[k]=v; }
+
+  /* ---------- normal-world enemies ---------- */
+  if(typeof ENEMIES!=='undefined'){
+    ENEMIES.push(
+      {id:'briarhound',name:'BRIAR HOUND',hp:38,atk:3,col:'#6a8040',pattern:'bh_snap',
+        attacks:['bh_snap','bh_pounce','bh_leaves'],spareAfter:2,gold:20,exp:14,sheet:'briarhound',
+        intro:'* A BRIAR HOUND pads out of the tall grass, thorns along its back!',
+        intros:['* A BRIAR HOUND pads out of the tall grass, thorns along its back!'],
+        check:'* BRIAR HOUND - ATK 3 DEF 2\n* A meadow dog with a coat of briars. It is territorial, not mean.',
+        acts:[
+          ['Scratch ear','* You scratch behind an ear. A thorn pokes you, then it leans in.'],
+          ['Stay still','* You freeze. It sniffs, then sits.'],
+          ['Toss stick','* You toss a stick. It bounds after it and calms down.']
+        ],
+        flavor:['* Briars rustle along its back.','* It sniffs the east wind.','* A bee lands on a thorn and flies off.'],
+        hurt:['* The hound yelps and shakes its coat.'],
+        low:['* The Briar Hound is panting.'],
+        spareLines:['* The hound huffs, then trots back into the grass.'],
+        defeatLines:['* The hound flops down and snoozes. The path is clear.']},
+      {id:'alleyshade',name:'ALLEY SHADE',hp:40,atk:3,col:'#4a4a58',pattern:'as_dash',
+        attacks:['as_dash','as_coins','as_corners'],spareAfter:2,gold:22,exp:16,sheet:'alleyshade',
+        intro:'* An ALLEY SHADE slips out from a doorway, coat flapping!',
+        intros:['* An ALLEY SHADE slips out from a doorway, coat flapping!'],
+        check:'* ALLEY SHADE - ATK 3 DEF 3\n* A city sneak in a long coat. It wants your path, not a fight forever.',
+        acts:[
+          ['Nod','* You nod like you belong here. It nods back, unsure.'],
+          ['Show poster','* You show the GALAMETY poster. The shade shrugs. Not their problem.'],
+          ['Step aside','* You give it the alley. It eases up.']
+        ],
+        flavor:['* A streetlamp buzzes overhead.','* The shade tugs its collar.','* Coins clink in a hidden pocket.'],
+        hurt:['* The coat flaps. A hat almost flies off.'],
+        low:['* The Alley Shade is out of breath.'],
+        spareLines:['* The shade tips its hat and melts back into a doorway.'],
+        defeatLines:['* The shade sits on a stoop, done for now.']},
+      {id:'tidesnapper',name:'TIDE SNAPPER',hp:42,atk:3,col:'#d08050',pattern:'ts_pinch',
+        attacks:['ts_pinch','ts_spray','ts_wave'],spareAfter:3,gold:22,exp:16,sheet:'tidesnapper',
+        intro:'* A TIDE SNAPPER scuttles sideways out of the surf, claws up!',
+        intros:['* A TIDE SNAPPER scuttles sideways out of the surf, claws up!'],
+        check:'* TIDE SNAPPER - ATK 3 DEF 4\n* A beach crab with a heavy shell. Its pinch looks worse than it is.',
+        acts:[
+          ['Back away','* You take a step back. It lowers a claw.'],
+          ['Offer seaweed','* You dangle some weed. It snips it, pleased.'],
+          ['Tap shell','* You tap the shell like a door. It rumbles, then settles.']
+        ],
+        flavor:['* Foam slides off the shell.','* A claw snaps at a passing fly.','* The tide pulls, then comes back.'],
+        hurt:['* The crab clicks and scoots sideways.'],
+        low:['* The Tide Snapper is moving slower.'],
+        spareLines:['* The crab buries itself in the wet sand and lets you pass.'],
+        defeatLines:['* The crab tips over, then rights itself and scoots home.']}
+    );
+  }
+
+  function gapPick(n,g){
+    const a=Math.max(0,Math.min(n-g,(Math.random()*(n-g+0.99))|0));
+    return {a,b:a+g};
+  }
+  BA.bh_snap=function(b,dt,bx,m=1){
+    if(!T6(b,'bhs',dt,0.28/m)) return; SET6(b,'bhs',0.55/m);
+    const n=5, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:(Math.random()-0.5)*12,vy:36,r:2.6,life:3.2,col:'#6a8040'}); }
+  };
+  BA.bh_pounce=function(b,dt,bx,m=1){
+    if(!T6(b,'bhp',dt,0.7/m)) return; SET6(b,'bhp',0.95/m);
+    const left=Math.random()<0.5;
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y:B_(bx)-12,vx:(left?1:-1)*56,vy:-20,r:3.4,life:3.2,col:'#486028'});
+  };
+  BA.bh_leaves=function(b,dt,bx,m=1){
+    if(!T6(b,'bhl',dt,0.5/m)) return; SET6(b,'bhl',0.72/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:(Math.random()-0.5)*20,vy:28,r:2.2,life:3.4,col:i%2?'#8ab050':'#d0e070'}); }
+  };
+  BA.as_dash=function(b,dt,bx,m=1){
+    if(!T6(b,'asd',dt,0.65/m)) return; SET6(b,'asd',0.9/m);
+    const left=Math.random()<0.5, y=T_(bx)+8+Math.random()*(B_(bx)-T_(bx)-16);
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y,vx:(left?1:-1)*60,vy:0,r:3,life:3.2,col:'#3a3a48'});
+  };
+  BA.as_coins=function(b,dt,bx,m=1){
+    if(!T6(b,'asc',dt,0.28/m)) return; SET6(b,'asc',0.5/m);
+    const n=5, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:0,vy:34,r:2.4,life:3.3,col:'#e0c040'}); }
+  };
+  BA.as_corners=function(b,dt,bx,m=1){
+    if(!T6(b,'aso',dt,0.55/m)) return; SET6(b,'aso',0.8/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),warn:0.4,act:0.28,c:'#201828',cw:'#8078a0'}); }
+  };
+  BA.ts_pinch=function(b,dt,bx,m=1){
+    if(!T6(b,'tsp',dt,0.3/m)) return; SET6(b,'tsp',0.55/m);
+    const n=5, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:0,vy:32,r:3,life:3.3,col:'#d08050'}); }
+  };
+  BA.ts_spray=function(b,dt,bx,m=1){
+    if(!T6(b,'tss',dt,0.7/m)) return; SET6(b,'tss',0.95/m);
+    const left=Math.random()<0.5, y=T_(bx)+10+Math.random()*(B_(bx)-T_(bx)-20);
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y,vx:(left?1:-1)*48,vy:-6,r:3.2,life:3.3,col:'#70c8e0'});
+  };
+  BA.ts_wave=function(b,dt,bx,m=1){
+    if(!T6(b,'tsw',dt,0.55/m)) return; SET6(b,'tsw',0.85/m);
+    const n=5, h=(B_(bx)-T_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){ if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx),y:T_(bx)+i*h+1,w:R_(bx)-L_(bx),h:h-2,warn:0.42,act:0.3,c:'#183848',cw:'#80d0e8'}); }
+  };
+  if(typeof PATTERNS!=='undefined'){
+    ['bh_snap','bh_pounce','bh_leaves','as_dash','as_coins','as_corners','ts_pinch','ts_spray','ts_wave']
+      .forEach(k=>{ PATTERNS[k]=BA[k]; });
+  }
+
+  function paintMeadow(c,X,Y,x,y,st){
+    if(c==='#'){ g.fillStyle='#3a5820'; g.fillRect(X,Y,16,16); g.fillStyle='#2a4018'; g.fillRect(X,Y+12,16,4); }
+    else if(c==='G'&&!(st&&st.solved)){ g.fillStyle='#4a6830'; g.fillRect(X,Y,16,16); g.fillStyle='#c8e070'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#6a9840'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){ g.fillStyle='#7ab048'; g.fillRect(X,Y,16,16); g.fillStyle='#3a5820'; g.fillRect(X+6,Y+6,4,10); g.fillStyle='#4a8030'; g.fillRect(X+2,Y,12,8); }
+    else if(c==='~'){ g.fillStyle='#7ab048'; g.fillRect(X,Y,16,16); g.fillStyle='#e0e080'; g.fillRect(X+4,Y+8,8,4); g.fillStyle='#f0a0c0'; g.fillRect(X+6,Y+4,3,3); }
+    else if(/[1-3]/.test(c)){
+      g.fillStyle='#6a9840'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#c8e070':'#4a6830';
+      g.fillRect(X+3,Y+3,10,10); txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      g.fillStyle=(x+y)%2?'#7ab048':'#72a844'; g.fillRect(X,Y,16,16);
+      if((x*3+y*5)%11===0){ g.fillStyle='#e8e070'; g.fillRect(X+6,Y+8,2,2); }
+    }
+  }
+  function paintCity(c,X,Y,x,y,st){
+    if(c==='#'){ g.fillStyle='#6a5a50'; g.fillRect(X,Y,16,16); g.fillStyle='#c8b090'; if((x+y)%2===0){ g.fillRect(X+4,Y+4,3,4); g.fillRect(X+9,Y+4,3,4); } }
+    else if(c==='G'&&!(st&&st.solved)){ g.fillStyle='#4a4038'; g.fillRect(X,Y,16,16); g.fillStyle='#e0c040'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#5a5048'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){ g.fillStyle='#5a5048'; g.fillRect(X,Y,16,16); g.fillStyle='#3a3830'; g.fillRect(X+6,Y,4,16); g.fillStyle='#e0d060'; g.fillRect(X+5,Y+2,6,5); }
+    else if(c==='~'){ g.fillStyle='#5a5048'; g.fillRect(X,Y,16,16); g.fillStyle='#8a4030'; g.fillRect(X+2,Y+8,12,6); }
+    else if(/[1-3]/.test(c)){
+      g.fillStyle='#5a5048'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#e0c040':'#3a3830';
+      g.fillRect(X+3,Y+3,10,10); txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      g.fillStyle=(x+y)%2?'#6a6058':'#625850'; g.fillRect(X,Y,16,16);
+      if(y===7||y===8){ g.fillStyle='#8a8070'; g.fillRect(X+5,Y+7,6,2); }
+    }
+  }
+  function paintShore(c,X,Y,x,y,st){
+    if(c==='#'){ g.fillStyle='#3a6a80'; g.fillRect(X,Y,16,16); g.fillStyle='#2a5870'; g.fillRect(X,Y+10,16,6); }
+    else if(c==='G'&&!(st&&st.solved)){ g.fillStyle='#c8b070'; g.fillRect(X,Y,16,16); g.fillStyle='#40a0c0'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16); }
+    else if(c==='G'){ g.fillStyle='#d8c890'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){ g.fillStyle='#d8c890'; g.fillRect(X,Y,16,16); g.fillStyle='#2a5820'; g.fillRect(X+6,Y+4,4,12); g.fillStyle='#3a8030'; g.fillRect(X+2,Y,12,8); }
+    else if(c==='~'){ g.fillStyle='#3a88b0'; g.fillRect(X,Y,16,16); g.fillStyle='#70c0d8'; g.fillRect(X,Y+6,16,4); }
+    else if(/[1-3]/.test(c)){
+      g.fillStyle='#d8c890'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#40a0c0':'#8a7850';
+      g.fillRect(X+3,Y+3,10,10); txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      g.fillStyle=(x+y)%3?'#e0d0a0':'#d8c890'; g.fillRect(X,Y,16,16);
+      if((x+y)%7===0){ g.fillStyle='#c8b070'; g.fillRect(X+8,Y+10,3,2); }
+    }
+  }
+
+  function drawHound(o){
+    const x=Math.round(o.x), y=Math.round(o.y);
+    g.fillStyle='#5a7038'; g.fillRect(x-10,y-6,16,8);
+    g.fillStyle='#3a5020'; g.fillRect(x+4,y-10,8,8);
+    g.fillStyle='#1a2010'; g.fillRect(x+6,y-8,2,2); g.fillRect(x+10,y-8,2,2);
+    g.fillStyle='#4a6028'; g.fillRect(x-4,y+2,3,4); g.fillRect(x+2,y+2,3,4);
+    g.fillStyle='#8ab050'; g.fillRect(x-6,y-8,2,4); g.fillRect(x-2,y-8,2,4);
+  }
+  function drawShade(o){
+    const x=Math.round(o.x), y=Math.round(o.y);
+    g.fillStyle='#2a2a34'; g.fillRect(x-6,y-16,12,18);
+    g.fillStyle='#3a3a48'; g.fillRect(x-8,y-10,16,12);
+    g.fillStyle='#f0d0a0'; g.fillRect(x-4,y-20,8,6);
+    g.fillStyle='#1a1a22'; g.fillRect(x-5,y-22,10,3);
+    g.fillStyle='#1a1a22'; g.fillRect(x-3,y-18,2,2); g.fillRect(x+1,y-18,2,2);
+  }
+  function drawSnapper(o){
+    const x=Math.round(o.x), y=Math.round(o.y);
+    g.fillStyle='#d08050'; g.fillRect(x-8,y-8,16,10);
+    g.fillStyle='#e09868'; g.fillRect(x-5,y-6,10,6);
+    g.fillStyle='#1a1010'; g.fillRect(x-4,y-5,2,2); g.fillRect(x+2,y-5,2,2);
+    g.fillStyle='#c07040'; g.fillRect(x-12,y-4,5,4); g.fillRect(x+7,y-4,5,4);
+    g.fillStyle='#c07040'; g.fillRect(x-6,y+2,3,3); g.fillRect(x+2,y+2,3,3);
+  }
+  function mkWalk(x,y,x0,x1,en,sp){
+    const o={k:'walker',x,y,x0,x1,sp:sp||24,en,trad:16};
+    if(en==='briarhound') o.draw=drawHound;
+    if(en==='alleyshade') o.draw=drawShade;
+    if(en==='tidesnapper') o.draw=drawSnapper;
+    return o;
+  }
+  function mkObs(){ return null; } /* no Observers in the normal worlds */
+  function lenOk(map,name){
+    if(map.length!==15||map.some(r=>r.length!==25)) throw new Error('bad map '+name+' '+map.map(r=>r.length).join(','));
+    return map;
+  }
+
+  const MEADOW={name:'SUNLIT MEADOW', banner:true, start:[24,140], w:0, e:10, seq:[1,2,3],
+    paintTile:paintMeadow,
+    paint:function(){ /* clear blue sky strip is already dark; add a simple sun hint on the left if we want */ },
+    map:lenOk([
+      "#########################",
+      "#***.................***#",
+      "#**...................**#",
+      "#.......................#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "##########GGG############",
+      "#........................",
+      "#.........1..............",
+      "#...........2...........#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "#......3................#",
+      "#.......................#",
+      "#########################"],'MEADOW'),
+    objs:[
+      mkWalk(220,140,80,320,'briarhound',26),
+      {k:'sign',x:120,y:140,trad:22,talk:()=>say([
+        '* A Heroes Enterprises trail marker is planted in the grass.',
+        '* TRACKING: GALAMETY. The signal is east, through the meadow.',
+        '* Birds go by. Nothing here looks glitched. Not yet.'
+      ])},
+      {k:'note',x:56,y:56,trad:16,talk:()=>say([
+        '* A picnic cloth is hidden behind the hedge, still warm.',
+        '* A note: "The Knight went east. Bring water."',
+        '* You rest a moment. A little strength comes back.'
+      ],()=>{ if(!flag('meadow_secret')){ set('meadow_secret',true); P.hp=Math.min(P.max,(P.hp||0)+8); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  const CITY={name:'HARBOR CITY', banner:true, start:[24,140], w:9, e:11, seq:[1,2,3],
+    paintTile:paintCity,
+    map:lenOk([
+      "#########################",
+      "##**#**#**#**#**#**#**###",
+      "##..#..#..#..#..#..#..###",
+      "##..#..#..#.....#..#..###",
+      "##...................#.##",
+      "##...~~~...............##",
+      "##########GGG############",
+      "#........................",
+      "#.........1.............#",
+      "#...........2...........#",
+      "##**#**#..........**#**##",
+      "##..#..#....3.....#..#.##",
+      "##..#..#..........#..#.##",
+      "#.......................#",
+      "#########################"],'CITY'),
+    objs:[
+      mkWalk(240,140,90,320,'alleyshade',28),
+      {k:'sign',x:120,y:140,trad:22,talk:()=>say([
+        '* A wanted poster is stapled to a lamp post.',
+        '* GALAMETY. ULTRA THREAT. The face is a little smudged.',
+        '* The DNA tracker still says: TRACKING: GALAMETY. East.'
+      ])},
+      {k:'note',x:56,y:88,trad:16,talk:()=>say([
+        '* A hidden stoop behind a gate. Someone left a paper cup of tea.',
+        '* On the cup: "If the signal jumps, do not panic. Call HQ."',
+        '* The tea is still warm. A little strength comes back.'
+      ],()=>{ if(!flag('city_secret')){ set('city_secret',true); P.hp=Math.min(P.max,(P.hp||0)+8); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  const SHORE={name:'SALT SHORE', banner:true, start:[24,140], w:10, e:1, seq:[1,2,3],
+    paintTile:paintShore,
+    paint:function(){
+      const t=typeof T==='number'?T:0;
+      g.fillStyle='#1a4060'; g.fillRect(0,0,400,28);
+      g.fillStyle='#3a88b0'; g.fillRect(0,22,400,8);
+      for(let i=0;i<16;i++){ g.fillStyle='#70c0d8'; g.fillRect((i*28+(t*20|0)%28), 26, 10, 3); }
+    },
+    map:lenOk([
+      "#########################",
+      "#~~~.................~~~#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "##########GGG############",
+      "#........................",
+      "#.........1..............",
+      "#...........2...........#",
+      "#*.....................*#",
+      "#.......................#",
+      "#......3................#",
+      "#.......................#",
+      "#########################"],'SHORE'),
+    objs:[
+      mkWalk(240,140,90,330,'tidesnapper',22),
+      {k:'sign',x:120,y:140,trad:22,talk:()=>say([
+        '* A driftwood post leans in the sand.',
+        '* The tracker ticks faster. TRACKING: GALAMETY. The signal is just east.',
+        '* Past the shore, the air looks... wrong. Like a picture with a tear in it.'
+      ])},
+      {k:'note',x:56,y:56,trad:16,talk:()=>say([
+        '* A bottle is tucked behind a dune of dry sand.',
+        '* Inside: a Heroes Enterprises tide chart, and a still, cool drink.',
+        '* You drink. A little strength comes back.'
+      ],()=>{ if(!flag('shore_secret')){ set('shore_secret',true); P.hp=Math.min(P.max,(P.hp||0)+8); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  /* Path: HQ (0) -> Meadow (9) -> City (10) -> Shore (11) -> Outskirts (1) -> ...glitch last... */
+  const rooms=GR.rooms;
+  if(rooms&&rooms[0]&&rooms[1]){
+    rooms[0].e=9;
+    rooms[1].w=11;
+    rooms.push(MEADOW, CITY, SHORE);
+  }
+
+  /* ---------- tracker reveal when first entering the glitch path ---------- */
+  function drawReveal(stage,t){
+    t=t||0;
+    g.fillStyle='#050208'; g.fillRect(0,0,VW,VH);
+    /* static snow */
+    for(let i=0;i<120;i++){
+      const x=(i*97+((t*80)|0)*13)%VW, y=(i*53+((t*60)|0)*7)%VH;
+      g.fillStyle=(i+((t*20)|0))%5===0?'#fff':COLS[i%COLS.length];
+      g.fillRect(x,y,(i%7===0)?2:1,(i%7===0)?2:1);
+    }
+    /* tracker readout */
+    g.fillStyle='#1a1a22'; g.fillRect(130,70,140,80);
+    g.fillStyle='#08041a'; g.fillRect(136,76,128,68);
+    txt('DNA TRACKER',200,82,'#9ef',8,'center');
+    const names=['GALAMETY','G4L4M3TY','G A L A','V0ID','VOID'];
+    const n=stage>=2?'VOID':names[Math.min(names.length-1, ((t*8)|0)%(stage?names.length:1))];
+    const col=n==='VOID'?'#f86':'#ffe14a';
+    if(stage===0) txt('TRACKING:',200,104,'#9ef',10,'center');
+    else txt('TRACKING:',200,104, (t*12|0)%2?'#fff':'#9ef',10,'center');
+    txt(n,200,126,col,14,'center');
+  }
+
+  function startReveal(){
+    const G=GRS(); if(!G||flag('found_void')||G.cut) return;
+    G.cut={list:[
+      {draw:()=>drawReveal(0,typeof T==='number'?T:0), lines:[
+        '* The world tears into static. The DNA TRACKER screams.'
+      ]},
+      {draw:()=>drawReveal(1,typeof T==='number'?T:0), lines:[
+        '* The screen flickers: GALAMETY... G4L4M3TY... V0ID...'
+      ]},
+      {draw:()=>drawReveal(2,typeof T==='number'?T:0), lines:[
+        '* It settles. TRACKING: VOID.',
+        '* ...It was never Galamety. It was tracking VOID, Galamety\'s brother, all along.'
+      ]}
+    ],i:-1,then:()=>{ set('found_void',true); if(typeof GR.save==='function') GR.save(); }};
+    const c=G.cut; c.i=0; if(typeof say==='function') say(c.list[0].lines, function next(){
+      c.i++;
+      if(c.i>=c.list.length){ const th=c.then; G.cut=null; if(th) th(); return; }
+      say(c.list[c.i].lines, next);
+    });
+  }
+
+  window.__grAfterEnter=function(i){
+    const G=GRS(); if(!G) return;
+    /* already deep in the glitch path from an older save: just flip the HUD */
+    if(!flag('found_void') && (i===2||i===3||i===4||i===5||i===6||i===7||i===8)){
+      set('found_void',true);
+      if(typeof GR.save==='function') GR.save();
+      return;
+    }
+    if(i===1 && !flag('found_void')) startReveal();
+  };
+
+  const _sprite=typeof sprite==='function'?sprite:null;
+  if(_sprite){
+    sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+      if(n==='briarhound'){ drawHound({x:200,y:96}); return; }
+      if(n==='alleyshade'){ drawShade({x:200,y:96}); return; }
+      if(n==='tidesnapper'){ drawSnapper({x:200,y:96}); return; }
+      return _sprite(n,c,r,x,y,s,fw,fh,axx,ayy);
+    };
+  }
+
+  function startRoom(i,opt){
+    if(!GRS()) GR.start({fresh:!!(opt&&opt.fresh), skipIntro:true});
+    if(GRS()&&GR.enter){
+      /* skip auto-reveal when tests teleport, unless they want it */
+      const skip=opt&&opt.skipReveal;
+      if(skip) set('found_void',true);
+      GR.enter(i);
+      const r=rooms[i];
+      P.x=(r&&r.start&&r.start[0])||24;
+      P.y=(r&&r.start&&r.start[1])||124;
+    }
+  }
+
+  window.__GR74={
+    startRoom, startReveal, rooms:()=>GR.rooms,
+    names:['SUNLIT MEADOW','HARBOR CITY','SALT SHORE'],
+    drawReveal
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='582cf5e96a5cc55c';
+const GAME_BUILD='cd8fa262f25317c4';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
