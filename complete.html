@@ -22038,23 +22038,21 @@ window.__F65={
   };
 })();
 
-// ======================= v70: ANTI TRUE FORM GALAMETY =======================
-// Alejandro: use the big portal from the Multiverse Chaos world-select card,
-// make it ROUND and SPIKY, one eye in the center, octopus tentacles, and the
-// four spikes that everything has — nothing else. Not Void's nightmare form.
-// Optional harder rematch at Todust's Peak after beating True Form Galamety.
-// Boss theme is music/boss.m4a, not void.m4a. Instant retry. Gore-free.
+// ======================= v86: ANTI TRUE FORM GALAMETY — cooler, still the drawing =======================
+// Alejandro: "Anti True Form Galamety a lot cooler."
+// Still his drawing: black portal, jagged spiky crown, big white eye with a
+// RED vertical slit, red octopus tentacles with suckers, long black spikes.
+// Cooler: glowing red/black aura, pulsing portal rim, crackling energy,
+// smoother tentacle motion, intimidating presence, flashier red attacks.
+// No unrelated extra parts. Gore-free. Instant retry. Not Void.
 (function(){
   const FLAG='gala_anti';
   const NAME='ANTI TRUE FORM GALAMETY';
-  /* Same swirl palette as drawPortal() on the world / title select. */
-  const PAL=[[24,8,48],[70,20,130],[130,50,210],[70,190,255],[170,255,210],[255,255,255]];
-  const RGB=k=>'rgb('+PAL[k][0]+','+PAL[k][1]+','+PAL[k][2]+')';
-  const CYAN='#46bef8', MINT='#aaffd2', VIO='#8232d2', EDGE='#c8fff0';
+  const RED='#e01820', REDH='#ff4a4a', CRIM='#9a1418', DARK='#3a0008';
 
   function pixLine(x0,y0,x1,y1,col,w){
     const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
-    const thick=w||1;
+    const thick=Math.max(1,w||1);
     g.fillStyle=col;
     for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
   }
@@ -22062,12 +22060,6 @@ window.__F65={
     g.fillStyle=col;
     g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.lineTo(x2,y2); g.closePath(); g.fill();
   }
-
-  /* v76: copy Alejandro's drawing. Black-outlined portal body, jagged crown
-     on top, white eye with one vertical slit, a smaller lobe below, long
-     black spikes, red wavy tentacles. Nothing extra — no swirl, no colorful
-     rim, no extra bits that are not in the picture. */
-
   function oval(cx,cy,rx,ry,col){
     g.fillStyle=col;
     g.beginPath(); g.ellipse(cx,cy,Math.max(1,rx),Math.max(1,ry),0,0,Math.PI*2); g.fill();
@@ -22084,13 +22076,47 @@ window.__F65={
     for(let i=1;i<pts.length;i++) pixLine(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],col,w);
   }
 
-  /* Jagged black crown along the TOP of the portal only. */
-  function drawCrown(cx,cy,R){
+  /* Soft red/black aura that breathes behind the portal. */
+  function drawAura(cx,cy,R,t,S){
+    const pulse=1+0.07*Math.sin(t*2.35);
+    g.save();
+    for(let i=5;i>=1;i--){
+      const a=0.045+0.035*Math.sin(t*2.35+i*0.5);
+      g.fillStyle='rgba('+(30+i*28)+',0,8,'+a+')';
+      g.beginPath();
+      g.ellipse(cx, cy+R*0.15, (R+14*S+i*11*S)*pulse, (R+16*S+i*10*S)*pulse, 0, 0, Math.PI*2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /* Short flickering red/black bolts around the rim — crackling energy. */
+  function drawCrackle(cx,cy,R,t,S){
+    const n=8;
+    for(let i=0;i<n;i++){
+      if(((t*17+i*4.1)*3|0)%5===0) continue;
+      const a=-Math.PI+i/n*Math.PI*2 + Math.sin(t*1.2+i)*0.15;
+      const r0=R*1.02, r1=R*(1.28+0.12*Math.sin(t*9+i));
+      const x0=cx+Math.cos(a)*r0, y0=cy+Math.sin(a)*r0;
+      const midA=a+(i%2?0.18:-0.18);
+      const x1=cx+Math.cos(midA)*(r0+r1)*0.5, y1=cy+Math.sin(midA)*(r0+r1)*0.5;
+      const x2=cx+Math.cos(a)*r1, y2=cy+Math.sin(a)*r1;
+      const w=Math.max(1,Math.round(1.6*S));
+      pixLine(x0,y0,x1,y1,'#4a0008',w+2);
+      pixLine(x1,y1,x2,y2,'#4a0008',w+2);
+      pixLine(x0,y0,x1,y1, i%2?REDH:RED, w);
+      pixLine(x1,y1,x2,y2, RED, Math.max(1,w-1));
+    }
+  }
+
+  /* Jagged black crown along the TOP of the portal, with faint red tip glints. */
+  function drawCrown(cx,cy,R,t,S){
     const n=9;
+    const pulse=1+0.04*Math.sin(t*2.8);
     for(let i=0;i<n;i++){
       const u=i/(n-1);
-      const a=-Math.PI*0.92 + u*Math.PI*0.84; /* upper arc */
-      const h=8+(i%3===1?16:(i%3===0?11:8));
+      const a=-Math.PI*0.92 + u*Math.PI*0.84;
+      const h=(9+(i%3===1?18:(i%3===0?12:8)))*S*pulse;
       const bx1=cx+Math.cos(a-0.11)*(R-1);
       const by1=cy+Math.sin(a-0.11)*(R-1);
       const bx2=cx+Math.cos(a+0.11)*(R-1);
@@ -22098,58 +22124,66 @@ window.__F65={
       const tx=cx+Math.cos(a)*(R+h);
       const ty=cy+Math.sin(a)*(R+h);
       fillTri(tx,ty,bx1,by1,bx2,by2,'#000');
+      /* red glint at the tip, not a new part */
+      if(i%2===0) discPix(tx,ty, Math.max(1,1.2*S), RED);
     }
   }
 
   /* Long black pointed spikes: big blade to the right, others up-left and down-left. */
-  function drawBlackSpikes(cx,cy,R){
+  function drawBlackSpikes(cx,cy,R,t,S){
     const spikes=[
-      /* big right blade */
-      {a:0.08, len:R+44, wide:9},
-      /* up-left */
-      {a:-2.35, len:R+28, wide:6},
-      /* a bit further up-left */
-      {a:-2.75, len:R+18, wide:5},
-      /* down-left */
-      {a:2.55, len:R+30, wide:6.5},
-      /* slightly down-left, shorter */
-      {a:2.15, len:R+16, wide:4.5}
+      {a:0.08, len:R+44*S, wide:9*S},
+      {a:-2.35, len:R+28*S, wide:6*S},
+      {a:-2.75, len:R+18*S, wide:5*S},
+      {a:2.55, len:R+30*S, wide:6.5*S},
+      {a:2.15, len:R+16*S, wide:4.5*S}
     ];
     for(const s of spikes){
       const bx=cx+Math.cos(s.a)*(R-2), by=cy+Math.sin(s.a)*(R-2);
       const tx=cx+Math.cos(s.a)*s.len, ty=cy+Math.sin(s.a)*s.len;
       const ox=Math.cos(s.a+Math.PI/2)*s.wide, oy=Math.sin(s.a+Math.PI/2)*s.wide;
       fillTri(tx,ty, bx+ox,by+oy, bx-ox,by-oy, '#000');
+      discPix(tx,ty, Math.max(1,1.1*S), '#2a0004');
     }
   }
 
-  /* RED wavy flowing tentacles: leaf-like loops up-left and top-right,
-     long wavy ones hanging down. Red outlines, red fill. */
-  function tentaclePath(pts,thick,front,leaf){
+  /* RED wavy flowing octopus tentacles with suckers. Smooth multi-wave motion. */
+  function tentaclePath(pts,thick,front,S){
     if(!pts||!pts.length) return;
-    const fill=front?'#9a1418':'#7a1014', edge='#e01820';
-    function wid(u){
-      if(leaf) return thick*(0.28+0.95*Math.sin(u*Math.PI))+1.5;
-      return thick*(1-u*0.78)+1.6;
-    }
+    const fill=front?'#9a1418':'#6a1014', edge='#e01820';
+    function wid(u){ return thick*(1-u*0.78)+1.6*S; }
     for(let i=0;i<pts.length;i++){
       const u=i/(pts.length-1);
       discPix(pts[i].x, pts[i].y, wid(u)/2, fill);
     }
+    const ew=Math.max(1,Math.round(2*S));
     for(let i=1;i<pts.length;i++){
       const u=i/(pts.length-1);
       const w=wid(u);
       const dx=pts[i].x-pts[i-1].x, dy=pts[i].y-pts[i-1].y;
       const L=Math.hypot(dx,dy)||1;
-      const ox=-dy/L*(w/2+0.7), oy=dx/L*(w/2+0.7);
-      pixLine(pts[i-1].x+ox,pts[i-1].y+oy, pts[i].x+ox,pts[i].y+oy, edge, 2);
-      pixLine(pts[i-1].x-ox,pts[i-1].y-oy, pts[i].x-ox,pts[i].y-oy, edge, 2);
+      const ox=-dy/L*(w/2+0.7*S), oy=dx/L*(w/2+0.7*S);
+      pixLine(pts[i-1].x+ox,pts[i-1].y+oy, pts[i].x+ox,pts[i].y+oy, edge, ew);
+      pixLine(pts[i-1].x-ox,pts[i-1].y-oy, pts[i].x-ox,pts[i].y-oy, edge, ew);
+    }
+    /* suckers along the underside */
+    for(let s=3;s<pts.length-2;s+=2){
+      const u=s/(pts.length-1);
+      if(u<0.12||u>0.88) continue;
+      const p=pts[s], w=wid(u);
+      const dx=pts[s].x-pts[s-1].x, dy=pts[s].y-pts[s-1].y;
+      const L=Math.hypot(dx,dy)||1;
+      const sx=p.x+(dy/L)*w*0.32, sy=p.y+(-dx/L)*w*0.32;
+      const sr=Math.max(1.2*S, w*0.28);
+      discPix(sx,sy,sr,'#c03038');
+      discPix(sx,sy,sr*0.55,'#f0a0a8');
+      discPix(sx,sy,sr*0.25,'#4a0008');
     }
     const last=pts[pts.length-1];
-    discPix(last.x,last.y,2,edge);
+    discPix(last.x,last.y,2*S,edge);
   }
   function curvePts(x0,y0,x1,y1,x2,y2,x3,y3,n){
-    n=n||28;
+    n=n||32;
     const pts=[];
     for(let i=0;i<=n;i++){
       const u=i/n, iu=1-u;
@@ -22159,51 +22193,47 @@ window.__F65={
     }
     return pts;
   }
-  function drawRedTentacles(cx,cy,R,t,front){
-    const w=Math.sin((t||0)*1.4)*4;
+  function drawRedTentacles(cx,cy,R,t,front,S){
+    const w=Math.sin((t||0)*1.55)*8*S;
+    const w2=Math.sin((t||0)*0.72+0.9)*5*S;
     if(!front){
-      /* big curved leaf-like loop, up-left */
       tentaclePath(curvePts(
         cx-R*0.55, cy-R*0.02,
         cx-R*1.85, cy-R*0.55+w,
-        cx-R*1.15, cy-R*2.05,
+        cx-R*1.15, cy-R*2.05+w2,
         cx-R*0.05, cy-R*1.2
-      ,28), 20, false, true);
-      /* big curved leaf-like loop, top-right */
+      ,36), 20*S, false, S);
       tentaclePath(curvePts(
         cx+R*0.5, cy-R*0.08,
         cx+R*1.8, cy-R*0.7-w,
-        cx+R*1.25, cy-R*2.0,
+        cx+R*1.25, cy-R*2.0-w2,
         cx+R*0.15, cy-R*1.1
-      ,28), 18, false, true);
-      /* one back hanger */
+      ,36), 18*S, false, S);
       tentaclePath(curvePts(
         cx-R*0.25, cy+R*0.85,
-        cx-R*0.7, cy+R*1.25,
+        cx-R*0.7, cy+R*1.25+w2,
         cx-R*0.15+w, cy+R*1.75,
         cx-R*0.5, cy+R*2.15
-      ,24), 8, false, false);
+      ,30), 8*S, false, S);
     }else{
-      /* long wavy ones hanging down from the lower lobe */
       tentaclePath(curvePts(
         cx+R*0.2, cy+R*0.95,
-        cx+R*0.65, cy+R*1.35,
+        cx+R*0.65, cy+R*1.35+w,
         cx+R*0.05-w, cy+R*1.85,
-        cx+R*0.45, cy+R*2.25
-      ,24), 9, true, false);
+        cx+R*0.45, cy+R*2.25+w2*0.4
+      ,30), 9*S, true, S);
       tentaclePath(curvePts(
         cx-R*0.15, cy+R*1.0,
-        cx-R*0.75, cy+R*1.4,
+        cx-R*0.75, cy+R*1.4-w,
         cx-R*0.2+w, cy+R*1.95,
-        cx-R*0.55, cy+R*2.4
-      ,24), 8, true, false);
-      /* shorter wavy one, lower-right */
+        cx-R*0.55, cy+R*2.4-w2*0.3
+      ,30), 8*S, true, S);
       tentaclePath(curvePts(
         cx+R*0.45, cy+R*0.7,
-        cx+R*1.1, cy+R*1.05,
+        cx+R*1.1, cy+R*1.05+w2,
         cx+R*0.95, cy+R*1.5,
-        cx+R*1.3, cy+R*1.85
-      ,24), 7, true, false);
+        cx+R*1.3, cy+R*1.85+w*0.3
+      ,30), 7*S, true, S);
     }
   }
 
@@ -22222,51 +22252,82 @@ window.__F65={
     return 1;
   }
 
-  /* ONE round/oval eye in the center, white, with a single vertical slit. */
-  function drawCenterEye(cx,cy,rEye,t){
+  /* ONE big white eye in the center, with a RED vertical slit and a faint red bloom. */
+  function drawCenterEye(cx,cy,rEye,t,S){
     const open=blinkAmt(t);
     const [lx,ly]=lookDir(cx,cy);
     const rx=rEye, ry=rEye*0.92*Math.max(0.14,open);
-    oval(cx,cy,rx+2,ry+2,'#000');
+    /* red glow behind the eye */
+    const bloom=0.28+0.12*Math.sin(t*3.0);
+    g.save();
+    g.fillStyle='rgba(200,16,24,'+bloom+')';
+    g.beginPath(); g.ellipse(cx,cy,rx+6*S,ry+6*S,0,0,Math.PI*2); g.fill();
+    g.restore();
+    oval(cx,cy,rx+2*S,ry+2*S,'#000');
     oval(cx,cy,rx,ry,'#f4f4f8');
     if(open<0.28) return;
     const px=cx+lx*rEye*0.2, py=cy+ly*rEye*0.15;
-    const slitH=rEye*0.78*open, slitW=Math.max(1.6,rEye*0.1);
-    g.fillStyle='#1a1010';
+    const slitH=rEye*0.82*open, slitW=Math.max(1.8*S,rEye*0.12);
+    /* RED vertical slit — "the eye with the red strip" */
+    g.fillStyle='#c01018';
     g.beginPath();
     g.moveTo(px, py-slitH);
     g.lineTo(px+slitW, py);
     g.lineTo(px, py+slitH);
     g.lineTo(px-slitW, py);
     g.closePath(); g.fill();
+    g.fillStyle='#6a0008';
+    g.fillRect(Math.round(px), Math.round(py-slitH*0.7), Math.max(1,Math.round(S)), Math.round(slitH*1.4)+1);
+    /* tiny highlight so the eye looks wet and alive */
+    discPix(px-rx*0.35, py-ry*0.4, Math.max(1,1.4*S), '#ffffff');
   }
 
-  function drawBody(cx,cy,R){
-    /* smaller rounded lobe below the main portal, clearly attached */
+  function drawBody(cx,cy,R,t,S){
+    const pulse=1+0.045*Math.sin(t*3.1);
     const ly=cy+R*0.88, lrx=R*0.64, lry=R*0.52;
-    oval(cx, ly, lrx+3, lry+3, '#000');
+    oval(cx, ly, lrx+3*S, lry+3*S, '#000');
     oval(cx, ly, lrx, lry, '#1a181c');
-    /* main round portal body, black outline, dark fill */
-    oval(cx, cy, R+3, R+3, '#000');
+    /* pulsing red-black rim, then the dark portal body */
+    g.save();
+    g.fillStyle='rgba(180,10,20,'+(0.35+0.25*Math.sin(t*3.1))+')';
+    g.beginPath(); g.ellipse(cx,cy,(R+6*S)*pulse,(R+6*S)*0.98*pulse,0,0,Math.PI*2); g.fill();
+    g.restore();
+    oval(cx, cy, R+3*S, R+3*S, '#000');
     oval(cx, cy, R, R*0.98, '#1c1a1e');
     oval(cx, cy, R*0.88, R*0.86, '#121014');
+    /* inner pulsing ring just inside the outline */
+    g.save();
+    g.strokeStyle='rgba(224,24,32,'+(0.4+0.35*Math.sin(t*3.1))+')';
+    g.lineWidth=Math.max(1.5, 2.2*S);
+    g.beginPath(); g.ellipse(cx,cy,R*0.93*pulse,R*0.91*pulse,0,0,Math.PI*2); g.stroke();
+    g.restore();
   }
 
   function drawAntiForm(cx,cy,t,sc){
     const S=sc||1, R=36*S, tt=t||0;
-    drawRedTentacles(cx,cy,R,tt,false);
-    drawBlackSpikes(cx,cy,R);
-    drawCrown(cx,cy,R);
-    drawBody(cx,cy,R);
-    drawCenterEye(cx,cy,16*S,tt);
-    drawRedTentacles(cx,cy,R,tt,true);
+    drawAura(cx,cy,R,tt,S);
+    drawRedTentacles(cx,cy,R,tt,false,S);
+    drawBlackSpikes(cx,cy,R,tt,S);
+    drawCrown(cx,cy,R,tt,S);
+    drawCrackle(cx,cy,R,tt,S);
+    drawBody(cx,cy,R,tt,S);
+    drawCenterEye(cx,cy,16.5*S,tt,S);
+    drawRedTentacles(cx,cy,R,tt,true,S);
   }
 
   function drawCloseup(t,sc){
     const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
-    g.fillStyle='#f0ece4'; g.fillRect(0,0,W,H);
-    /* framed on paper so the full body, loops, and hanging tentacles read */
-    drawAntiForm(200, 96, t||0, sc||1.35);
+    g.fillStyle='#08040a'; g.fillRect(0,0,W,H);
+    /* red embers in the dark */
+    for(let i=0;i<60;i++){
+      g.fillStyle=i%3?'#4a1020':'#a02028';
+      g.fillRect((i*97)%W, (i*53)%H, i%5?1:2, i%5?1:2);
+    }
+    /* soft floor glow */
+    g.fillStyle='rgba(80,0,10,0.45)';
+    g.beginPath(); g.ellipse(200, 214, 110, 16, 0, 0, Math.PI*2); g.fill();
+    drawAntiForm(200, 100, t||1.1, sc||1.35);
+    if(typeof txt==='function') txt('ANTI TRUE FORM GALAMETY', 200, 8, '#ff8080', 10, 'center');
   }
 
   /* ----- attacks: faster than True Form, always with a gap ----- */
@@ -22279,7 +22340,7 @@ window.__F65={
     for(let i=0;i<n;i++){
       if(i===gap) continue;
       ZONE(b,{n:'atten',typ:'atten',x:L_(bx)+i*w+2,y:T_(bx),w:w-4,h:(B_(bx)-T_(bx)),
-        warn:0.62,act:0.62,col:'#2a1050',edge:'#46bef8',wcol:'#aaffd2'});
+        warn:0.62,act:0.62,col:'#3a0008',edge:'#e01820',wcol:'#ff6080'});
     }
   };
   BA.at_ring=function(b,dt,bx,m){
@@ -22290,7 +22351,7 @@ window.__F65={
     for(let i=0;i<n;i++){
       if(i===gap) continue;
       ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
-        warn:0.34,act:0.30,col:'#3a1870',edge:'#46bef8',wcol:'#aaffd2'});
+        warn:0.34,act:0.30,col:'#4a000c',edge:'#ff3040',wcol:'#ff8080'});
     }
   };
   if(typeof PATTERNS!=='undefined'){
@@ -22313,19 +22374,36 @@ window.__F65={
       const warn=u.warn||0, total=warn+(u.act||0), age=total-(u.life||0);
       const down=age>=warn;
       const tipY=down?(u.y+u.h-4):(u.y+10), midX=u.x+u.w/2;
-      const steps=22, x0=200, y0=88;
+      const steps=26, x0=200, y0=88;
       let px=x0, py=y0;
+      const pts=[];
       for(let s=0;s<=steps;s++){
         const uu=s/steps;
-        const x=x0+(midX-x0)*uu+Math.sin(t*4+uu*3)*4;
+        const x=x0+(midX-x0)*uu+Math.sin(t*4.2+uu*3.2)*7;
         const y=y0+(tipY-y0)*uu;
-        const w=uu<0.15?8:uu<0.6?6:4;
-        g.fillStyle='#0a0614';
-        if(s) pixLine(px,py,x,y,'#0a0614',w);
-        g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);
-        g.fillStyle=s%2?CYAN:MINT;
-        g.fillRect(Math.round(x-w/2-2),Math.round(y-1),2,Math.max(2,w-1));
-        px=x; py=y;
+        pts.push({x,y,u:uu});
+      }
+      for(let s=0;s<pts.length;s++){
+        const uu=pts[s].u;
+        const w=uu<0.12?11:uu<0.55?8:5;
+        const fill=uu<0.5?'#9a1418':'#c01820';
+        if(s) pixLine(px,py,pts[s].x,pts[s].y,fill,w);
+        g.fillStyle=fill;
+        g.fillRect(Math.round(pts[s].x-w/2),Math.round(pts[s].y-w/2),w,w);
+        /* red outline */
+        pixLine(pts[s].x-w/2-1,pts[s].y, pts[s].x-w/2-1, pts[s].y, '#ff3040', 2);
+        px=pts[s].x; py=pts[s].y;
+      }
+      /* suckers along the slam tentacle */
+      for(let s=4;s<pts.length-2;s+=3){
+        const uu=pts[s].u, w=uu<0.12?11:uu<0.55?8:5;
+        discPix(pts[s].x+w*0.35, pts[s].y, Math.max(2,w*0.35), '#c03038');
+        discPix(pts[s].x+w*0.35, pts[s].y, Math.max(1,w*0.18), '#f0a0a8');
+      }
+      /* warning glow before the slam */
+      if(!down){
+        g.fillStyle='rgba(255,40,40,0.18)';
+        g.fillRect(u.x, u.y, u.w, u.h);
       }
     }
   }
@@ -22339,21 +22417,21 @@ window.__F65={
     attacks2:['at_d','at_c','at_a','at_b'],
     rage:'at_rage',
     spareAfter:6, dur:6.0,
-    intros:['* A black portal opens. One white eye, a slit down the middle. Red tentacles unfurl.','* ANTI TRUE FORM GALAMETY.'],
-    check:'* ANTI TRUE FORM GALAMETY - ATK 6 DEF 6\n* A black-outlined portal with a white eye and a vertical slit, red tentacles, and long black spikes.\n* Harder than True Form Galamety.',
+    intros:['* A black portal tears open in a red glow. One white eye, a red slit down the middle. Red tentacles unfurl.','* ANTI TRUE FORM GALAMETY.'],
+    check:'* ANTI TRUE FORM GALAMETY - ATK 6 DEF 6\n* A black portal with a jagged crown, a white eye and a red slit, octopus tentacles with suckers, and long black spikes.\n* Harder than True Form Galamety.',
     flavor:[
-      '* The portal spins. The eye does not look away.',
-      '* Octopus tentacles curl around the spiked rim.',
-      '* Four big spikes twitch at the corners.',
-      '* The swirl in the portal pulls a little tighter.'
+      '* The portal pulses. A red glow crawls along the rim.',
+      '* Octopus tentacles curl, suckers catching the light.',
+      '* Long black spikes twitch as red energy crackles around the crown.',
+      '* The red slit in the white eye does not look away.'
     ],
     acts:[
-      ['Stare','* The eye in the center of the portal stares back.'],
+      ['Stare','* The red slit in the white eye stares back.'],
       ['Call out','* You shout. The tentacles curl, but the eye does not blink.'],
       ['Stand firm','* You plant your feet. The spikes around the portal lean in.']
     ],
     thresholds:[
-      [0.6,['* The black portal tightens.','* The eye in the center opens a little wider.']],
+      [0.6,['* The black portal tightens. Red energy crawls along the rim.','* The red slit opens a little wider.']],
       [0.3,['* The spikes flare. Red tentacles slam the air.','* ANTI TRUE FORM GALAMETY will not let go.']]
     ],
     spareLines:['* You spared ANTI TRUE FORM GALAMETY.','* The spiked portal sinks back toward the machine.'],
@@ -22405,7 +22483,7 @@ window.__F65={
       if(typeof MCS!=='undefined'&&MCS&&(MCS._ag70retry||(B&&B.cfg&&B.cfg.id==='galanti'))){
         MCS._ag70retry=false;
         P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null; state='mc';
-        say(['* ANTI TRUE FORM GALAMETY overwhelms you.','* The eye in the portal blinks. You get back up. (Try again!)'],
+        say(['* ANTI TRUE FORM GALAMETY overwhelms you.','* The red slit blinks. You get back up. (Try again!)'],
           ()=>{ P.hp=P.max; if(typeof mcFight==='function') mcFight(MC_BOSS.galanti,null); });
         return;
       }
@@ -22424,7 +22502,7 @@ window.__F65={
 
   function offerAnti(){
     say([
-      '* The machine hums. A bigger, spikier portal flickers open.',
+      '* The machine hums. A bigger, spikier portal tears open in a red glow.',
       '* ANTI TRUE FORM GALAMETY is waiting inside. This fight is harder than his true form.',
       '* Press Z or tap to fight. Press B or cancel to travel on instead.'
     ], function(){ startAnti(); }, {cancel:true});
@@ -22464,12 +22542,17 @@ window.__F65={
   setTimeout(hookMachine, 0);
 
   if(typeof MC_BG!=='undefined'){
-    MC_BG.antivoid=['#0a0614','#120820', function(){
-      g.fillStyle='#0a0614'; g.fillRect(0,0,typeof VW==='number'?VW:400,typeof VH==='number'?VH:240);
-      for(let i=0;i<70;i++){
-        const x=(i*97)%(typeof VW==='number'?VW:400), y=(i*53)%(typeof VH==='number'?VH:240);
+    MC_BG.antivoid=['#0a0208','#1a0510', function(){
+      const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+      const grd=g.createLinearGradient(0,0,0,H);
+      grd.addColorStop(0,'#1a0510');
+      grd.addColorStop(0.55,'#120208');
+      grd.addColorStop(1,'#080104');
+      g.fillStyle=grd; g.fillRect(0,0,W,H);
+      for(let i=0;i<80;i++){
+        const x=(i*97)%W, y=(i*53)%H;
         const tw=Math.floor((typeof T==='number'?T:0)*3+i)%5===0;
-        g.fillStyle=tw?'#fff':i%3?'#6a5a9a':'#9a8ad0';
+        g.fillStyle=tw?'#ff8080':i%3?'#6a1020':'#a02830';
         g.fillRect(x,y,tw?2:1,tw?2:1);
       }
     }];
@@ -25160,19 +25243,42 @@ window.__F65={
   }
 
   function drawEyeView(){
-    g.fillStyle='#050208'; g.fillRect(0,0,VW_(),VH_());
+    const W=VW_(), H=VH_(), t=S.t||0;
+    /* intimidating dark-red void behind the huge eye */
+    const grd=g.createLinearGradient(0,0,0,H);
+    grd.addColorStop(0,'#1a0508');
+    grd.addColorStop(0.5,'#080104');
+    grd.addColorStop(1,'#120208');
+    g.fillStyle=grd; g.fillRect(0,0,W,H);
+    /* pulsing red bloom */
+    const pulse=0.28+0.14*Math.sin(t*2.4);
+    g.fillStyle='rgba(180,0,20,'+pulse+')';
+    g.beginPath(); g.ellipse(200, 120, 180+Math.sin(t*2)*12, 130+Math.cos(t*2)*8, 0, 0, Math.PI*2); g.fill();
+    /* crackle flashes at the edge of the screen */
+    if(((t*9)|0)%3!==0){
+      g.strokeStyle='rgba(255,60,60,0.55)';
+      g.lineWidth=2;
+      for(let i=0;i<5;i++){
+        const x=20+(i*90+t*40)%360, y=20+(i*47)%80;
+        g.beginPath(); g.moveTo(x,y); g.lineTo(x+18,y+10); g.lineTo(x+8,y+22); g.stroke();
+      }
+    }
     g.save();
-    /* slight shake on the huge eye */
-    const sh=Math.sin(S.t*1.2)*2;
-    g.translate(sh,0);
-    drawHuge(S.t,'intro');
+    /* heavier shake — the air itself is trembling */
+    const sh=Math.sin(t*2.2)*3 + Math.sin(t*7)*1.2;
+    g.translate(sh, Math.sin(t*3.1)*1.5);
+    drawHuge(t,'intro');
     g.restore();
-    g.fillStyle='rgba(0,0,0,0.62)';
+    /* red vignette */
+    g.fillStyle='rgba(40,0,0,0.35)';
+    g.fillRect(0,0,W,16); g.fillRect(0,H-16,W,16);
+    g.fillRect(0,0,16,H); g.fillRect(W-16,0,16,H);
+    g.fillStyle='rgba(0,0,0,0.72)';
     g.fillRect(16,168,368,60);
-    g.strokeStyle='#fff'; g.strokeRect(16.5,168.5,367,59);
+    g.strokeStyle='#e01820'; g.lineWidth=2; g.strokeRect(16.5,168.5,367,59);
     if(typeof txt==='function'){
       txt('* The portal is bigger than the sky.',200,176,'#fff',10,'center');
-      txt('* You can only see the eye.',200,192,'#fff',10,'center');
+      txt('* A red slit stares out of the white eye.',200,192,'#ffb0b0',10,'center');
       txt('* ANTI TRUE FORM GALAMETY.',200,208,'#ffe080',10,'center');
     }
   }
@@ -25219,18 +25325,31 @@ window.__F65={
     };
   }
   if(typeof MC_BG!=='undefined'){
-    MC_BG.antivoid=['#4a80c8','#87b8e8', function(){
+    MC_BG.antivoid=['#1a0510','#3a1020', function(){
       const W=VW_(), H=VH_();
+      const tt=typeof T==='number'?T:0;
       const grd=g.createLinearGradient(0,0,0,H);
-      grd.addColorStop(0,'#7eb4e8');
-      grd.addColorStop(0.55,'#4a86c8');
-      grd.addColorStop(1,'#1e4068');
+      grd.addColorStop(0,'#2a0814');
+      grd.addColorStop(0.45,'#4a1020');
+      grd.addColorStop(1,'#100208');
       g.fillStyle=grd; g.fillRect(0,0,W,H);
-      g.fillStyle='rgba(255,255,255,0.75)';
+      /* ash clouds, not a sunny sky */
+      g.fillStyle='rgba(80,20,28,0.7)';
       for(let i=0;i<8;i++){
-        const x=(i*73+((typeof T==='number'?T:0)*12))%W;
-        const y=20+(i*17)%80;
-        g.beginPath(); g.ellipse(x,y,22+(i%3)*8,7,0,0,Math.PI*2); g.fill();
+        const x=(i*73+(tt*12))%W;
+        const y=16+(i*17)%90;
+        g.beginPath(); g.ellipse(x,y,26+(i%3)*10,8,0,0,Math.PI*2); g.fill();
+      }
+      /* red embers */
+      for(let i=0;i<30;i++){
+        g.fillStyle=i%2?'#a02028':'#ff6060';
+        g.fillRect((i*97+tt*8)%W, (i*53)%H, i%4?1:2, i%4?1:2);
+      }
+      /* occasional distant lightning */
+      if(((tt*6)|0)%11===0){
+        g.strokeStyle='rgba(255,80,80,0.45)';
+        g.lineWidth=2;
+        g.beginPath(); g.moveTo(260,0); g.lineTo(248,40); g.lineTo(270,70); g.lineTo(250,110); g.stroke();
       }
     }];
   }
@@ -25269,7 +25388,7 @@ window.__F65={
 
   function offerEpic(){
     say([
-      '* The machine hums. A portal bigger than the mountain opens.',
+      '* The machine hums. A portal bigger than the mountain tears open in a red glow.',
       '* ANTI TRUE FORM GALAMETY is waiting. First you will have to run.',
       '* Press Z or tap to fight. Press B or cancel to travel on instead.'
     ], function(){ begin(); }, {cancel:true});
@@ -26196,7 +26315,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='85d51b3eb6fdb068';
+const GAME_BUILD='e69687ec5266fb91';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
