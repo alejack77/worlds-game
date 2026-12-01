@@ -22780,30 +22780,26 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v83: VOID — Galamety's body, Void's design =======================
-// Alejandro: the angular Void looked weird next to Galamety. Use GALAMETY's
-// normal body shape (same proportions / silhouette: blocky head, torso, two
-// legs) but keep Void's design: all black, rainbow outline shimmer, small
-// rainbow tic-tac eyes, bow tie, little glitch ghost. NO T-shirt, NO back
-// spikes, no horns, no antennas, no tail, no spider legs. Used everywhere
-// Void appears (TV scene, close-up). Not used in the Ultraverse.
+// ======================= v84: VOID — Galamety's exact body, Void's design =======================
+// Alejandro: "just literally just use the same body" without spider legs.
+// Exact Galamety body sprite (head, torso, two legs, same proportions),
+// recolored all black, no T-shirt, no back spikes, no spider legs.
+// Also from t443u: bright rainbow outline, no mouth, dragon wings.
+// Keep: rainbow tic-tac eyes, bow tie, little glitch ghost.
+// No horns, antennas or tail. Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
   let bodySheet=null, outlines=null; // outlines[row][col] = [{x,y}...] in frame space
 
   function pixLine(x0,y0,x1,y1,col,w){
     const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
-    const thick=w||1;
+    const thick=Math.max(1,w||1);
     g.fillStyle=col;
     for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
   }
   function disc(x,y,r,col){
     g.fillStyle=col;
     g.beginPath(); g.arc(x,y,Math.max(0.8,r),0,Math.PI*2); g.fill();
-  }
-  function oval(x,y,rx,ry,col){
-    g.fillStyle=col;
-    g.beginPath(); g.ellipse(x,y,Math.max(0.8,rx),Math.max(0.8,ry),0,0,Math.PI*2); g.fill();
   }
   function poly(pts,col){
     if(!pts||pts.length<3) return;
@@ -22812,21 +22808,32 @@ window.__F65={
     for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]);
     g.closePath(); g.fill();
   }
-  function edge(pts,col,w){
-    for(let i=0;i<pts.length;i++){
-      const a=pts[i], b=pts[(i+1)%pts.length];
-      pixLine(a[0],a[1],b[0],b[1],col,w||1);
+  function rainbowLine(x0,y0,x1,y1,t,w,seed){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const thick=Math.max(1,w||1);
+    for(let i=0;i<=n;i++){
+      const u=i/n;
+      g.fillStyle=COLS[(((u*COLS.length)+seed+(t||0)*2)|0)%COLS.length];
+      g.fillRect(Math.round(x0+dx*u), Math.round(y0+dy*u), thick, thick);
     }
   }
-  function colAt(t,i){ return COLS[(((t*7)|0)+i+12)%COLS.length]; }
-
+  function rainbowEdge(pts,t,w,seed){
+    seed=seed||0;
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i], b=pts[(i+1)%pts.length];
+      rainbowLine(a[0],a[1],b[0],b[1],t,w,seed+i);
+    }
+  }
+  function colByAngle(x,y,cx,cy,t){
+    const ang=(Math.atan2(y-cy,x-cx)+Math.PI)/(Math.PI*2);
+    return COLS[(((ang*COLS.length)+(t||0)*2)|0)%COLS.length];
+  }
   function isRainbow(r,gv,b,a){
     if(a<8) return false;
     const mx=Math.max(r,gv,b), mn=Math.min(r,gv,b);
     return mx-mn>90 && mx>150;
   }
 
-  /* horizontal tic-tac (capsule) with a rainbow fill */
   function ticTac(x,y,w,h,t,seed){
     const r=h/2;
     g.fillStyle='#000';
@@ -22857,7 +22864,7 @@ window.__F65={
     if(((t*11)|0)%11===0) return;
     const bob=Math.sin(t*3.4)*2.4*s;
     const x=gx, y=gy+bob;
-    const rx=6.4*s, ry=7.6*s;
+    const rx=5.6*s, ry=6.8*s;
     const skirt=y+ry*0.35;
     g.fillStyle='#07070c';
     g.beginPath();
@@ -22866,16 +22873,51 @@ window.__F65={
     for(let i=bumps;i>=0;i--){
       const u=i/bumps;
       const wx=x-rx + u*rx*2;
-      const wy=skirt + ((i%2)?2.4*s:-0.4*s) + Math.sin(t*6+i)*0.8*s;
+      const wy=skirt + ((i%2)?2.2*s:-0.4*s) + Math.sin(t*6+i)*0.8*s;
       g.lineTo(wx, wy);
     }
     g.closePath(); g.fill();
-    g.strokeStyle=colAt(t*1.6, 2); g.lineWidth=Math.max(1,Math.round(s*1.15));
-    g.stroke();
-    g.fillStyle=colAt(t*2,5);
-    g.fillRect(Math.round(x+rx*0.55), Math.round(y-ry*0.7), 1, 1);
-    ticTac(x-2.3*s, y-ry*0.4, 3.3*s, 1.7*s, t, 1);
-    ticTac(x+2.3*s, y-ry*0.4, 3.3*s, 1.7*s, t, 3);
+    const steps=28;
+    for(let i=0;i<steps;i++){
+      const a0=-Math.PI + (i/steps)*Math.PI, a1=-Math.PI + ((i+1)/steps)*Math.PI;
+      rainbowLine(
+        x+Math.cos(a0)*(rx+0.8*s), y-ry*0.25+Math.sin(a0)*(ry*0.85+0.8*s),
+        x+Math.cos(a1)*(rx+0.8*s), y-ry*0.25+Math.sin(a1)*(ry*0.85+0.8*s),
+        t, Math.max(1,Math.round(s*1.1)), i
+      );
+    }
+    ticTac(x-2.0*s, y-ry*0.4, 3.0*s, 1.6*s, t, 1);
+    ticTac(x+2.0*s, y-ry*0.4, 3.0*s, 1.6*s, t, 3);
+  }
+
+  function drawWing(cx,cy,side,t,s){
+    const ax=cx+side*3.0*s, ay=cy-28*s;
+    const wx=cx+side*18*s,  wy=cy-44*s;
+    const tips=[
+      [cx+side*24*s, cy-56*s],
+      [cx+side*32*s, cy-46*s],
+      [cx+side*32*s, cy-32*s],
+      [cx+side*24*s, cy-20*s]
+    ];
+    const mem=[[ax,ay],[wx,wy]].concat(tips).concat([[ax, ay+6*s]]);
+    poly(mem, '#08060c');
+    const inner=[[ax+side*1.5*s,ay+1*s],[wx,wy+1*s]];
+    for(let i=0;i<tips.length;i++) inner.push([tips[i][0]-side*3*s, tips[i][1]+1.5*s]);
+    poly(inner, '#101018');
+    rainbowEdge(mem, t, Math.max(2, Math.round(1.35*s)), side>0?2:0);
+    const boneW=Math.max(2, Math.round(1.4*s));
+    pixLine(ax,ay, wx,wy, '#1a1a22', boneW+1);
+    rainbowLine(ax,ay, wx,wy, t, Math.max(1,boneW-1), 1);
+    pixLine(ax,ay, tips[0][0],tips[0][1], '#1a1a22', boneW);
+    rainbowLine(ax,ay, tips[0][0],tips[0][1], t, Math.max(1,Math.round(s)), 3);
+    for(let i=0;i<tips.length;i++){
+      pixLine(wx,wy, tips[i][0],tips[i][1], '#14141c', boneW);
+      rainbowLine(wx,wy, tips[i][0],tips[i][1], t, Math.max(1,Math.round(s)), 2+i);
+      const dx=tips[i][0]-wx, dy=tips[i][1]-wy, L=Math.hypot(dx,dy)||1;
+      const px=tips[i][0]+dx/L*3.2*s, py=tips[i][1]+dy/L*3.2*s;
+      pixLine(tips[i][0],tips[i][1], px,py, '#0a0a10', Math.max(1,Math.round(s)));
+      rainbowLine(tips[i][0],tips[i][1], px,py, t, Math.max(1,Math.round(s)), 4+i);
+    }
   }
 
   function buildBodySheet(){
@@ -22888,9 +22930,7 @@ window.__F65={
     const img=ctx.getImageData(0,0,c.width,c.height);
     const d=img.data, W=c.width, H=c.height;
     const keep=new Uint8Array(W*H);
-    /* keep only the CORE body (head, torso, legs) in the center column.
-       Drop rainbow spider arms, the chest emblem (painted over anyway),
-       and any stray arm-joint pixels outside the body. */
+    /* EXACT Galamety body: head, torso, two legs. Drop rainbow spider arms. */
     for(let fy=0; fy<4; fy++){
       for(let fx=0; fx<4; fx++){
         for(let y=0; y<64; y++){
@@ -22904,7 +22944,7 @@ window.__F65={
         }
       }
     }
-    /* split the legs: Galamety has a colored seam; all-black would fuse them */
+    /* keep a visible leg split so all-black doesn't fuse them into a blob */
     for(let fy=0; fy<4; fy++){
       for(let fx=0; fx<4; fx++){
         for(let y=48; y<=62; y++){
@@ -22914,13 +22954,12 @@ window.__F65={
         }
       }
     }
-    /* all black — T-shirt / C emblem / original eyes disappear */
+    /* all black — T-shirt / C emblem / original face disappear. No back spikes added. */
     for(let i=0;i<W*H;i++){
       if(keep[i]){ d[i*4]=8; d[i*4+1]=8; d[i*4+2]=14; d[i*4+3]=255; }
       else { d[i*4]=0; d[i*4+1]=0; d[i*4+2]=0; d[i*4+3]=0; }
     }
     ctx.putImageData(img,0,0);
-    /* cache outline pixels per frame (4-neighborhood) */
     const outs=[];
     for(let fy=0; fy<4; fy++){
       outs[fy]=[];
@@ -22950,119 +22989,117 @@ window.__F65={
     return buildBodySheet();
   }
 
-  /* short blocky arms — Galamety-chunky, NOT rainbow spider legs */
-  function boxArm(x0,y0,x1,y1,thick,t,seed){
-    const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy)||1;
-    const ox=-dy/L*(thick/2), oy=dx/L*(thick/2);
-    const pts=[
-      [x0+ox,y0+oy],[x0-ox,y0-oy],
-      [x1-ox,y1-oy],[x1+ox,y1+oy]
-    ];
-    poly(pts,'#08080e');
-    edge(pts, colAt(t,seed), Math.max(1,Math.round(thick*0.22)));
-    /* blocky hand, not a long claw */
-    const hx=x1, hy=y1, hw=thick*0.55;
-    poly([[hx-hw,hy-hw],[hx+hw,hy-hw],[hx+hw,hy+hw],[hx-hw,hy+hw]], '#08080e');
-    edge([[hx-hw,hy-hw],[hx+hw,hy-hw],[hx+hw,hy+hw],[hx-hw,hy+hw]], colAt(t,seed), 1);
-  }
-
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
   function drawVoidV72(cx,cy,t,face,sc){
     const s=sc||1;
     const tt=t||0;
     const left=face===2||face<0;
     const back=face===3;
-    const front=face===0||face===3;
+    const front=face===0||back;
+    const dir=left?-1:1;
     const row=back?3:front?0:(left?1:2);
-    const col=0; /* idle stance — same pose as Galamety's standing frame */
+    const col=0; /* standing frame, same pose as Galamety */
     const sheet=getSheet();
+    const ow=Math.max(2, Math.round(1.4*s));
+
+    /* dragon wings first, behind the exact Galamety body */
+    if(front){
+      drawWing(cx,cy,-1,tt,s);
+      drawWing(cx,cy, 1,tt,s);
+    }else{
+      drawWing(cx,cy, dir,tt,s);
+    }
 
     /* little glitch ghost — beside him, not a tail */
-    const gx=cx+(front?16*s:(left?-16*s:16*s));
-    const gy=cy-30*s+Math.sin(tt*2.2)*0.6*s;
-    drawGhost(gx, gy, tt, s);
+    drawGhost(cx+(front?24*s:dir*24*s), cy-40*s, tt, s);
 
     if(sheet){
       const fw=64,fh=64,axx=32,ayy=61;
       g.drawImage(sheet, col*fw, row*fh, fw, fh,
         Math.round(cx-axx*s), Math.round(cy-ayy*s), fw*s, fh*s);
+      /* bright rainbow outline around the WHOLE body, full rainbow in one frame */
       const pts=(outlines&&outlines[row]&&outlines[row][col])||[];
-      const oc=colAt(tt,0);
-      const px=Math.max(1,Math.round(s));
-      g.fillStyle=oc;
       const ox=cx-axx*s, oy=cy-ayy*s;
+      const px=ow;
       for(let i=0;i<pts.length;i++){
-        g.fillRect(Math.round(ox+pts[i].x*s), Math.round(oy+pts[i].y*s), px, px);
+        g.fillStyle=colByAngle(pts[i].x, pts[i].y, 32, 40, tt);
+        const dx=Math.round(ox+pts[i].x*s), dy=Math.round(oy+pts[i].y*s);
+        g.fillRect(dx, dy, px, px);
       }
     }else{
-      /* fallback if the sheet isn't loaded yet: same boxy proportions */
-      const bw=16*s, bh=16*s;
+      /* fallback: same 16x boxy Galamety proportions if the sheet isn't ready */
       g.fillStyle='#08080e';
-      g.fillRect(cx-8*s, cy-43*s, 16*s, 14*s); /* head */
-      g.fillRect(cx-8*s, cy-29*s, 16*s, 16*s); /* torso */
-      g.fillRect(cx-6*s, cy-13*s, 5*s, 13*s);  /* legs */
+      g.fillRect(cx-8*s, cy-43*s, 16*s, 14*s);
+      g.fillRect(cx-8*s, cy-29*s, 16*s, 16*s);
+      g.fillRect(cx-6*s, cy-13*s, 5*s, 13*s);
       g.fillRect(cx+1*s, cy-13*s, 5*s, 13*s);
     }
 
-    /* two short blocky arms at Galamety's shoulder height */
-    const shY=cy-25*s, handY=cy-14*s;
-    if(front&&!back){
-      boxArm(cx-8*s, shY, cx-12*s, handY, 4*s, tt, 2);
-      boxArm(cx+8*s, shY, cx+12*s, handY, 4*s, tt, 3);
-    }else if(!back){
-      const dir=left?-1:1;
-      boxArm(cx-dir*2*s, shY, cx-dir*8*s, handY+2*s, 4*s, tt, 2);
-      boxArm(cx+dir*3*s, shY, cx+dir*6*s, handY-1*s, 3.6*s, tt, 3);
-    }else{
-      boxArm(cx-7*s, shY, cx-9*s, handY, 3.6*s, tt, 2);
-      boxArm(cx+7*s, shY, cx+9*s, handY, 3.6*s, tt, 3);
-    }
-
-    /* bow tie at the collar (no T-shirt) */
+    /* bow tie on the CHEST (Galamety collar height), not a mouth on the face */
     const bx=cx, by=cy-29*s;
-    poly([[bx,by],[bx-5.0*s,by-2.4*s],[bx-4.8*s,by+2.4*s]], '#3a0010');
-    poly([[bx,by],[bx+5.0*s,by-2.4*s],[bx+4.8*s,by+2.4*s]], '#3a0010');
-    poly([[bx,by-1.6*s],[bx+1.8*s,by],[bx,by+1.6*s],[bx-1.8*s,by]], '#5a1020');
-    pixLine(bx-5.0*s,by-2.4*s,bx,by, colAt(tt,2), 1);
-    pixLine(bx+5.0*s,by-2.4*s,bx,by, colAt(tt,3), 1);
+    const bowL=[[bx,by],[bx-5.0*s,by-2.2*s],[bx-4.8*s,by+2.2*s]];
+    const bowR=[[bx,by],[bx+5.0*s,by-2.2*s],[bx+4.8*s,by+2.2*s]];
+    poly(bowL,'#3a0010'); poly(bowR,'#3a0010');
+    poly([[bx,by-1.5*s],[bx+1.7*s,by],[bx,by+1.5*s],[bx-1.7*s,by]], '#5a1020');
+    rainbowEdge(bowL, tt, 1, 2);
+    rainbowEdge(bowR, tt, 1, 3);
 
-    /* small RAINBOW tic-tac eyes (front / 3-quarter only) */
+    /* small RAINBOW tic-tac eyes only — no mouth */
     if(!back){
       if(front){
         ticTac(cx-3.6*s, cy-35*s, 5.0*s, 2.2*s, tt, 0);
         ticTac(cx+3.6*s, cy-35*s, 5.0*s, 2.2*s, tt, 2);
       }else{
-        const dir=left?-1:1;
         ticTac(cx+dir*1.2*s, cy-35*s, 4.6*s, 2.1*s, tt, 0);
         ticTac(cx+dir*5.0*s, cy-34.8*s, 3.6*s, 1.9*s, tt, 2);
       }
     }
   }
 
+  function floorSpot(x,y,rx,ry){
+    g.fillStyle='#1a1622';
+    g.beginPath(); g.ellipse(x,y,rx,ry,0,0,Math.PI*2); g.fill();
+  }
+
   function drawVoidCloseup(t,sc){
     const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
-    g.fillStyle='#16141c'; g.fillRect(0,0,W,H);
-    for(let i=0;i<40;i++){
+    g.fillStyle='#121018'; g.fillRect(0,0,W,H);
+    for(let i=0;i<50;i++){
       g.fillStyle=COLS[i%COLS.length];
       g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
-    g.fillStyle='#1a1622';
-    g.beginPath(); g.ellipse(110, 198, 64, 12, 0, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(290, 198, 64, 12, 0, 0, Math.PI*2); g.fill();
-    const s=sc||2.35;
-    /* Galamety on the left, Void on the right — same body scale, feet aligned */
-    if(typeof sprite==='function'&&typeof IMG!=='undefined'&&IMG.gala){
-      sprite('gala', 0, 0, 110, 190, s);
+    floorSpot(200, 208, 90, 14);
+    const s=sc||2.55;
+    drawVoidV72(200, 200, t||0.8, 0, s);
+    if(typeof txt==='function') txt('VOID', 200, 8, '#e0d0ff', 12, 'center');
+  }
+
+  function drawBesideGalamety(t,sc){
+    const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+    g.fillStyle='#121018'; g.fillRect(0,0,W,H);
+    for(let i=0;i<50;i++){
+      g.fillStyle=COLS[i%COLS.length];
+      g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
-    drawVoidV72(290, 190, t||1.2, 0, s);
+    floorSpot(100, 206, 70, 12);
+    floorSpot(292, 206, 78, 12);
+    const s=sc||2.15;
+    if(typeof sprite==='function'&&typeof IMG!=='undefined'&&IMG.gala){
+      sprite('gala', 0, 0, 100, 196, s);
+    }
+    drawVoidV72(292, 196, t||0.8, 0, s);
     if(typeof txt==='function'){
-      txt('GALAMETY', 110, 10, '#60e060', 10, 'center');
-      txt('VOID', 290, 10, '#e0d0ff', 10, 'center');
+      txt('GALAMETY', 100, 8, '#60e060', 10, 'center');
+      txt('VOID', 292, 8, '#e0d0ff', 10, 'center');
     }
   }
 
   window.drawVoidV72=drawVoidV72;
-  window.__VOID72={ draw:drawVoidV72, drawCloseup:drawVoidCloseup };
+  window.__VOID72={
+    draw:drawVoidV72,
+    drawCloseup:drawVoidCloseup,
+    drawBeside:drawBesideGalamety
+  };
 })();
 
 // ======================= v72: NIGHTMARE — Void and Galamety fused =======================
@@ -26054,7 +26091,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='7a266bb0c57b3ac4';
+const GAME_BUILD='d5ac2819fb694f8f';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
