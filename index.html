@@ -19936,6 +19936,8 @@ window.__F65={
     rainbowEdge(x,y,w,h);
   }
   function g66DrawVoid(cx,cy,t,face,sc){
+    /* v72+ redesign hook — TV ending and every other Void sprite use this. */
+    if(typeof drawVoidV72==='function'){ drawVoidV72(cx,cy,t,face,sc); return; }
     const S=sc||2;
     const x=Math.round(cx), y=Math.round(cy);
     const u=v=>Math.round(v*S);
@@ -20243,7 +20245,8 @@ window.__F65={
 /* v67 — GLITCH REALM (the third world / "third game"), part 1.
    A new world-select entry. Does NOT overwrite Multiverse Chaos ch3
    (Underwater). The Ch2 peak machine still travels to Underwater.
-   Unlock: beat TRUE FORM GALAMETY (gala_true) or the GR unlock key.
+   Unlock: v72 — always unlocked (Alejandro: "Unlock the 3 game").
+   FILE 1 does not need gala_true. The True Form path is unchanged.
    Part 1: Heroes Enterprises intro + HQ + Glitch Outskirts.
    Later: more areas, ANTIOANE THE FIRST, locked THE GLITCH CORE
    (Alejandro will design the final area). */
@@ -20254,14 +20257,9 @@ window.__F65={
   let GRS=null;
 
   function grUnlocked(){
-    try{ if(localStorage.getItem(GR_KEY)==='1') return true; }catch(e){}
-    try{
-      if(typeof MCS!=='undefined'&&MCS&&MCS.flags&&MCS.flags.gala_true) return true;
-      if(typeof mcReadSlot==='function'){
-        for(let i=0;i<3;i++){ const s=mcReadSlot(i); if(s&&s.flags&&s.flags.gala_true) return true; }
-      }
-    }catch(e){}
-    return false;
+    /* v72: unlock the third game for every save, including FILE 1, without
+       requiring (or writing) gala_true. The True Form fight path stays intact. */
+    return true;
   }
   function grUnlock(){ try{ localStorage.setItem(GR_KEY,'1'); }catch(e){} }
 
@@ -22417,7 +22415,7 @@ window.__F65={
   function drawSegment(x,y,rx,ry,t,i,isTail,face,S){
     /* void-black / purple armor plate */
     oval(x,y,rx+1,ry+1,'#0a0614');
-    oval(x,y,rx,ry, i%2?'#1a0c2a':'#140820');
+    oval(x,y,rx,ry, i%2?'#12060c':'#0a0408');
     seamRing(x,y,rx,ry,t,i*3);
     /* multiverse star swirl inside the plate */
     starWindow(x,y, rx*0.52, ry*0.52, t, i*5);
@@ -22453,57 +22451,82 @@ window.__F65={
       /* mid crystal */
       pixLine(bx,by, tx*0.4+bx*0.6, ty*0.4+by*0.6, '#1a3060', Math.max(1,Math.round(S)));
       /* glowing tip, not the cute teal of the starting model */
-      g.fillStyle=COLS[(i+((t*6)|0))%COLS.length];
+      g.fillStyle=i%2?'#e01018':'#f4f0f0';
       g.fillRect(Math.round(tx-1),Math.round(ty-1),Math.max(2,Math.round(2*S)),Math.max(2,Math.round(2*S)));
-      g.fillStyle='#a8f0ff';
+      g.fillStyle='#fff';
       g.fillRect(Math.round(tx),Math.round(ty),1,1);
     }
   }
 
   function drawHead(hx,hy,t,S,face){
-    const R=16*S;
-    const open=0.85+Math.sin(t*3.2)*0.12;
-    /* head armor */
-    oval(hx,hy,R,R*0.9,'#0a0614');
-    oval(hx,hy,R-1,R*0.86,'#1a0c28');
-    seamRing(hx,hy,R,R*0.9,t,9);
+    const R=17*S;
+    /* twitch / glitch — creepy, not cartoony */
+    const twitch=((Math.sin(t*23)+Math.sin(t*41))>1.35)?(Math.sin(t*70)*2.2*S):0;
+    const hx2=hx+twitch, hy2=hy+(twitch?Math.sin(t*50)*1.2*S:0);
+    const open=0.95+Math.sin(t*4.2)*0.08+ (twitch?0.08:0);
 
-    /* huge maw opening in the facing direction — sharp void teeth, no gore */
-    const mw=R*1.05, mh=R*0.7*open;
-    const mx=hx+face*(R*0.35), my=hy+R*0.12;
-    oval(mx,my,mw*0.7,mh,'#05010c');
-    /* jaws */
-    g.fillStyle='#12081c';
-    g.beginPath();
-    g.ellipse(mx, my-mh*0.15, mw*0.72, mh*0.55, 0, Math.PI, 0, true);
-    g.fill();
-    g.beginPath();
-    g.ellipse(mx, my+mh*0.2, mw*0.7, mh*0.5, 0, 0, Math.PI, false);
-    g.fill();
-    /* teeth: pale void-white triangles along both jaws */
-    const nTooth=6;
+    /* darker head armor */
+    oval(hx2,hy2,R,R*0.92,'#050208');
+    oval(hx2,hy2,R-1,R*0.88,'#10060c');
+    seamRing(hx2,hy2,R,R*0.92,t,9);
+
+    /* GAPING maw — two rows of jagged teeth, dark inside, no gore */
+    const mw=R*1.15, mh=R*0.85*open;
+    const mx=hx2+face*(R*0.28), my=hy2+R*0.22;
+    oval(mx,my,mw*0.78,mh,'#090000');
+    oval(mx+face*2*S,my+1*S,mw*0.55,mh*0.7,'#140000');
+    /* inner red glow in the throat */
+    oval(mx+face*4*S,my,mw*0.22,mh*0.28,'#4a0008');
+    /* outer row of long uneven fangs */
+    const nTooth=8;
     for(let i=0;i<nTooth;i++){
-      const u=(i+0.5)/nTooth - 0.5;
-      const tx=mx+face*mw*0.15 + u*mw*1.1;
-      const upY=my-mh*0.55, dnY=my+mh*0.55;
-      const tw=Math.max(1.2,1.6*S), th=Math.max(2.5,3.5*S)*open;
-      g.fillStyle='#e8e0ff';
+      const u=(i+0.5)/nTooth-0.5;
+      const tx=mx+face*mw*0.1+u*mw*1.25;
+      const upY=my-mh*0.72, dnY=my+mh*0.72;
+      const tw=Math.max(1.2,1.4*S), th=(3.2+((i*3)%4))*S*open;
+      g.fillStyle=i%3?'#f4f0f0':'#e8e0e0';
+      g.beginPath(); g.moveTo(tx-tw,upY); g.lineTo(tx+tw,upY); g.lineTo(tx+face*tw*0.2,upY+th); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(tx-tw,dnY); g.lineTo(tx+tw,dnY); g.lineTo(tx-face*tw*0.2,dnY-th*0.9); g.closePath(); g.fill();
+    }
+    /* inner row, shorter, slightly red-tinted white */
+    for(let i=0;i<nTooth-1;i++){
+      const u=(i+0.5)/(nTooth-1)-0.5;
+      const tx=mx+face*mw*0.2+u*mw*0.95;
+      const upY=my-mh*0.4, dnY=my+mh*0.4;
+      const tw=Math.max(1,S), th=2.2*S*open;
+      g.fillStyle='#d8c0c0';
       g.beginPath(); g.moveTo(tx-tw,upY); g.lineTo(tx+tw,upY); g.lineTo(tx,upY+th); g.closePath(); g.fill();
       g.beginPath(); g.moveTo(tx-tw,dnY); g.lineTo(tx+tw,dnY); g.lineTo(tx,dnY-th); g.closePath(); g.fill();
     }
 
-    /* two glowing eyes, cyan with a purple glow — changed from the starting model's look */
-    for(const side of [-1,1]){
-      const ex=hx+face*(R*0.15) + side*5.2*S;
-      const ey=hy-R*0.28;
-      disc(ex,ey,3.4*S,'#4a20a0');
-      disc(ex,ey,2.5*S,'#40e8ff');
-      disc(ex,ey,1.2*S,'#f4ffff');
-      g.fillStyle='#c060ff';
-      g.fillRect(Math.round(ex-1),Math.round(ey-2*S),1,1);
+    /* MANY glowing eyes — red and white, different sizes, some blink */
+    const eyes=[
+      [-0.35,-0.42,2.8,1],[0.05,-0.48,3.4,0],[0.42,-0.38,2.4,1],
+      [-0.55,-0.18,1.8,0],[0.22,-0.22,2.0,1],[-0.12,-0.28,1.6,0],
+      [0.55,-0.15,2.2,1],[-0.28,-0.55,1.5,0],[0.38,-0.55,1.7,1],
+      [0.0,-0.12,1.4,0]
+    ];
+    for(let i=0;i<eyes.length;i++){
+      const [exu,eyu,er,kind]=eyes[i];
+      const blink=((t*2.1+i*1.7)%3.6)>3.35;
+      if(blink) continue;
+      const ex=hx2+face*(R*0.05)+exu*R;
+      const ey=hy2+eyu*R + Math.sin(t*3+i)*0.4*S;
+      const rr=er*S;
+      disc(ex,ey,rr+1.2*S, kind?'#4a0008':'#2a2030');
+      disc(ex,ey,rr, kind?'#e01018':'#f4f4f8');
+      disc(ex,ey,Math.max(0.8,rr*0.35), kind?'#fff0f0':'#c01018');
     }
 
-    drawCrown(hx, hy-R*0.15, t, S, face);
+    /* rare glitch tear */
+    if(twitch){
+      g.fillStyle='#ff2040';
+      g.fillRect(Math.round(hx2-R),Math.round(hy2-2),Math.round(R*2),1);
+      g.fillStyle='#ffffff';
+      g.fillRect(Math.round(hx2-R*0.4),Math.round(hy2+3),Math.round(R*0.6),1);
+    }
+
+    drawCrown(hx2, hy2-R*0.12, t, S, face);
   }
 
   function drawDevourer(cx,cy,t,sc,opt){
@@ -22514,7 +22537,8 @@ window.__F65={
     const segs=mini?5:7;
     const tt=t||0;
     const lunge=Math.sin(tt*2.4)*3*S;
-    const hx=cx+face*lunge, hy=cy;
+    const twitch=((Math.sin(tt*23)+Math.sin(tt*41))>1.35)?(Math.sin(tt*70)*2*S):0;
+    const hx=cx+face*lunge+twitch, hy=cy+(twitch?Math.sin(tt*50)*1.2*S:0);
     const space=mini?13:15.5;
     /* tail to neck first, then head on top */
     for(let i=segs-1;i>=1;i--){
@@ -22530,7 +22554,7 @@ window.__F65={
 
   function drawCloseup(t,sc){
     const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
-    g.fillStyle='#07041a'; g.fillRect(0,0,W,H);
+    g.fillStyle='#05010a'; g.fillRect(0,0,W,H);
     for(let i=0;i<80;i++){
       const x=(i*97)%W, y=(i*53)%H;
       const tw=Math.floor((t||0)*3+i)%5===0;
@@ -22544,12 +22568,564 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
+// ======================= v72: redesigned VOID sprite =======================
+// Matches Alejandro's Roblox avatar more closely: all-black body, shimmering
+// rainbow neon outlines (Glitch Virus), horns, glowing eyes, green and rainbow
+// blade spikes, tail, bow tie. Used in the TV ending and anywhere else Void
+// is drawn. Gore-free.
+(function(){
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+
+  function pixLine(x0,y0,x1,y1,col,w){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const thick=w||1;
+    g.fillStyle=col;
+    for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
+  }
+  /* shimmering rainbow outline — colors crawl along the edge */
+  function rainbowEdge(x,y,w,h,t){
+    const off=((t||0)*14)|0;
+    for(let i=0;i<w;i++){
+      g.fillStyle=COLS[(i+off)%COLS.length];
+      g.fillRect(x+i,y,1,1); g.fillRect(x+i,y+h-1,1,1);
+    }
+    for(let i=0;i<h;i++){
+      g.fillStyle=COLS[(i+off+2)%COLS.length];
+      g.fillRect(x,y+i,1,1); g.fillRect(x+w-1,y+i,1,1);
+    }
+  }
+  function outlineRect(x,y,w,h,t){
+    g.fillStyle='#000';
+    g.fillRect(x,y,w,h);
+    rainbowEdge(x,y,w,h,t);
+  }
+  function glowEye(x,y,s,t){
+    /* outer glow, white eye, bright pupil */
+    g.fillStyle='rgba(64,160,255,0.35)';
+    g.fillRect(x-1,y-1,s+2,s+2);
+    g.fillStyle='#f0f8ff';
+    g.fillRect(x,y,s,s);
+    g.fillStyle=((t*8)|0)%7===0?'#c060ff':'#40e8ff';
+    g.fillRect(x+1,y+1,Math.max(1,s-2),Math.max(1,s-2));
+    g.fillStyle='#fff';
+    g.fillRect(x,y,1,1);
+  }
+
+  function drawVoidV72(cx,cy,t,face,sc){
+    const S=sc||2;
+    const x=Math.round(cx), y=Math.round(cy);
+    const u=v=>Math.round(v*S);
+    const tw=Math.sin((t||0)*2.2)*2.4*S;
+    const tt=t||0;
+
+    /* tail — longer, with a spiked rainbow tip */
+    const tx=x-u(2), ty=y+u(10);
+    pixLine(tx,ty, tx-u(14)+tw, ty-u(8), '#000', Math.max(2,u(2)));
+    pixLine(tx-u(14)+tw, ty-u(8), tx-u(24)+tw, ty+u(6), '#000', Math.max(2,u(2)));
+    pixLine(tx-u(24)+tw, ty+u(6), tx-u(28)+tw, ty+u(12), '#000', Math.max(2,u(2)));
+    /* tail tip + little spikes */
+    g.fillStyle=COLS[(tt*8|0)%COLS.length];
+    g.fillRect(Math.round(tx-u(29)+tw), ty+u(11), u(3), u(3));
+    pixLine(tx-u(26)+tw, ty+u(8), tx-u(30)+tw, ty+u(4), '#39e020', Math.max(1,u(1)));
+    pixLine(tx-u(26)+tw, ty+u(10), tx-u(32)+tw, ty+u(14), COLS[0], Math.max(1,u(1)));
+
+    /* green + rainbow blade spikes on the shoulder */
+    const dir=face?1:-1;
+    const sx0=x+(face?u(11):-u(11));
+    for(let i=0;i<5;i++){
+      const sy=y-u(12)+i*u(4);
+      const col=i%2?'#39e020':COLS[(i+(tt*6|0))%COLS.length];
+      pixLine(sx0,sy, sx0+dir*u(12-i), sy-u(9), '#000', Math.max(2,u(2)));
+      pixLine(sx0,sy, sx0+dir*u(12-i), sy-u(9), col, Math.max(1,u(1)));
+    }
+
+    /* legs */
+    outlineRect(x-u(8),y+u(14),u(7),u(17),tt);
+    outlineRect(x+u(1),y+u(14),u(7),u(17),tt);
+    /* shoes / tips */
+    g.fillStyle='#000';
+    g.fillRect(x-u(9),y+u(30),u(9),u(3));
+    g.fillRect(x+u(0),y+u(30),u(9),u(3));
+    rainbowEdge(x-u(9),y+u(30),u(9),u(3),tt);
+    rainbowEdge(x+u(0),y+u(30),u(9),u(3),tt);
+
+    /* torso */
+    outlineRect(x-u(11),y-u(7),u(22),u(22),tt);
+
+    /* bow tie — two triangles + knot, rainbow edge */
+    const bx=x-u(1), by=y+u(2);
+    g.fillStyle='#000';
+    g.fillRect(bx,by,u(3),u(3));
+    /* left and right bows */
+    g.beginPath(); g.moveTo(bx,by); g.lineTo(bx-u(6),by-u(3)); g.lineTo(bx-u(6),by+u(5)); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(bx+u(3),by); g.lineTo(bx+u(9),by-u(3)); g.lineTo(bx+u(9),by+u(5)); g.closePath(); g.fill();
+    rainbowEdge(bx,by,u(3),u(3),tt);
+    g.fillStyle=COLS[(tt*10|0)%COLS.length];
+    g.fillRect(bx-u(6),by-u(3),1,u(8));
+    g.fillRect(bx+u(8),by-u(3),1,u(8));
+
+    if(face===2){
+      /* arm out with the remote */
+      outlineRect(x+u(11),y-u(2),u(16),u(6),tt);
+      outlineRect(x+u(26),y-u(8),u(10),u(13),tt);
+      /* remote, more detailed */
+      g.fillStyle='#141414'; g.fillRect(x+u(27),y-u(7),u(8),u(11));
+      rainbowEdge(x+u(27),y-u(7),u(8),u(11),tt);
+      g.fillStyle='#e02030'; g.fillRect(x+u(29),y-u(5),u(2),u(2));
+      g.fillStyle='#40e060'; g.fillRect(x+u(32),y-u(5),u(2),u(2));
+      g.fillStyle='#40a0ff'; g.fillRect(x+u(29),y-u(1),u(2),u(2));
+      g.fillStyle='#ffe040'; g.fillRect(x+u(32),y-u(1),u(2),u(2));
+    }else{
+      outlineRect(x-u(17),y-u(2),u(7),u(16),tt);
+      outlineRect(x+u(10),y-u(2),u(7),u(16),tt);
+      /* hands */
+      outlineRect(x-u(18),y+u(13),u(6),u(5),tt);
+      outlineRect(x+u(11),y+u(13),u(6),u(5),tt);
+    }
+
+    /* head */
+    outlineRect(x-u(10),y-u(28),u(20),u(22),tt);
+    /* horns, thicker, with rainbow tips */
+    pixLine(x-u(7),y-u(28), x-u(14),y-u(40), '#000', Math.max(2,u(3)));
+    pixLine(x+u(6),y-u(28), x+u(13),y-u(40), '#000', Math.max(2,u(3)));
+    pixLine(x-u(7),y-u(28), x-u(14),y-u(40), COLS[(tt*6|0)%COLS.length], 1);
+    pixLine(x+u(6),y-u(28), x+u(13),y-u(40), COLS[((tt*6|0)+2)%COLS.length], 1);
+    g.fillStyle=COLS[(tt*8|0)%COLS.length];
+    g.fillRect(x-u(16),y-u(41),u(4),u(4));
+    g.fillRect(x+u(12),y-u(41),u(4),u(4));
+
+    if(face){
+      /* glowing eyes */
+      glowEye(x-u(6), y-u(20), u(5), tt);
+      glowEye(x+u(2), y-u(20), u(5), tt);
+      /* smile glint — small, not goofy */
+      g.fillStyle='#c01020';
+      g.fillRect(x-u(2),y-u(8),u(4),u(2));
+    }
+
+    /* rare outline glitch shimmer flash */
+    if(((tt*11)|0)%17===0){
+      g.fillStyle=COLS[(tt*20|0)%COLS.length];
+      g.fillRect(x-u(11), y-u(7), 1, u(22));
+    }
+  }
+
+  function drawVoidCloseup(t,sc){
+    const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+    g.fillStyle='#07060c'; g.fillRect(0,0,W,H);
+    g.fillStyle='#0c0a14'; g.fillRect(0,170,W,H-170);
+    drawVoidV72(200, 128, t||0, 1, sc||3.2);
+  }
+
+  window.drawVoidV72=drawVoidV72;
+  window.__VOID72={ draw:drawVoidV72, drawCloseup:drawVoidCloseup };
+})();
+
+// ======================= v72: NIGHTMARE — Void and Galamety fused =======================
+// Alejandro: left half is Ultimate Galamety (blue / purple / cyan), right half is
+// Void (black with rainbow outlines). Add tentacles and spider legs. Make it epic.
+// Replaces the stand-in Void sprite in the Ultimate Nightmare fight only.
+// Arena (Observers, floor spikes) and music/void.m4a stay. Gore-free.
+(function(){
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const BLUE=['#3ad0ff','#40a0ff','#7040e8','#a040ff','#2080e0'];
+
+  function pixLine(x0,y0,x1,y1,col,w){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const thick=w||1;
+    g.fillStyle=col;
+    for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
+  }
+  function disc(cx,cy,r,col){
+    const R=Math.max(1,Math.round(r)), x0=Math.round(cx), y0=Math.round(cy);
+    g.fillStyle=col;
+    for(let y=-R;y<=R;y++){
+      const w=Math.sqrt(Math.max(0,R*R-y*y))|0;
+      g.fillRect(x0-w,y0+y,w*2+1,1);
+    }
+  }
+  function fillTri(x0,y0,x1,y1,x2,y2,col){
+    g.fillStyle=col;
+    g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.lineTo(x2,y2); g.closePath(); g.fill();
+  }
+
+  /* Jagged scribbly outline along a half-ellipse, left or right. */
+  function jaggedHalf(cx,cy,rx,ry,t,left){
+    const pal=left?BLUE:COLS;
+    const n=22;
+    let px,py;
+    for(let i=0;i<=n;i++){
+      const a=-Math.PI/2 + (left?-1:1)*(i/n)*Math.PI;
+      const jig=2.5+Math.sin(t*8+i*1.7)*2.2 + (((t*20+i*9)|0)%3);
+      const x=cx+Math.cos(a)*(rx+jig);
+      const y=cy+Math.sin(a)*(ry+jig*0.8);
+      if(px!=null){
+        pixLine(px,py,x,y, pal[(i+((t*10)|0))%pal.length], 2);
+        pixLine(cx+Math.cos(a)*rx*0.2, cy+Math.sin(a)*ry*0.2, x,y, '#000', 1);
+      }
+      px=x; py=y;
+    }
+  }
+
+  function spiderLegs(cx,cy,t,sc){
+    /* left legs cyan-edged, right legs rainbow-edged, dangling / ticking */
+    const n=8;
+    for(let i=0;i<n;i++){
+      const left=i<4;
+      const side=left?-1:1;
+      const base= (left?-0.2:Math.PI+0.2) + (i%4)*0.35*side;
+      const wob=Math.sin(t*2.8+i)*0.12;
+      const len=(22+(i%3)*8)*sc;
+      let x=cx+side*18*sc, y=cy+8*sc;
+      for(let s=0;s<3;s++){
+        const a=base+wob+(s===1?0.2:s===2?-0.15:0);
+        const seg=len/3*(s===2?1.25:1);
+        const nx=x+Math.cos(a)*seg, ny=y+Math.sin(a)*seg+(s===2?6*sc:0);
+        pixLine(x,y,nx,ny,'#050508', s===0?3:2);
+        pixLine(x,y,nx,ny, left?BLUE[s%BLUE.length]:COLS[(s+i)%COLS.length], 1);
+        if(s===2){
+          pixLine(nx,ny,nx+Math.cos(a)*6*sc,ny+Math.sin(a)*6*sc,'#000',2);
+          pixLine(nx,ny,nx+Math.cos(a+0.7)*6*sc,ny+Math.sin(a+0.7)*6*sc,'#000',2);
+          pixLine(nx,ny,nx+Math.cos(a-0.7)*6*sc,ny+Math.sin(a-0.7)*6*sc,'#000',2);
+        }
+        x=nx; y=ny;
+      }
+    }
+  }
+
+  function tentacles(cx,cy,t,sc,front){
+    const angs=front?[0.9,2.2]:[0.3,1.2,1.9,2.7];
+    for(let i=0;i<angs.length;i++){
+      const left=angs[i]>Math.PI/2 && angs[i]<Math.PI*1.5?true: angs[i]>1.4;
+      const dir=(i%2)?1:-1, steps=28, len=34*sc+(i%3)*6;
+      let px,py;
+      for(let s=0;s<=steps;s++){
+        const u=s/steps;
+        const curl=dir*(u*u*1.8)+Math.sin(t*1.5+i)*0.2*u;
+        const ang=angs[i]+curl;
+        const rad=22*sc+u*len;
+        const x=cx+Math.cos(ang)*rad, y=cy+8*sc+Math.sin(ang)*rad*0.85+u*6;
+        const w=(1-u)*(1-u)*9*sc+(1-u)*3+1.2;
+        g.fillStyle='#050508';
+        const R=Math.max(1,Math.round(w/2)), x0=Math.round(x), y0=Math.round(y);
+        for(let yy=-R;yy<=R;yy++){
+          const ww=Math.sqrt(Math.max(0,R*R-yy*yy))|0;
+          g.fillRect(x0-ww,y0+yy,ww*2+1,1);
+        }
+        if(s%4===0 && u>0.15 && u<0.85){
+          const sx=x+Math.cos(ang+dir*Math.PI/2)*w*0.4;
+          const sy=y+Math.sin(ang+dir*Math.PI/2)*w*0.4;
+          g.fillStyle='#2a1838'; g.fillRect(Math.round(sx-1),Math.round(sy-1),3,3);
+          g.fillStyle='#a890a8'; g.fillRect(Math.round(sx),Math.round(sy),1,1);
+        }
+        /* edge color: cyan/purple on Galamety side, rainbow on Void side */
+        g.fillStyle=(x<cx)?BLUE[(s+((t*6)|0))%BLUE.length]:COLS[(s+((t*8)|0))%COLS.length];
+        g.fillRect(Math.round(x+Math.cos(ang-dir*Math.PI/2)*w*0.45), Math.round(y+Math.sin(ang-dir*Math.PI/2)*w*0.45), 2, 2);
+        px=x; py=y;
+      }
+    }
+  }
+
+  /* Left: Ultimate Galamety wing-claws, cyan/purple. */
+  function wingClaws(cx,cy,t,sc){
+    for(let i=0;i<6;i++){
+      const a=Math.PI+0.15+i*0.28+Math.sin(t*2+i)*0.08;
+      const len=(28+i*5)*sc;
+      const x0=cx-8*sc, y0=cy-6*sc+i*3;
+      const x1=x0+Math.cos(a)*len, y1=y0+Math.sin(a)*len;
+      pixLine(x0,y0,x1,y1,'#000',3);
+      pixLine(x0,y0,x1,y1, BLUE[i%BLUE.length], 2);
+      /* claw fork */
+      pixLine(x1,y1,x1+Math.cos(a+0.6)*8*sc,y1+Math.sin(a+0.6)*8*sc, BLUE[(i+2)%BLUE.length], 2);
+      pixLine(x1,y1,x1+Math.cos(a-0.6)*8*sc,y1+Math.sin(a-0.6)*8*sc, '#3ad0ff', 2);
+    }
+  }
+
+  /* Right: Void's long reaching arm, rainbow outline, white slit eyes along it. */
+  function voidArm(cx,cy,t,sc){
+    const a=-0.55+Math.sin(t*1.6)*0.15;
+    let x=cx+12*sc, y=cy-4*sc;
+    const segs=5;
+    for(let i=0;i<segs;i++){
+      const len=14*sc;
+      const nx=x+Math.cos(a-i*0.08)*len, ny=y+Math.sin(a-i*0.08)*len - i*1.5;
+      const w=Math.max(3,(7-i)*sc);
+      pixLine(x,y,nx,ny,'#000',w);
+      pixLine(x,y-1,nx,ny-1, COLS[(i+((t*8)|0))%COLS.length], 1);
+      pixLine(x,y+Math.round(w/2),nx,ny+Math.round(w/2), COLS[(i+2+((t*8)|0))%COLS.length], 1);
+      /* white slit eyes on the arm */
+      if(i===1||i===3){
+        g.fillStyle='#f4f4f8';
+        g.fillRect(Math.round((x+nx)/2-1), Math.round((y+ny)/2-3), 2, 6);
+        g.fillStyle='#40a0ff';
+        g.fillRect(Math.round((x+nx)/2), Math.round((y+ny)/2-1), 1, 3);
+      }
+      x=nx; y=ny;
+    }
+    /* clawed hand at the tip */
+    for(let k=-2;k<=2;k++){
+      pixLine(x,y, x+Math.cos(a+k*0.4)*10*sc, y+Math.sin(a+k*0.4)*10*sc, '#000', 2);
+      pixLine(x,y, x+Math.cos(a+k*0.4)*10*sc, y+Math.sin(a+k*0.4)*10*sc, COLS[(k+3)%COLS.length], 1);
+    }
+  }
+
+  function drawNightmare(cx,cy,t,sc){
+    const S=sc||1;
+    const tt=t||0;
+    const glitch=((Math.sin(tt*19)+Math.sin(tt*31))>1.4);
+    const jx=glitch?(Math.sin(tt*60)*2):0;
+    const x=cx+jx, y=cy;
+
+    tentacles(x,y,tt,S,false);
+    spiderLegs(x,y,tt,S);
+    wingClaws(x,y,tt,S);
+    voidArm(x,y,tt,S);
+
+    /* solid black body, split down the middle */
+    const rx=28*S, ry=24*S;
+    g.fillStyle='#000';
+    g.beginPath(); g.ellipse(x,y,rx,ry,0,0,Math.PI*2); g.fill();
+    /* extra jagged black mass */
+    for(let i=0;i<16;i++){
+      const a=i/16*Math.PI*2 + Math.sin(tt*3+i)*0.1;
+      const rr=rx*(0.7+((i*3+(tt*8|0))%5)*0.08);
+      g.fillStyle='#000';
+      g.fillRect(Math.round(x+Math.cos(a)*rr-3), Math.round(y+Math.sin(a)*rr*0.85-3), 6, 6);
+    }
+
+    jaggedHalf(x,y,rx,ry,tt,true);
+    jaggedHalf(x,y,rx,ry,tt,false);
+
+    /* seam glitch down the middle */
+    for(let i=-ry;i<=ry;i+=2){
+      g.fillStyle=glitch?COLS[(i+((tt*20)|0))%COLS.length]:'#1a1020';
+      g.fillRect(Math.round(x-1), Math.round(y+i), 2, 2);
+    }
+
+    /* LEFT: Ultimate Galamety glowing cyan eye */
+    const lex=x-12*S, ley=y-8*S;
+    disc(lex,ley,7*S,'#102040');
+    disc(lex,ley,5.5*S,'#3ad0ff');
+    disc(lex,ley,2.5*S,'#f4ffff');
+    g.fillStyle='#7040e8';
+    g.fillRect(Math.round(lex-1),Math.round(ley-3*S),2,2);
+
+    /* RIGHT: a pair of Void white slit eyes */
+    for(const oy of [-6,2]){
+      const rx0=x+11*S, ry0=y+(oy-2)*S;
+      g.fillStyle='#f4f4f8';
+      g.fillRect(Math.round(rx0), Math.round(ry0-4*S), 3, Math.round(8*S));
+      g.fillStyle='#40a0ff';
+      g.fillRect(Math.round(rx0+1), Math.round(ry0-2*S), 1, Math.round(4*S));
+    }
+
+    /* CENTER: red jagged eye / mouth */
+    const cr=8*S;
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2 + tt;
+      const len=cr+4*S+Math.sin(tt*6+i)*2;
+      pixLine(x,y, x+Math.cos(a)*len, y+Math.sin(a)*len, '#c01018', 2);
+    }
+    disc(x,y,cr,'#200008');
+    disc(x,y,cr*0.7,'#e01820');
+    /* vertical white-red slit */
+    g.fillStyle='#fff0f0';
+    g.fillRect(Math.round(x-1), Math.round(y-cr*0.7), 2, Math.round(cr*1.4));
+    g.fillStyle='#6a0008';
+    g.fillRect(Math.round(x), Math.round(y-cr*0.5), 1, Math.round(cr));
+
+    tentacles(x,y,tt,S,true);
+
+    /* rare full-body glitch flicker */
+    if(glitch){
+      g.fillStyle='rgba(64,200,255,0.12)';
+      g.fillRect(Math.round(x-rx-8), Math.round(y-4), Math.round(rx), 2);
+      g.fillStyle='rgba(255,40,40,0.12)';
+      g.fillRect(Math.round(x+2), Math.round(y+6), Math.round(rx), 2);
+    }
+  }
+
+  /* ----- attacks: mix of Galamety beams, Void rainbow blades, floor spikes ----- */
+  if(typeof BA==='undefined') window.BA=BA={};
+  BA.nm_beam=function(b,dt,bx,m){
+    m=m||1;
+    if(typeof T6!=='function'){ b.spawn=(b.spawn||0)-dt; if(b.spawn>0) return; b.spawn=0.7/m; }
+    else if(!T6(b,'nmbm',dt,0.15/m)) return;
+    else SET6(b,'nmbm',0.62/m);
+    const n=7, w=(R_(bx)-L_(bx))/n, gap=(Math.random()*n)|0;
+    for(let i=0;i<n;i++){
+      if(i===gap) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.36,act:0.32,col:'#2030a0',edge:'#3ad0ff',wcol:'#a0e8ff'});
+    }
+  };
+  BA.nm_blades=function(b,dt,bx,m){
+    m=m||1;
+    if(typeof T6!=='function'){ b.spawn=(b.spawn||0)-dt; if(b.spawn>0) return; b.spawn=0.55/m; }
+    else if(!T6(b,'nmbl',dt,0.12/m)) return;
+    else SET6(b,'nmbl',0.58/m);
+    const left=Math.random()<0.5;
+    const x=left?L_(bx)-4:R_(bx)+4;
+    const y=T_(bx)+8+Math.random()*(B_(bx)-T_(bx)-16);
+    const n=6;
+    for(let i=0;i<n;i++){
+      if(i===3) continue; /* gap in the fan */
+      const a=(left?0:Math.PI)+(-0.7+i*0.28);
+      const sp=70+i*4;
+      PX(b,{n:'rainbow',x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:2.8,life:2.8});
+    }
+  };
+  BA.nm_tentacle=function(b,dt,bx,m){
+    m=m||1;
+    if(typeof T6!=='function'){ b.spawn=(b.spawn||0)-dt; if(b.spawn>0) return; b.spawn=1.4/m; }
+    else if(!T6(b,'nmtn',dt,0.18/m)) return;
+    else SET6(b,'nmtn',1.45/m);
+    const n=3, w=(bx[2])/n, gap=(Math.random()*n)|0;
+    for(let i=0;i<n;i++){
+      if(i===gap) continue;
+      ZONE(b,{n:'nmten',typ:'nmten',x:L_(bx)+i*w+2,y:T_(bx),w:w-4,h:(B_(bx)-T_(bx)),
+        warn:0.58,act:0.6,col:'#1a0820',edge:'#c01018',wcol:'#3ad0ff'});
+    }
+  };
+  if(typeof PATTERNS!=='undefined'){
+    const mx=typeof mix==='function'?mix:null;
+    PATTERNS.nm_a=mx?mx(['vn_spikes',1],['nm_beam',1.1]):BA.nm_beam;
+    PATTERNS.nm_b=mx?mx(['nm_blades',1.15],['vn_spikes2',1]):BA.nm_blades;
+    PATTERNS.nm_c=mx?mx(['nm_tentacle',1],['nm_blades',0.95]):BA.nm_tentacle;
+    PATTERNS.nm_d=mx?mx(['nm_beam',1.2],['nm_blades',1.1],['vn_spikes',0.9]):BA.nm_beam;
+    PATTERNS.nm_rage=mx?mx(['nm_beam',1.3],['nm_blades',1.25],['nm_tentacle',1.1],['vn_spikes2',1.1]):BA.nm_beam;
+    PATTERNS.nm_beam=BA.nm_beam;
+    PATTERNS.nm_blades=BA.nm_blades;
+    PATTERNS.nm_tentacle=BA.nm_tentacle;
+  }
+
+  function drawSlam(b){
+    if(!b||!b.bul) return;
+    const t=b.t||0;
+    for(const u of b.bul){
+      if(!(u&&(u.typ==='nmten'||u.n==='nmten'))||(u.life||0)<=0) continue;
+      const warn=u.warn||0, total=warn+(u.act||0), age=total-(u.life||0);
+      const down=age>=warn;
+      const tipY=down?(u.y+u.h-4):(u.y+10), midX=u.x+u.w/2;
+      let px=200, py=84;
+      for(let s=0;s<=20;s++){
+        const uu=s/20;
+        const x=200+(midX-200)*uu+Math.sin(t*4+uu*3)*4;
+        const y=84+(tipY-84)*uu;
+        const w=uu<0.2?8:uu<0.6?6:4;
+        g.fillStyle='#050508';
+        if(s) pixLine(px,py,x,y,'#050508',w);
+        g.fillStyle=s%2?'#3ad0ff':COLS[s%COLS.length];
+        g.fillRect(Math.round(x-w/2-2),Math.round(y),2,w);
+        px=x; py=y;
+      }
+    }
+  }
+
+  /* ----- overwrite the placeholder fight (same object the hook starts) ----- */
+  const cfg=(typeof MC_BOSS!=='undefined'&&MC_BOSS.voidult)||(__VOID69&&__VOID69.cfg);
+  if(cfg){
+    cfg.name='NIGHTMARE';
+    cfg.hp=400; cfg.atk=7; cfg.dur=6.2;
+    cfg.voidMusic=true; cfg.voidUlt=true; cfg.arena='voidnm'; cfg.bg='voidnm';
+    cfg.attacks=['nm_a','nm_b','nm_c','nm_d'];
+    cfg.attacks2=['nm_d','nm_c','nm_a','nm_b'];
+    cfg.rage='nm_rage';
+    cfg.spareAfter=7;
+    cfg.intros=['* The dark splits in two. Blue on the left. Rainbow on the right.','* NIGHTMARE. Void and Galamety, combined.'];
+    cfg.check='* NIGHTMARE - ATK 7 DEF 7\n* Void and Galamety fused. Left half is Ultimate Galamety in blue, purple and cyan. Right half is Void, black with rainbow outlines.\n* Tentacles, spider legs, and a red eye in the middle. The hardest fight.';
+    cfg.flavor=[
+      '* The two halves flicker out of step.',
+      '* A cyan eye and a row of white slits watch you.',
+      '* Rainbow blades twitch on the Void side.',
+      '* The red eye in the middle does not blink.'
+    ];
+    cfg.hurt=['* The seam down the middle tears wider.'];
+    cfg.low=['* Both halves lunge at once.'];
+    cfg.defeatLines=['* NIGHTMARE tears down the middle... and flickers out.','* The floor spikes sink back into the dark.'];
+    cfg.spareLines=['* You spared NIGHTMARE.','* The two halves pull apart and fade into the dark.'];
+    cfg.acts=[
+      ['Check','* NIGHTMARE. Void and Galamety combined. A red eye sits in the middle.'],
+      ['Look','* The left half glows cyan. The right half crawls with rainbow light.'],
+      ['Stand firm','* You plant your feet. The spider legs tick faster.']
+    ];
+  }
+
+  /* sprite hook — later wrap wins over voidmus69's stand-in Void avatar */
+  if(typeof sprite==='function'){
+    const _sprite=sprite;
+    sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+      if((n==='voidult'||n==='void')&&typeof state!=='undefined'&&state==='battle'&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)){
+        const sh=(B.shake>0)?Math.round((Math.random()*4)-2):0;
+        drawNightmare(200+sh, 58, (B&&B.t)||0, 1);
+        return;
+      }
+      return _sprite.apply(this,arguments);
+    };
+  }
+  if(typeof drawBattle==='function'){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      if(typeof B!=='undefined'&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)&&B.phase==='dodge') drawSlam(B);
+      return r;
+    };
+  }
+
+  /* instant retry, even if the fight was started from the test hook */
+  let RETRY=false;
+  if(typeof hurt==='function'){
+    const _hurt=hurt;
+    hurt=function(){
+      const was=B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt);
+      _hurt();
+      if(was&&state==='gameover'){
+        RETRY=true;
+        if(typeof MCS!=='undefined'&&MCS) MCS._nm72retry=true;
+      }
+    };
+  }
+  if(typeof step==='function'){
+    const _step=step;
+    step=function(dt){
+      if(state==='gameover'&&RETRY&&T>1&&typeof pressed!=='undefined'&&pressed.a){
+        RETRY=false;
+        if(typeof MCS!=='undefined'&&MCS) MCS._nm72retry=false;
+        P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null;
+        const go=()=>{ P.hp=P.max; if(__VOID69&&__VOID69.startFight) __VOID69.startFight(); };
+        if(typeof say==='function' && typeof MCS!=='undefined'&&MCS){
+          state='mc';
+          say(['* NIGHTMARE overwhelms you.','* The two halves flicker. You get back up. (Try again!)'], go);
+        }else go();
+        return;
+      }
+      return _step.apply(this,arguments);
+    };
+  }
+  if(typeof mcRespawn==='function'){
+    const _resp=mcRespawn;
+    mcRespawn=function(){
+      if(typeof MCS!=='undefined'&&MCS&&(MCS._nm72retry||(B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)))){
+        MCS._nm72retry=false; RETRY=false;
+        P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null; state='mc';
+        say(['* NIGHTMARE overwhelms you.','* The two halves flicker. You get back up. (Try again!)'],
+          ()=>{ P.hp=P.max; if(__VOID69&&__VOID69.startFight) __VOID69.startFight(); });
+        return;
+      }
+      return _resp();
+    };
+  }
+
+  if(window.__VOID69){ __VOID69.drawForm=drawNightmare; __VOID69.drawNightmare=drawNightmare; }
+  window.__NM72={ draw:drawNightmare, name:'NIGHTMARE' };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f992031642b54222';
+const GAME_BUILD='b86965af306cca2d';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
