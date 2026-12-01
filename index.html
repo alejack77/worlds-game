@@ -19982,45 +19982,51 @@ window.__F65={
   /* TV with two antennas; screen shows Galamety vs the Multiversal Devourer. */
   function g66DrawTV(tx,ty,t){
     const x=Math.round(tx), y=Math.round(ty);
+    const W=86, H=58;
     /* two antennas */
-    pixLine(x+18,y, x+8,y-18, '#c8c0b0', 2);
-    pixLine(x+30,y, x+42,y-20, '#c8c0b0', 2);
-    g.fillStyle='#e8e0d0'; g.fillRect(x+7,y-20,3,3); g.fillRect(x+41,y-22,3,3);
+    pixLine(x+28,y, x+16,y-20, '#c8c0b0', 2);
+    pixLine(x+56,y, x+72,y-22, '#c8c0b0', 2);
+    g.fillStyle='#e8e0d0'; g.fillRect(x+14,y-22,3,3); g.fillRect(x+71,y-24,3,3);
     /* set */
-    g.fillStyle='#2a241c'; g.fillRect(x,y,50,36);
-    g.fillStyle='#1a1610'; g.fillRect(x+2,y+2,46,28);
+    g.fillStyle='#2a241c'; g.fillRect(x,y,W,H);
+    g.fillStyle='#1a1610'; g.fillRect(x+2,y+2,W-4,H-12);
     /* screen: void fight */
-    g.fillStyle='#08041a'; g.fillRect(x+5,y+4,40,24);
+    const sx=x+5, sy=y+4, sw=W-10, sh=H-16;
+    g.fillStyle='#08041a'; g.fillRect(sx,sy,sw,sh);
     /* stars */
     g.fillStyle='#c8c0ff';
-    for(let i=0;i<8;i++) g.fillRect(x+7+(i*11+(t*20|0))%38, y+5+(i*7)%22, 1, 1);
-    /* serpent (Multiversal Devourer) */
-    let sx=x+8, sy=y+16;
-    for(let i=0;i<14;i++){
-      const a=i*0.45 + t*2;
-      sx=x+8+i*2.4; sy=y+16+Math.sin(a)*5;
-      g.fillStyle=i<2?'#6a2040':'#3a1450';
-      g.fillRect(Math.round(sx),Math.round(sy),3,3);
+    for(let i=0;i<14;i++) g.fillRect(sx+(i*13+(t*20|0))%sw, sy+(i*9)%sh, 1, 1);
+    /* Multiversal Devourer (custom sprite when v71 is loaded; old squiggle otherwise) */
+    if(typeof drawDevourer==='function'){
+      drawDevourer(sx+Math.round(sw*0.66), sy+Math.round(sh*0.62), t, 0.58, {face:1});
+    }else{
+      let wx=sx+4, wy=sy+sh/2;
+      for(let i=0;i<14;i++){
+        const a=i*0.45 + t*2;
+        wx=sx+4+i*2.8; wy=sy+sh/2+Math.sin(a)*5;
+        g.fillStyle=i<2?'#6a2040':'#3a1450';
+        g.fillRect(Math.round(wx),Math.round(wy),3,3);
+      }
+      g.fillStyle='#5a1860'; g.fillRect(sx+sw-10,sy+sh/2-3,6,7);
+      g.fillStyle='#f0e080'; g.fillRect(sx+sw-6,sy+sh/2-1,2,2);
     }
-    /* head of the serpent */
-    g.fillStyle='#5a1860'; g.fillRect(x+40,y+13,6,7);
-    g.fillStyle='#f0e080'; g.fillRect(x+44,y+15,2,2);
     /* small true-form Galamety on the screen (eye + black core) */
-    disc(x+16,y+12,5,'#000');
-    const R=7, x0=x+16, y0=y+12;
+    const gx=sx+16, gy=sy+14;
+    disc(gx,gy,6,'#000');
+    const R=8, x0=gx, y0=gy;
     for(let yy=-R;yy<=R;yy++){
       for(let xx=-R;xx<=R;xx++){
         const d=xx*xx+yy*yy;
-        if(d<=R*R && d>=4*4){
+        if(d<=R*R && d>=5*5){
           const ang=(Math.atan2(yy,xx)+Math.PI)/(Math.PI*2);
           g.fillStyle=COLS[(ang*COLS.length)|0];
           g.fillRect(x0+xx,y0+yy,1,1);
         }
       }
     }
-    disc(x+16,y+12,3,'#000');
+    disc(gx,gy,4,'#000');
     /* knobs */
-    g.fillStyle='#6a6048'; g.fillRect(x+8,y+31,4,3); g.fillRect(x+16,y+31,4,3);
+    g.fillStyle='#6a6048'; g.fillRect(x+10,y+H-8,5,4); g.fillRect(x+20,y+H-8,5,4);
   }
 
   /* Jagged rift to the void. */
@@ -20106,8 +20112,8 @@ window.__F65={
     /* faint room edges */
     g.fillStyle='#14121c'; g.fillRect(0,40,18,VH); g.fillRect(VW-18,40,18,VH);
     /* TV glow */
-    g.fillStyle='rgba(80,40,120,0.18)'; g.fillRect(210,70,120,90);
-    g66DrawTV(250,72,t);
+    g.fillStyle='rgba(80,40,120,0.18)'; g.fillRect(200,48,150,110);
+    g66DrawTV(228,52,t);
     if(stage===0){
       /* Void in the shadows, watching, back partly turned */
       g66DrawVoid(100,145,t,0,2);
@@ -20229,7 +20235,7 @@ window.__F65={
 
   window.__G66={
     start:g66Start, drawCine:g66DrawCine, drawEye:g66DrawEye, drawVoid:g66DrawVoid,
-    drawSuck:g66DrawSuck, drawEnd:g66DrawEnd, FLAG, LINE,
+    drawSuck:g66DrawSuck, drawEnd:g66DrawEnd, drawTV:g66DrawTV, FLAG, LINE,
     boss:()=>MC_BOSS.galatrue
   };
 })();
@@ -21998,10 +22004,10 @@ window.__F65={
     const cols=[CYAN,MINT,VIO,'#e8e0ff'];
     for(let i=0;i<4;i++){
       const a=Math.PI/4+i*Math.PI/2+Math.sin(t*2+i)*0.07;
-      const len=R+22+Math.sin(t*2.4+i)*3;
+      const len=R+26+Math.sin(t*2.4+i)*3;
       const bx=cx+Math.cos(a)*(R-2), by=cy+Math.sin(a)*(R-2);
       const tx=cx+Math.cos(a)*len, ty=cy+Math.sin(a)*len;
-      const ox=Math.cos(a+Math.PI/2)*6, oy=Math.sin(a+Math.PI/2)*6;
+      const ox=Math.cos(a+Math.PI/2)*7.5, oy=Math.sin(a+Math.PI/2)*7.5;
       fillTri(tx,ty, bx+ox,by+oy, bx-ox,by-oy, '#080410');
       pixLine(bx+ox,by+oy, tx,ty, cols[i], 2);
       pixLine(bx-ox,by-oy, tx,ty, cols[(i+1)%4], 2);
@@ -22011,34 +22017,63 @@ window.__F65={
     }
   }
 
-  /* Octopus tentacles: start at the rim and curl OUTWARD, never over the eye. */
+  /* Proper octopus tentacles: thick tapering arms, curling tips, rows of round suckers. */
+  function discPix(x,y,r,col){
+    const R=Math.max(1,Math.round(r)), x0=Math.round(x), y0=Math.round(y);
+    g.fillStyle=col;
+    for(let yy=-R;yy<=R;yy++){
+      const w=Math.sqrt(Math.max(0,R*R-yy*yy))|0;
+      g.fillRect(x0-w,y0+yy,w*2+1,1);
+    }
+  }
   function drawTentacles(cx,cy,R,t,front){
-    const angs=front ? [0.55, 1.15, 2.00, 2.55] : [0.20, 0.90, 1.57, 2.25, 2.90, 3.50];
-    const seeds=front ? [1,3,5,7] : [0,2,4,6,8,10];
+    /* Angles avoid the four diagonal back spikes (45/135/225/315). */
+    const angs=front ? [0.95, 2.15] : [0.25, 1.57, 2.95];
+    const seeds=front ? [1,5] : [0,4,8];
     for(let i=0;i<angs.length;i++){
-      const seed=seeds[i], dir=(seed%2)?1:-1, steps=26, len=36+(seed%3)*7;
-      let px=null, py=null;
-      for(let s=0;s<steps;s++){
-        const u=s/(steps-1);
-        const curl=dir*(0.12+u*1.05)+Math.sin(t*1.6+seed+u*3)*0.5;
-        const ang=angs[i]+curl*0.55;
-        const rad=R+2+u*len;
-        const x=cx+Math.cos(ang)*rad, y=cy+Math.sin(ang)*rad+u*8;
-        const w=u<0.12?7:u<0.4?6:u<0.75?4:3;
-        g.fillStyle='#0a0614';
-        if(px!=null) pixLine(px,py,x,y,'#0a0614',w);
-        g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);
-        g.fillStyle=s%2?CYAN:MINT;
-        const ox=Math.cos(ang+Math.PI/2)*Math.ceil(w/2);
-        const oy=Math.sin(ang+Math.PI/2)*Math.ceil(w/2);
-        g.fillRect(Math.round(x+ox),Math.round(y+oy),2,2);
-        if(s%5===0 && u>0.2 && u<0.9){
-          const sx=Math.round(x-ox*1.1), sy=Math.round(y-oy*1.1);
-          g.fillStyle='#2a1a48'; g.fillRect(sx-2,sy-2,5,5);
-          g.fillStyle='#0a0614'; g.fillRect(sx-1,sy-1,3,3);
-          g.fillStyle='#8ad8ff'; g.fillRect(sx,sy,1,1);
+      const seed=seeds[i], dir=(seed%2)?1:-1;
+      const steps=36, len=48+(seed%3)*6;
+      const pts=[];
+      for(let s=0;s<=steps;s++){
+        const u=s/steps;
+        /* curl builds toward a hooked tip, like octopus art */
+        const curl=dir*(u*u*2.1 + u*0.25)+Math.sin(t*1.5+seed)*0.22*u;
+        const ang=angs[i]+curl;
+        const rad=R+1+u*len;
+        const x=cx+Math.cos(ang)*rad;
+        const y=cy+Math.sin(ang)*rad*0.96+u*5;
+        const w=(1-u)*(1-u)*14 + (1-u)*4 + 1.6;
+        pts.push({x,y,w,u,ang});
+      }
+      /* body, thick to thin */
+      for(const p of pts){
+        discPix(p.x,p.y,p.w/2,'#140c22');
+      }
+      /* slight lighter ridge on the outer edge */
+      for(const p of pts){
+        if(p.w<3) continue;
+        const ox=Math.cos(p.ang-dir*Math.PI/2)*(p.w*0.28);
+        const oy=Math.sin(p.ang-dir*Math.PI/2)*(p.w*0.28);
+        discPix(p.x+ox,p.y+oy,Math.max(1,p.w*0.18),'#2a1a40');
+      }
+      /* rows of round suckers along the underside */
+      for(let s=3;s<pts.length-2;s+=2){
+        const p=pts[s];
+        if(p.u<0.1||p.u>0.88) continue;
+        const side=p.ang+dir*Math.PI/2;
+        const sr=Math.max(1.3, p.w*0.32);
+        const sx=p.x+Math.cos(side)*p.w*0.32;
+        const sy=p.y+Math.sin(side)*p.w*0.32;
+        discPix(sx,sy,sr,'#4a3060');
+        discPix(sx,sy,sr*0.62,'#c8a8b8');
+        discPix(sx,sy,sr*0.28,'#2a1838');
+        /* second row, slightly offset, on thicker parts */
+        if(p.w>5 && s%4===1){
+          const sx2=sx+Math.cos(p.ang)*sr*1.6, sy2=sy+Math.sin(p.ang)*sr*1.6;
+          discPix(sx2,sy2,sr*0.75,'#4a3060');
+          discPix(sx2,sy2,sr*0.45,'#c8a8b8');
+          discPix(sx2,sy2,sr*0.2,'#2a1838');
         }
-        px=x; py=y;
       }
     }
   }
@@ -22058,56 +22093,59 @@ window.__F65={
     return 1;
   }
 
-  /* ONE eye in the center of the portal. */
+  /* ONE eye in the center: WHITE, with a RED vertical slit pupil. */
   function drawCenterEye(cx,cy,rEye,t){
     const open=blinkAmt(t);
     const [lx,ly]=lookDir(cx,cy);
     const x0=Math.round(cx), y0=Math.round(cy);
     const R=Math.round(rEye);
-    const ry=Math.max(1.2, rEye*Math.max(0.12,open));
-    /* mint / cyan neon glow */
-    const glow=['#46bef8','#aaffd2','#8232d2','#e8e0ff'];
-    for(let k=3;k>=0;k--){
-      g.fillStyle=glow[k%4];
-      for(let a=0;a<360;a+=3){
-        const rad=a*Math.PI/180, rr=R+3+k;
-        g.fillRect(x0+Math.round(Math.cos(rad)*rr), y0+Math.round(Math.sin(rad)*rr*Math.max(0.2,open)), 2, 2);
+    const lid=Math.max(0.12,open);
+    /* thin dark rim so the white eye reads on the purple swirl */
+    for(let y=-R-1;y<=R+1;y++){
+      const yy=y*lid;
+      for(let x=-R-1;x<=R+1;x++){
+        if((x*x)/((R+1)*(R+1))+(y*y)/((R+1)*(R+1))<=1){
+          g.fillStyle='#1a1028';
+          g.fillRect(x0+x, y0+Math.round(yy), 1, 1);
+        }
       }
     }
-    g.fillStyle='#000';
+    /* white eye */
     for(let y=-R;y<=R;y++){
-      const yy=y*Math.max(0.12,open);
+      const yy=y*lid;
       for(let x=-R;x<=R;x++){
-        if((x*x)/(R*R)+(y*y)/(R*R)<=1) g.fillRect(x0+x, y0+Math.round(yy), 1, 1);
+        if((x*x)/(R*R)+(y*y)/(R*R)<=1){
+          g.fillStyle='#f4f4f8';
+          g.fillRect(x0+x, y0+Math.round(yy), 1, 1);
+        }
       }
-    }
-    for(let a=0;a<360;a+=2){
-      const rad=a*Math.PI/180;
-      g.fillStyle=glow[((a/16)+(t*8)|0)%4];
-      g.fillRect(x0+Math.round(Math.cos(rad)*R), y0+Math.round(Math.sin(rad)*ry), 2, 2);
     }
     if(open<0.28) return;
-    const px=x0+Math.round(lx*rEye*0.34);
-    const py=y0+Math.round(ly*ry*0.34);
-    const pr=Math.max(3,Math.round(rEye*0.42*open));
-    const pw=Math.max(2,Math.round(pr*0.55));
-    g.fillStyle='#f4f8ff';
-    for(let y=-pr;y<=pr;y++){
-      for(let x=-pw;x<=pw;x++){
-        if((x*x)/(pw*pw)+(y*y)/(pr*pr)<=1) g.fillRect(px+x,py+y,1,1);
-      }
+    /* red vertical slit, looks toward the player */
+    const px=x0+Math.round(lx*rEye*0.28);
+    const py=y0+Math.round(ly*rEye*lid*0.22);
+    const slitH=Math.max(4,Math.round(rEye*0.72*open));
+    const slitW=Math.max(2,Math.round(rEye*0.16));
+    g.fillStyle='#c01018';
+    for(let y=-slitH;y<=slitH;y++){
+      const w=Math.max(1, Math.round(slitW*(1-Math.abs(y)/(slitH+0.01))*0.9)+1);
+      g.fillRect(px-Math.floor(w/2), py+y, w, 1);
     }
-    g.fillStyle=CYAN;
-    g.fillRect(px-1,py-Math.max(2,pr-2),2,2);
+    /* darker core of the slit */
+    g.fillStyle='#6a0008';
+    const coreH=Math.max(3,Math.round(slitH*0.7));
+    g.fillRect(px, py-coreH, 1, coreH*2+1);
+    /* tiny white gleam */
+    g.fillStyle='#fff';
+    g.fillRect(px-2, py-Math.max(2,slitH-3), 1, 1);
   }
 
   function drawAntiForm(cx,cy,t,sc){
     const S=sc||1, R=38*S, tt=t||0;
     drawTentacles(cx,cy,R,tt,false);
-    drawFourSpikes(cx,cy,R,tt);
-    drawRimSpikes(cx,cy,R,tt);
     drawSelectPortal(cx,cy,R,tt);
-    drawCenterEye(cx,cy,12*S,tt);
+    drawFourSpikes(cx,cy,R,tt);
+    drawCenterEye(cx,cy,15*S,tt);
     drawTentacles(cx,cy,R,tt,true);
   }
 
@@ -22181,8 +22219,8 @@ window.__F65={
     attacks2:['at_d','at_c','at_a','at_b'],
     rage:'at_rage',
     spareAfter:6, dur:6.0,
-    intros:['* A round, spiky portal opens. One eye stares from the center.','* ANTI TRUE FORM GALAMETY.'],
-    check:'* ANTI TRUE FORM GALAMETY - ATK 6 DEF 6\n* The Multiverse Chaos portal, made round and spiky, with one eye in the center, octopus tentacles, and four spikes.\n* Harder than True Form Galamety.',
+    intros:['* A round portal opens. A white eye with a red slit stares from the center.','* ANTI TRUE FORM GALAMETY.'],
+    check:'* ANTI TRUE FORM GALAMETY - ATK 6 DEF 6\n* The Multiverse Chaos portal, with a white eye and a red slit, octopus tentacles, and four spikes on the back.\n* Harder than True Form Galamety.',
     flavor:[
       '* The portal spins. The eye does not look away.',
       '* Octopus tentacles curl around the spiked rim.',
@@ -22323,12 +22361,195 @@ window.__F65={
   };
 })();
 
+// ======================= v71: THE MULTIVERSAL DEVOURER =======================
+// Starting point was Alejandro's armored sandworm (crystal crown, glowing eyes,
+// plated segments, spiked tail) — changed a lot for WORLDS and the void:
+// void-black / purple armor, rainbow glitch seams, star-swirl windows in each
+// plate, a huge maw, and a taller crystal crown. Used in the Chapter 2 TV
+// ending where Galamety fights him. Does not change other bosses. Gore-free.
+(function(){
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+
+  function pixLine(x0,y0,x1,y1,col,w){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const thick=w||1;
+    g.fillStyle=col;
+    for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
+  }
+  function disc(cx,cy,r,col){
+    const R=Math.max(1,Math.round(r)), x0=Math.round(cx), y0=Math.round(cy);
+    g.fillStyle=col;
+    for(let y=-R;y<=R;y++){
+      const w=Math.sqrt(Math.max(0,R*R-y*y))|0;
+      g.fillRect(x0-w,y0+y,w*2+1,1);
+    }
+  }
+  function oval(cx,cy,rx,ry,col){
+    const RX=Math.max(1,Math.round(rx)), RY=Math.max(1,Math.round(ry));
+    const x0=Math.round(cx), y0=Math.round(cy);
+    g.fillStyle=col;
+    for(let y=-RY;y<=RY;y++){
+      for(let x=-RX;x<=RX;x++){
+        if((x*x)/(RX*RX)+(y*y)/(RY*RY)<=1) g.fillRect(x0+x,y0+y,1,1);
+      }
+    }
+  }
+
+  function seamRing(cx,cy,rx,ry,t,seed){
+    const n=Math.max(10,Math.round((rx+ry)*1.4));
+    for(let i=0;i<n;i++){
+      const a=i/n*Math.PI*2;
+      g.fillStyle=COLS[(i+seed+((t*8)|0))%COLS.length];
+      g.fillRect(Math.round(cx+Math.cos(a)*rx), Math.round(cy+Math.sin(a)*ry), 1, 1);
+    }
+  }
+
+  function starWindow(cx,cy,rx,ry,t,seed){
+    oval(cx,cy,rx,ry,'#05010c');
+    for(let k=0;k<10;k++){
+      const ang=t*1.8+seed+k*0.7;
+      const rr=(0.15+(k%4)*0.18)*Math.min(rx,ry);
+      g.fillStyle=k%3?COLS[(k+seed)%COLS.length]:'#c8c0ff';
+      g.fillRect(Math.round(cx+Math.cos(ang)*rr), Math.round(cy+Math.sin(ang)*rr*0.8), 1, 1);
+    }
+  }
+
+  function drawSegment(x,y,rx,ry,t,i,isTail,face,S){
+    /* void-black / purple armor plate */
+    oval(x,y,rx+1,ry+1,'#0a0614');
+    oval(x,y,rx,ry, i%2?'#1a0c2a':'#140820');
+    seamRing(x,y,rx,ry,t,i*3);
+    /* multiverse star swirl inside the plate */
+    starWindow(x,y, rx*0.52, ry*0.52, t, i*5);
+    if(isTail){
+      /* spiked tail, pointing backward */
+      for(let s=-2;s<=2;s++){
+        const a= (face>0?Math.PI:0) + s*0.32;
+        const len=(8+Math.abs(2-Math.abs(s))*2)*S;
+        const tx=x+Math.cos(a)*len, ty=y+Math.sin(a)*len;
+        pixLine(x,y,tx,ty,'#0a0614', Math.max(2,Math.round(2*S)));
+        pixLine(x,y,tx,ty, COLS[(s+3+((t*4)|0))%COLS.length], 1);
+      }
+    }
+  }
+
+  function drawCrown(hx,hy,t,S,face){
+    /* taller crystal crown — more spikes than the starting model */
+    const n=9;
+    for(let i=0;i<n;i++){
+      const u=i/(n-1);
+      /* fan across the top of the head */
+      const a=-Math.PI/2 + (u-0.5)*1.6;
+      const h=(10+(1-Math.abs(u-0.5)*2)*14 + Math.sin(t*3+i)*1.5)*S;
+      const bx=hx+Math.cos(a)*11*S;
+      const by=hy+Math.sin(a)*9*S - 2*S;
+      const tx=bx+Math.cos(a)*h;
+      const ty=by+Math.sin(a)*h;
+      const ox=Math.cos(a+Math.PI/2)*3.4*S, oy=Math.sin(a+Math.PI/2)*3.4*S;
+      g.fillStyle='#0a1428';
+      g.beginPath(); g.moveTo(tx,ty); g.lineTo(bx+ox,by+oy); g.lineTo(bx-ox,by-oy); g.closePath(); g.fill();
+      g.fillStyle='#1a3060';
+      g.beginPath(); g.moveTo((tx+bx)/2,(ty+by)/2); g.lineTo(bx+ox*0.5,by+oy*0.5); g.lineTo(bx-ox*0.5,by-oy*0.5); g.closePath(); g.fill();
+      /* mid crystal */
+      pixLine(bx,by, tx*0.4+bx*0.6, ty*0.4+by*0.6, '#1a3060', Math.max(1,Math.round(S)));
+      /* glowing tip, not the cute teal of the starting model */
+      g.fillStyle=COLS[(i+((t*6)|0))%COLS.length];
+      g.fillRect(Math.round(tx-1),Math.round(ty-1),Math.max(2,Math.round(2*S)),Math.max(2,Math.round(2*S)));
+      g.fillStyle='#a8f0ff';
+      g.fillRect(Math.round(tx),Math.round(ty),1,1);
+    }
+  }
+
+  function drawHead(hx,hy,t,S,face){
+    const R=16*S;
+    const open=0.85+Math.sin(t*3.2)*0.12;
+    /* head armor */
+    oval(hx,hy,R,R*0.9,'#0a0614');
+    oval(hx,hy,R-1,R*0.86,'#1a0c28');
+    seamRing(hx,hy,R,R*0.9,t,9);
+
+    /* huge maw opening in the facing direction — sharp void teeth, no gore */
+    const mw=R*1.05, mh=R*0.7*open;
+    const mx=hx+face*(R*0.35), my=hy+R*0.12;
+    oval(mx,my,mw*0.7,mh,'#05010c');
+    /* jaws */
+    g.fillStyle='#12081c';
+    g.beginPath();
+    g.ellipse(mx, my-mh*0.15, mw*0.72, mh*0.55, 0, Math.PI, 0, true);
+    g.fill();
+    g.beginPath();
+    g.ellipse(mx, my+mh*0.2, mw*0.7, mh*0.5, 0, 0, Math.PI, false);
+    g.fill();
+    /* teeth: pale void-white triangles along both jaws */
+    const nTooth=6;
+    for(let i=0;i<nTooth;i++){
+      const u=(i+0.5)/nTooth - 0.5;
+      const tx=mx+face*mw*0.15 + u*mw*1.1;
+      const upY=my-mh*0.55, dnY=my+mh*0.55;
+      const tw=Math.max(1.2,1.6*S), th=Math.max(2.5,3.5*S)*open;
+      g.fillStyle='#e8e0ff';
+      g.beginPath(); g.moveTo(tx-tw,upY); g.lineTo(tx+tw,upY); g.lineTo(tx,upY+th); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(tx-tw,dnY); g.lineTo(tx+tw,dnY); g.lineTo(tx,dnY-th); g.closePath(); g.fill();
+    }
+
+    /* two glowing eyes, cyan with a purple glow — changed from the starting model's look */
+    for(const side of [-1,1]){
+      const ex=hx+face*(R*0.15) + side*5.2*S;
+      const ey=hy-R*0.28;
+      disc(ex,ey,3.4*S,'#4a20a0');
+      disc(ex,ey,2.5*S,'#40e8ff');
+      disc(ex,ey,1.2*S,'#f4ffff');
+      g.fillStyle='#c060ff';
+      g.fillRect(Math.round(ex-1),Math.round(ey-2*S),1,1);
+    }
+
+    drawCrown(hx, hy-R*0.15, t, S, face);
+  }
+
+  function drawDevourer(cx,cy,t,sc,opt){
+    opt=opt||{};
+    const S=sc||1;
+    const face=opt.face==null?1:opt.face;
+    const mini=S<0.7;
+    const segs=mini?5:7;
+    const tt=t||0;
+    const lunge=Math.sin(tt*2.4)*3*S;
+    const hx=cx+face*lunge, hy=cy;
+    const space=mini?13:15.5;
+    /* tail to neck first, then head on top */
+    for(let i=segs-1;i>=1;i--){
+      const a=tt*2.1+i*0.65;
+      const x=hx-face*(i*space*S);
+      const y=hy+Math.sin(a)*(mini?5:7.5)*S;
+      const rx=((mini?13:11)-i*(mini?0.7:0.55))*S;
+      const ry=((mini?10:8.5)-i*(mini?0.45:0.35))*S;
+      drawSegment(x,y,Math.max(4,rx),Math.max(3,ry),tt,i,i===segs-1,face,S);
+    }
+    drawHead(hx,hy,tt,S,face);
+  }
+
+  function drawCloseup(t,sc){
+    const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+    g.fillStyle='#07041a'; g.fillRect(0,0,W,H);
+    for(let i=0;i<80;i++){
+      const x=(i*97)%W, y=(i*53)%H;
+      const tw=Math.floor((t||0)*3+i)%5===0;
+      g.fillStyle=tw?'#fff':i%3?'#6a5a9a':'#9a8ad0';
+      g.fillRect(x,y,tw?2:1,tw?2:1);
+    }
+    drawDevourer(230, 118, t||0, sc||2.15, {face:-1});
+  }
+
+  window.drawDevourer=drawDevourer;
+  window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='502a0f6d4266c830';
+const GAME_BUILD='f992031642b54222';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
