@@ -22780,7 +22780,9 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v80: VOID sprite (own figure, not Galamety) =======================
+// ======================= v80/v81: VOID sprite (own figure, not Galamety) =======================
+// v81: Alejandro said "Void too round". Angular pointed head (sharp jaw),
+// slimmer faceted torso, sharp shoulders, pointed hands/feet, jagged edges.
 // Alejandro: stop copying Galamety. No spider legs, no extra rainbow arms,
 // no Galamety body base. Void is his own upright figure (two solid arms,
 // two legs). NO antennas, NO horns. What looked like a tail is a LITTLE
@@ -22851,16 +22853,27 @@ window.__F65={
     g.fillRect(Math.round(x-w*0.15), Math.round(y-r*0.45), 1, 1);
   }
 
-  function limb(x0,y0,x1,y1,thick,t,seed){
+  function diamond(x,y,rx,ry,col,ecol,w){
+    const pts=[[x,y-ry],[x+rx,y],[x,y+ry],[x-rx,y]];
+    poly(pts,col);
+    if(ecol) edge(pts,ecol,w||1);
+  }
+  /* angular limb; opt.point adds a sharp tip at the far end (hands / feet) */
+  function limb(x0,y0,x1,y1,thick,t,seed,opt){
+    opt=opt||{};
     const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy)||1;
-    const ox=-dy/L*(thick/2), oy=dx/L*(thick/2);
+    const ux=dx/L, uy=dy/L, ox=-uy, oy=ux;
+    const t0=thick/2, t1=opt.point? thick*0.22 : thick/2;
     const pts=[
-      [x0+ox,y0+oy],[x1+ox,y1+oy],[x1-ox,y1-oy],[x0-ox,y0-oy]
+      [x0+ox*t0,y0+oy*t0],
+      [x0-ox*t0,y0-oy*t0],
+      [x1-ox*t1,y1-oy*t1]
     ];
+    if(opt.point) pts.push([x1+ux*thick*0.85, y1+uy*thick*0.85]);
+    pts.push([x1+ox*t1,y1+oy*t1]);
     poly(pts,'#08080c');
-    edge(pts, colAt(t,seed), Math.max(1,Math.round(thick*0.22)));
-    disc(x0,y0,thick/2+0.3,'#08080c');
-    disc(x1,y1,thick/2,'#08080c');
+    edge(pts, colAt(t,seed), Math.max(1,Math.round(Math.min(2,thick*0.2))));
+    diamond(x0,y0, t0*0.85, t0*0.85, '#08080c', colAt(t,seed), 1);
   }
 
   function drawGhost(gx,gy,t,s){
@@ -22942,77 +22955,118 @@ window.__F65={
     const armSwing=Math.sin(tt*2.6)*2.2*s;
     const shY=-31*s+breath;
     const hipY=-15*s;
-    const stance=front?4.6*s:3.6*s;
+    const stance=front?4.2*s:3.4*s;
     const bodyX=front?0:-1.0*s;
+    const halfW=front?8.0*s:7.0*s;
+    const oc=colAt(tt,0);
+    const ow=Math.max(1,Math.round(s));
 
-    /* far arm first in 3/4 — thick, planted in the shoulder */
+    /* far arm first in 3/4 — pointed hand */
     if(!front){
-      limb(bodyX-6.5*s, shY, bodyX-11*s, -11*s-armSwing, 6.2*s, tt, 4);
-      disc(bodyX-6.5*s, shY, 3.6*s, '#08080c');
+      limb(bodyX-6.2*s, shY, bodyX-11.5*s, -11*s-armSwing, 5.6*s, tt, 4, {point:true});
     }
 
-    /* TWO solid black legs, thin rainbow rim only */
-    limb(-stance, hipY, -stance-0.5*s, -1.2*s, 6.6*s, tt, 5);
-    limb( stance, hipY,  stance+0.5*s, -1.2*s, 6.6*s, tt, 6);
-    oval(-stance-0.8*s, 0, 4.6*s, 2.0*s, '#050508');
-    oval( stance+0.8*s, 0, 4.6*s, 2.0*s, '#050508');
+    /* TWO angular legs ending in pointed feet */
+    limb(-stance, hipY, -stance-1.2*s, -1.6*s, 5.8*s, tt, 5, {point:true});
+    limb( stance, hipY,  stance+1.2*s, -1.6*s, 5.8*s, tt, 6, {point:true});
 
-    /* ONE solid torso (not two stacked balls — he is not an ant) */
-    const topY=-33*s+breath, botY=-13*s;
-    const halfW=front?9.2*s:8.0*s;
-    g.fillStyle='#08080c';
-    g.beginPath();
-    /* shoulder cap */
-    g.ellipse(bodyX, topY+2*s, halfW+0.6*s, 5.5*s, 0, Math.PI, 0);
-    /* sides down to hips */
-    g.lineTo(bodyX+halfW*0.85, botY);
-    g.quadraticCurveTo(bodyX, botY+4*s, bodyX-halfW*0.85, botY);
-    g.closePath(); g.fill();
-    /* rainbow outline around the single body */
-    g.strokeStyle=colAt(tt,0); g.lineWidth=Math.max(1,Math.round(s));
-    g.stroke();
-    /* shoulder discs so the arms plug into the body */
-    disc(bodyX-halfW+0.6*s, shY+1*s, 3.8*s, '#08080c');
-    disc(bodyX+halfW-0.6*s, shY+1*s, 3.8*s, '#08080c');
+    /* SLIM angular torso, sharp shoulders, jagged edges — no ellipses */
+    const topY=-33.2*s+breath, botY=-13.2*s;
+    const shTip=halfW+4.2*s; /* pointed shoulders */
+    const body=[
+      [bodyX, topY],                         /* collar */
+      [bodyX-halfW*0.45, topY+1.2*s],
+      [bodyX-shTip, shY-0.4*s],              /* left shoulder point */
+      [bodyX-halfW*0.95, shY+3.2*s],
+      [bodyX-halfW*0.72, hipY-1.0*s],        /* slim waist, slight jag */
+      [bodyX-halfW*0.85, botY],
+      [bodyX-halfW*0.35, botY+2.2*s],        /* angular hip */
+      [bodyX, botY+1.0*s],
+      [bodyX+halfW*0.35, botY+2.2*s],
+      [bodyX+halfW*0.85, botY],
+      [bodyX+halfW*0.72, hipY-1.0*s],
+      [bodyX+halfW*0.95, shY+3.2*s],
+      [bodyX+shTip, shY-0.4*s],              /* right shoulder point */
+      [bodyX+halfW*0.45, topY+1.2*s]
+    ];
+    poly(body,'#08080c');
+    edge(body, oc, ow);
+    /* faceted chest line so the torso reads sharp, not ballooned */
+    pixLine(bodyX-halfW*0.5, shY+4*s, bodyX+halfW*0.5, shY+4*s, colAt(tt,1), 1);
+    pixLine(bodyX, topY+2*s, bodyX, botY+0.5*s, colAt(tt,5), 1);
 
-    /* TWO solid arms, attached at the shoulders */
+    /* TWO solid angular arms, pointed hands, plugged into the sharp shoulders */
     if(front){
-      limb(bodyX-halfW+0.6*s, shY+1*s, bodyX-13.5*s, -11*s+armSwing, 6.2*s, tt, 2);
-      limb(bodyX+halfW-0.6*s, shY+1*s, bodyX+13.5*s, -11*s-armSwing, 6.2*s, tt, 3);
-      disc(bodyX-13.5*s, -11*s+armSwing, 3.2*s, '#08080c');
-      disc(bodyX+13.5*s, -11*s-armSwing, 3.2*s, '#08080c');
+      limb(bodyX-shTip+1.2*s, shY, bodyX-13.2*s, -11*s+armSwing, 5.6*s, tt, 2, {point:true});
+      limb(bodyX+shTip-1.2*s, shY, bodyX+13.2*s, -11*s-armSwing, 5.6*s, tt, 3, {point:true});
     }else{
-      limb(bodyX+halfW-0.8*s, shY+1*s, bodyX+11.5*s, -10*s+armSwing, 6.2*s, tt, 3);
-      disc(bodyX+11.5*s, -10*s+armSwing, 3.2*s, '#08080c');
+      limb(bodyX+shTip-1.4*s, shY, bodyX+11.2*s, -10*s+armSwing, 5.6*s, tt, 3, {point:true});
     }
 
-    /* neck */
-    oval(bodyX, -35.4*s+breath, 2.8*s, 2.6*s, '#08080c');
+    /* short angular neck (not an oval) */
+    const neck=[
+      [bodyX-2.4*s, topY+0.4*s],
+      [bodyX+2.4*s, topY+0.4*s],
+      [bodyX+2.0*s, topY-3.2*s],
+      [bodyX-2.0*s, topY-3.2*s]
+    ];
+    poly(neck,'#08080c');
+    edge(neck, oc, 1);
 
-    /* bow tie — readable on the black chest */
-    const bx=bodyX, by=-33.6*s+breath;
+    /* bow tie — diamond knot, not a round button */
+    const bx=bodyX, by=-33.2*s+breath;
     poly([[bx,by],[bx-5.2*s,by-2.6*s],[bx-5.0*s,by+2.6*s]], '#3a0010');
     poly([[bx,by],[bx+5.2*s,by-2.6*s],[bx+5.0*s,by+2.6*s]], '#3a0010');
-    disc(bx,by,1.8*s,'#5a1020');
+    diamond(bx,by, 2.0*s, 1.8*s, '#5a1020', colAt(tt,2), 1);
     pixLine(bx-5.2*s,by-2.6*s,bx,by, colAt(tt,2), 1);
     pixLine(bx-5.0*s,by+2.6*s,bx,by, colAt(tt,2), 1);
     pixLine(bx+5.2*s,by-2.6*s,bx,by, colAt(tt,3), 1);
     pixLine(bx+5.0*s,by+2.6*s,bx,by, colAt(tt,3), 1);
 
-    /* HEAD — smooth black, no horns, no antennas */
-    const hx=front?0:-1.2*s, hy=-45*s+breath;
-    oval(hx, hy, 8.6*s, 8.8*s, '#08080c');
-    g.strokeStyle=colAt(tt,1); g.lineWidth=Math.max(1,Math.round(s));
-    g.beginPath(); g.ellipse(hx, hy, 9.1*s, 9.3*s, 0, 0, Math.PI*2); g.stroke();
+    /* HEAD — angular helmet / sharp jaw. No circle, no horns, no antennas. */
+    const hx=front?0:-1.4*s, hy=-45.2*s+breath;
+    const head=front?[
+      [hx, hy-10.4*s],                /* modest peaked crown (not a horn) */
+      [hx-5.6*s, hy-7.2*s],
+      [hx-8.8*s, hy-2.2*s],            /* sharp temple */
+      [hx-8.2*s, hy+2.4*s],            /* cheek cut */
+      [hx-5.4*s, hy+6.2*s],
+      [hx, hy+9.6*s],                  /* pointed chin / sharp jaw */
+      [hx+5.4*s, hy+6.2*s],
+      [hx+8.2*s, hy+2.4*s],
+      [hx+8.8*s, hy-2.2*s],
+      [hx+5.6*s, hy-7.2*s]
+    ]:[
+      [hx-2.2*s, hy-10.0*s],
+      [hx+3.2*s, hy-8.4*s],
+      [hx+8.6*s, hy-2.0*s],            /* facing temple, sharp */
+      [hx+8.0*s, hy+3.0*s],
+      [hx+4.2*s, hy+7.0*s],
+      [hx+0.6*s, hy+9.4*s],            /* pointed chin, 3/4 */
+      [hx-4.0*s, hy+5.4*s],
+      [hx-7.4*s, hy+0.6*s],
+      [hx-6.8*s, hy-4.4*s],
+      [hx-4.6*s, hy-8.0*s]
+    ];
+    poly(head,'#08080c');
+    edge(head, colAt(tt,1), ow);
+    /* faceted brow so the helmet reads angular */
+    if(front){
+      pixLine(hx-7.2*s, hy-3.0*s, hx, hy-4.6*s, colAt(tt,4), 1);
+      pixLine(hx, hy-4.6*s, hx+7.2*s, hy-3.0*s, colAt(tt,4), 1);
+      pixLine(hx-4.4*s, hy+5.6*s, hx, hy+9.0*s, colAt(tt,5), 1);
+      pixLine(hx, hy+9.0*s, hx+4.4*s, hy+5.6*s, colAt(tt,5), 1);
+    }else{
+      pixLine(hx-4.0*s, hy-3.2*s, hx+6.2*s, hy-3.8*s, colAt(tt,4), 1);
+    }
 
     /* small RAINBOW tic-tac eyes */
     if(front){
-      ticTac(hx-3.6*s, hy-0.4*s, 5.2*s, 2.3*s, tt, 0);
-      ticTac(hx+3.6*s, hy-0.4*s, 5.2*s, 2.3*s, tt, 2);
+      ticTac(hx-3.4*s, hy-0.2*s, 5.0*s, 2.2*s, tt, 0);
+      ticTac(hx+3.4*s, hy-0.2*s, 5.0*s, 2.2*s, tt, 2);
     }else{
-      /* 3/4: both still readable, closer together on the facing side */
-      ticTac(hx+1.0*s, hy-0.4*s, 4.8*s, 2.2*s, tt, 0);
-      ticTac(hx+5.0*s, hy-0.2*s, 3.8*s, 2.0*s, tt, 2);
+      ticTac(hx+1.2*s, hy-0.2*s, 4.6*s, 2.1*s, tt, 0);
+      ticTac(hx+5.2*s, hy+0.0*s, 3.6*s, 1.9*s, tt, 2);
     }
 
     g.restore();
@@ -26090,7 +26144,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='04810ced4f4d7534';
+const GAME_BUILD='465c8ebfef8a9c90';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
