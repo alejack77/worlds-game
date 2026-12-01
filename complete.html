@@ -23138,12 +23138,503 @@ window.__F65={
   window.__NM72={ draw:drawNightmare, name:'NIGHTMARE' };
 })();
 
+/* v73 — more Glitch Realm areas, inserted on the path AFTER Antioane's Lair
+   and BEFORE the sealed THE GLITCH CORE (Alejandro still designs the Core).
+   6 GLITCH METROPOLIS, 7 STATIC DESERT, 8 DATA OCEAN / SERVER TOWER.
+   Each has its own tileset, one new hostile enemy, a lore sign, a small
+   puzzle or secret, and Observers peeking. Gore-free, beginner-friendly. */
+(function(){
+  if(typeof window==='undefined'||!window.__GR67||!window.__GR68) return;
+  const GR=__GR67;
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const FLAG='antioane';
+
+  function GRS(){ return GR.GRS; }
+  function flag(k){ return !!(GRS()&&GRS().flags&&GRS().flags[k]); }
+  function set(k,v){ if(typeof GR.set==='function') GR.set(k,v); else if(GRS()) GRS().flags[k]=v; }
+
+  /* ---------- three new regular enemies (spare-able, gore-free) ---------- */
+  if(typeof ENEMIES!=='undefined'){
+    ENEMIES.push(
+      {id:'neonwraith',name:'NEON WRAITH',hp:44,atk:4,col:'#40e8ff',pattern:'nw_bars',
+        attacks:['nw_bars','nw_dash','nw_flicker'],spareAfter:3,gold:26,exp:20,sheet:'neonwraith',
+        intro:'* A NEON WRAITH steps out of a broken billboard, outline stuttering!',
+        intros:['* A NEON WRAITH steps out of a broken billboard, outline stuttering!'],
+        check:'* NEON WRAITH - ATK 4 DEF 3\n* A city ghost wearing a rainbow neon outline. It used to want powers.',
+        acts:[
+          ['Wave','* You wave. The outline stutters a little wave back, then hides.'],
+          ['Look away','* You look at the street instead. It stops flickering so hard.'],
+          ['Stay still','* You freeze. The wraith calms down and the neon stops buzzing.']
+        ],
+        flavor:['* The outline hops a pixel left, then a pixel right.','* A billboard behind it tries to spell VOID and fails.','* Neon pops like quiet fireworks.'],
+        hurt:['* The outline tears, then stitches itself back.'],
+        low:['* The Neon Wraith is fading in and out.'],
+        spareLines:['* The Neon Wraith nods once, then slips back into the sign.'],
+        defeatLines:['* The neon pops out. A quiet silhouette is left, then nothing.']},
+      {id:'chromadune',name:'CHROMA DUNE',hp:46,atk:3,col:'#e8c040',pattern:'cd_fall',
+        attacks:['cd_fall','cd_wave','cd_burst'],spareAfter:3,gold:26,exp:20,sheet:'chromadune',
+        intro:'* A CHROMA DUNE crawls closer, rainbow static pouring off the sand!',
+        intros:['* A CHROMA DUNE crawls closer, rainbow static pouring off the sand!'],
+        check:'* CHROMA DUNE - ATK 3 DEF 4\n* A living dune of rainbow static. It remembers footprints that are not there.',
+        acts:[
+          ['Pat sand','* You pat the dune. It shivers, pleased, and sheds a few kind sparks.'],
+          ['Listen','* The static almost says VOID, then turns back into wind.'],
+          ['Sit down','* You sit. The dune settles and stops crawling.']
+        ],
+        flavor:['* Sand grains blink red, then yellow, then green, then blue.','* A heat-haze face forms, then falls apart.','* The DNA tracker ticks once, then goes quiet.'],
+        hurt:['* The dune slumps. A puff of quiet, colorful sand.'],
+        low:['* The Chroma Dune is getting smaller.'],
+        spareLines:['* The dune bows into a little hill and lets you pass.'],
+        defeatLines:['* The static blows away. Only ordinary sand is left.']},
+      {id:'packeteel',name:'PACKET EEL',hp:48,atk:4,col:'#40e060',pattern:'pe_rain',
+        attacks:['pe_rain','pe_swim','pe_bars'],spareAfter:3,gold:28,exp:22,sheet:'packeteel',
+        intro:'* A PACKET EEL drops out of the upside-down ocean, made of falling data!',
+        intros:['* A PACKET EEL drops out of the upside-down ocean, made of falling data!'],
+        check:'* PACKET EEL - ATK 4 DEF 3\n* An eel of green packets. It swims as if the ceiling is the sea.',
+        acts:[
+          ['Tap glass','* You tap the air like an aquarium. It bumps the "glass" and blinks.'],
+          ['Read packets','* The packets say SIGNAL: VOID, then scramble into fish-shapes.'],
+          ['Hold still','* You hold still. It circles once and stops snapping.']
+        ],
+        flavor:['* Data drips upward, back into the ceiling sea.','* A green eye slides along the body, then back.','* Servers in the walls hum in time with it.'],
+        hurt:['* A packet pops. The eel stitches a new square in.'],
+        low:['* The Packet Eel is dropping bits.'],
+        spareLines:['* The eel flicks once and swims back up into the data ocean.'],
+        defeatLines:['* The packets fall as quiet green snow, then fade.']}
+    );
+  }
+
+  function gapPick(n,g){
+    const a=Math.max(0,Math.min(n-g,(Math.random()*(n-g+0.99))|0));
+    return {a,b:a+g};
+  }
+  BA.nw_bars=function(b,dt,bx,m=1){
+    if(!T6(b,'nwb',dt,0.28/m)) return;
+    SET6(b,'nwb',0.7/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx)+i*w+1,y:T_(bx),w:w-2,h:B_(bx)-T_(bx),
+        warn:0.42,act:0.3,c:'#102028',cw:COLS[i%COLS.length]});
+    }
+  };
+  BA.nw_dash=function(b,dt,bx,m=1){
+    if(!T6(b,'nwd',dt,0.65/m)) return;
+    SET6(b,'nwd',0.9/m);
+    const left=Math.random()<0.5;
+    const y=T_(bx)+8+Math.random()*(B_(bx)-T_(bx)-16);
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y,vx:(left?1:-1)*62,vy:0,r:3.2,life:3.2,col:'#40e8ff'});
+  };
+  BA.nw_flicker=function(b,dt,bx,m=1){
+    if(!T6(b,'nwf',dt,0.5/m)) return;
+    SET6(b,'nwf',0.72/m);
+    const n=5, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-2,vx:(Math.random()-0.5)*14,vy:40,
+        r:2.4,life:3.2,col:COLS[i%COLS.length]});
+    }
+  };
+  BA.cd_fall=function(b,dt,bx,m=1){
+    if(!T6(b,'cdf',dt,0.24/m)) return;
+    SET6(b,'cdf',0.48/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-3,vx:(Math.random()-0.5)*10,vy:28+Math.random()*16,
+        r:3,life:3.6,col:i%2?'#e8c040':'#d08030'});
+    }
+  };
+  BA.cd_wave=function(b,dt,bx,m=1){
+    if(!T6(b,'cdw',dt,0.7/m)) return;
+    SET6(b,'cdw',1.0/m);
+    const left=Math.random()<0.5;
+    const y=B_(bx)-10;
+    PX(b,{n:'dust',x:left?L_(bx)-4:R_(bx)+4,y,vx:(left?1:-1)*50,vy:-8,r:4,life:3.4,col:'#ffe040'});
+  };
+  BA.cd_burst=function(b,dt,bx,m=1){
+    if(!T6(b,'cdb',dt,0.85/m)) return;
+    SET6(b,'cdb',1.15/m);
+    const cx=(L_(bx)+R_(bx))/2, cy=(T_(bx)+B_(bx))/2;
+    for(let i=0;i<8;i++){
+      if(i===2||i===6) continue;
+      const a=i/8*Math.PI*2;
+      PX(b,{n:'dust',x:cx,y:cy,vx:Math.cos(a)*34,vy:Math.sin(a)*34,r:2.6,life:3.2,col:COLS[i%COLS.length]});
+    }
+  };
+  BA.pe_rain=function(b,dt,bx,m=1){
+    if(!T6(b,'per',dt,0.26/m)) return;
+    SET6(b,'per',0.5/m);
+    const n=6, w=(R_(bx)-L_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      PX(b,{n:'dust',x:L_(bx)+i*w+w/2,y:T_(bx)-3,vx:0,vy:32,ay:10,r:2.8,life:3.6,col:i%2?'#40e060':'#a0ff80'});
+    }
+  };
+  BA.pe_swim=function(b,dt,bx,m=1){
+    if(!T6(b,'pes',dt,0.7/m)) return;
+    SET6(b,'pes',0.95/m);
+    const left=Math.random()<0.5;
+    const y=T_(bx)+8+Math.random()*(B_(bx)-T_(bx)-16);
+    PX(b,{n:'dust',x:left?L_(bx)-5:R_(bx)+5,y,vx:(left?1:-1)*52,vy:Math.sin((b.t||0)*4)*12,r:3.4,life:3.4,col:'#40e8a0'});
+  };
+  BA.pe_bars=function(b,dt,bx,m=1){
+    if(!T6(b,'peb',dt,0.55/m)) return;
+    SET6(b,'peb',0.85/m);
+    const n=5, h=(B_(bx)-T_(bx))/n, gap=gapPick(n,1);
+    for(let i=0;i<n;i++){
+      if(i>=gap.a&&i<gap.b) continue;
+      ZONE(b,{x:L_(bx),y:T_(bx)+i*h+1,w:R_(bx)-L_(bx),h:h-2,
+        warn:0.44,act:0.3,c:'#082018',cw:'#40e060'});
+    }
+  };
+  if(typeof PATTERNS!=='undefined'){
+    PATTERNS.nw_bars=BA.nw_bars; PATTERNS.nw_dash=BA.nw_dash; PATTERNS.nw_flicker=BA.nw_flicker;
+    PATTERNS.cd_fall=BA.cd_fall; PATTERNS.cd_wave=BA.cd_wave; PATTERNS.cd_burst=BA.cd_burst;
+    PATTERNS.pe_rain=BA.pe_rain; PATTERNS.pe_swim=BA.pe_swim; PATTERNS.pe_bars=BA.pe_bars;
+  }
+
+  /* ---------- tilesets ---------- */
+  function paintMetro(c,X,Y,x,y,st){
+    if(c==='#'){
+      g.fillStyle='#12101c'; g.fillRect(X,Y,16,16);
+      /* neon windows */
+      if(y>1&&y<14&&(x+y)%2===0){
+        g.fillStyle=COLS[(x+y+(Math.floor(T*3)))%COLS.length];
+        g.fillRect(X+4,Y+4,3,4); g.fillRect(X+9,Y+4,3,4);
+      }
+      g.fillStyle='#0a0812'; g.fillRect(X,Y+14,16,2);
+    }else if(c==='G'&&!(st&&st.solved)){
+      g.fillStyle='#1a1020'; g.fillRect(X,Y,16,16);
+      g.fillStyle=COLS[Math.floor(T*8)%COLS.length];
+      g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16);
+    }else if(c==='G'){ g.fillStyle='#101018'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){
+      g.fillStyle='#14101c'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#2a2038'; g.fillRect(X+6,Y,4,16);
+      g.fillStyle=COLS[(x)%COLS.length]; g.fillRect(X+5,Y+2,6,5);
+    }else if(c==='~'){
+      g.fillStyle='#16141c'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#2a2a32'; g.fillRect(X+1,Y+8,14,6);
+      g.fillStyle='#ff3040'; g.fillRect(X+11,Y+9,2,2);
+    }else if(/[1-3]/.test(c)){
+      g.fillStyle='#16141c'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?COLS[+c-1]:'#3a3048';
+      g.fillRect(X+3,Y+3,10,10);
+      txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      /* asphalt */
+      g.fillStyle=(x+y)%2?'#16141c':'#14121a'; g.fillRect(X,Y,16,16);
+      if(y===7||y===13){ g.fillStyle='#3a3840'; g.fillRect(X+4,Y+7,8,2); }
+    }
+  }
+  function paintDesert(c,X,Y,x,y,st){
+    if(c==='#'){
+      g.fillStyle='#2a1c10'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#3a2818'; g.fillRect(X+3,Y,10,4);
+    }else if(c==='G'&&!(st&&st.solved)){
+      g.fillStyle='#3a2814'; g.fillRect(X,Y,16,16);
+      g.fillStyle=COLS[Math.floor(T*6)%COLS.length];
+      g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16);
+    }else if(c==='G'){ g.fillStyle='#c8a060'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){
+      g.fillStyle='#d8b070'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#2a4a20'; g.fillRect(X+6,Y+4,4,12);
+      g.fillStyle='#3a6a28'; g.fillRect(X+2,Y+2,12,6);
+    }else if(c==='~'){
+      g.fillStyle='#c8a058'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#e0bc70'; g.fillRect(X,Y+6,16,10);
+      if(((x*5+y*3+Math.floor(T*8))%6)===0){ g.fillStyle=COLS[(x+y)%COLS.length]; g.fillRect(X+((x*3)%12),Y+((y*5)%12),2,2); }
+    }else if(/[1-3]/.test(c)){
+      g.fillStyle='#d0a860'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?COLS[+c-1]:'#8a6840';
+      g.fillRect(X+3,Y+3,10,10);
+      txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      g.fillStyle=(x+y)%3?'#d2a860':'#c89850'; g.fillRect(X,Y,16,16);
+      if(((x*7+y*5+Math.floor(T*10))%11)===0){ g.fillStyle=COLS[(x+y)%COLS.length]; g.fillRect(X+((x*4)%13),Y+((y*3)%13),2,2); }
+    }
+  }
+  function paintTower(c,X,Y,x,y,st){
+    if(c==='#'){
+      g.fillStyle='#0c1410'; g.fillRect(X,Y,16,16);
+      /* server lights */
+      g.fillStyle='#152018'; g.fillRect(X+2,Y+2,12,12);
+      const on=((x+y+Math.floor(T*5))%4)!==0;
+      g.fillStyle=on?'#40e060':'#1a3020';
+      g.fillRect(X+4,Y+4,2,2); g.fillRect(X+8,Y+4,2,2);
+      g.fillStyle=on?'#40a0ff':'#1a2030';
+      g.fillRect(X+4,Y+8,8,2);
+    }else if(c==='G'&&!(st&&st.solved)){
+      g.fillStyle='#08140e'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#40e060'; g.fillRect(X+2,Y,2,16); g.fillRect(X+12,Y,2,16);
+    }else if(c==='G'){ g.fillStyle='#0e1a14'; g.fillRect(X,Y,16,16); }
+    else if(c==='*'){
+      g.fillStyle='#101818'; g.fillRect(X,Y,16,16);
+      g.fillStyle='#2a3a30'; g.fillRect(X+7,Y,2,16);
+      g.fillStyle='#40e060'; g.fillRect(X+6,Y+((x*3+Math.floor(T*6))%12),4,3);
+    }else if(c==='~'){
+      /* upside-down water on ceiling tiles */
+      g.fillStyle='#0a1828'; g.fillRect(X,Y,16,16);
+      const wav=Math.sin(T*3+x*0.7)*2;
+      g.fillStyle='#1a3860'; g.fillRect(X,Y,16,8+wav);
+      g.fillStyle='#40e8ff'; g.fillRect(X+((y*3+x)%12),Y+2,2,2);
+    }else if(/[1-3]/.test(c)){
+      g.fillStyle='#101818'; g.fillRect(X,Y,16,16);
+      const lit=st&&(st.solved||st.seq>[1,2,3].indexOf(+c));
+      g.fillStyle=lit?'#40e060':'#245038';
+      g.fillRect(X+3,Y+3,10,10);
+      txt(c,X+8,Y+4,lit?'#fff':'#888',8,'center');
+    }else{
+      g.fillStyle=(x+y)%2?'#10161a':'#0e1418'; g.fillRect(X,Y,16,16);
+      if(y<=2){ g.fillStyle='#0a1828'; g.fillRect(X,Y,16,6); }
+    }
+  }
+
+  function drawWraith(o,sc){
+    const S=sc||1, x=Math.round(o.x), y=Math.round(o.y);
+    const t=typeof T==='number'?T:((o&&o.t)||0);
+    const jx=(((t*17)|0)%5===0)?2:0;
+    const col=COLS[Math.floor(t*10)%COLS.length];
+    /* dark-purple body (not pure black) plus a thick neon outline so it reads on the street */
+    g.fillStyle=col;
+    g.fillRect(x-9*S+jx,y-24*S,18*S,28*S);
+    g.fillStyle='#1a1030';
+    g.fillRect(x-7*S+jx,y-22*S,14*S,24*S);
+    /* head */
+    g.fillStyle='#241440';
+    g.fillRect(x-6*S+jx,y-22*S,12*S,10*S);
+    g.fillStyle='#e8ffff'; g.fillRect(x-4*S+jx,y-18*S,3*S,3*S);
+    g.fillStyle='#40e8ff'; g.fillRect(x+2*S+jx,y-18*S,3*S,3*S);
+    /* body highlight */
+    g.fillStyle=col;
+    g.fillRect(x-1*S+jx,y-8*S,2*S,8*S);
+  }
+  function drawDune(o,sc){
+    const S=sc||1, x=Math.round(o.x), y=Math.round(o.y);
+    const t=typeof T==='number'?T:0;
+    g.fillStyle='#c89850';
+    g.beginPath(); g.moveTo(x-14*S,y+2*S); g.lineTo(x,y-10*S); g.lineTo(x+14*S,y+2*S); g.closePath(); g.fill();
+    g.fillStyle='#e0bc70';
+    g.beginPath(); g.moveTo(x-8*S,y+2*S); g.lineTo(x,y-6*S); g.lineTo(x+8*S,y+2*S); g.closePath(); g.fill();
+    for(let i=0;i<5;i++){
+      g.fillStyle=COLS[(i+Math.floor(t*8))%COLS.length];
+      g.fillRect(x-10*S+i*4*S, y-2*S-(i%2)*3, 2, 2);
+    }
+    g.fillStyle='#1a1010'; g.fillRect(x-5*S,y-4*S,2,2); g.fillRect(x+3*S,y-4*S,2,2);
+  }
+  function drawEel(o,sc){
+    const S=sc||1, x=Math.round(o.x), y=Math.round(o.y);
+    const t=typeof T==='number'?T:0;
+    for(let i=0;i<7;i++){
+      const ox=Math.sin(t*4+i*0.7)*3*S;
+      const oy=-i*3*S;
+      g.fillStyle=i%2?'#40e060':'#1a3020';
+      g.fillRect(Math.round(x-4*S+ox), Math.round(y-2*S+oy), 8*S, 5*S);
+    }
+    g.fillStyle='#e8fff0'; g.fillRect(x-2*S,y-22*S,3*S,3*S);
+    g.fillStyle='#083018'; g.fillRect(x-1*S,y-21*S,1,2);
+  }
+
+  function mkObs(x,y){ return {k:'obs',x,y,trad:36,hide:0}; }
+  function mkWalk(x,y,x0,x1,en,sp){
+    const o={k:'walker',x,y,x0,x1,sp:sp||26,en,trad:16};
+    if(en==='neonwraith') o.draw=function(w){ drawWraith(w,1); };
+    if(en==='chromadune') o.draw=function(w){ drawDune(w,1); };
+    if(en==='packeteel') o.draw=function(w){ drawEel(w,1); };
+    return o;
+  }
+  function lenOk(map,name){
+    if(map.length!==15||map.some(r=>r.length!==25)) throw new Error('bad map '+name+' '+map.map(r=>r.length).join(','));
+    return map;
+  }
+
+  /* ---------- rooms 6, 7, 8 (25 x 15). CORE stays at index 5. ---------- */
+  const METRO={name:'GLITCH METROPOLIS', banner:true, start:[24,208], w:4, e:7, seq:[1,2,3],
+    paintTile:paintMetro,
+    paint:function(){
+      /* hanging neon sign */
+      const t=typeof T==='number'?T:0;
+      g.fillStyle='#000'; g.fillRect(150,8,100,22);
+      g.fillStyle=COLS[Math.floor(t*6)%COLS.length];
+      g.fillRect(152,10,96,18);
+      g.fillStyle='#100818'; g.fillRect(154,12,92,14);
+      txt('VOID?',200,14,COLS[Math.floor(t*8)%COLS.length],10,'center');
+    },
+    map:lenOk([
+      "#########################",
+      "##**#**#**#**#**#**#**###",
+      "##..#..#..#..#..#..#..###",
+      "##..#..#..#.....#..#..###",
+      "##...................#.##",
+      "##...~~~...............##",
+      "##########GGG############",
+      "#.........1.............G",
+      "#....~~~................#",
+      "#.........2.............#",
+      "##**#**#..........**#**##",
+      "##..#..#....3.....#..#.##",
+      "##..#..#..........#..#.##",
+      "#.......................G",
+      "#########################"],'METRO'),
+    objs:[
+      mkWalk(220,216,80,320,'neonwraith',28),
+      mkObs(48,40), mkObs(336,40), mkObs(200,40),
+      {k:'sign',x:120,y:216,trad:22,talk:()=>say([
+        '* A flickering city billboard: THE GLITCH VIRUS IS HERE.',
+        '* "People who wanted powers came looking for the Observers."',
+        '* "When the Observers found them, those people faded away. No mess. Just gone."',
+        '* "Only the strong-willed stay, and they do not stay the same."'
+      ])},
+      {k:'note',x:56,y:88,trad:16,talk:()=>say([
+        '* A secret flyer stuck in an alley, half static.',
+        '* "If you want the virus, play hide and seek. If they find you, you fade."',
+        '* "If you are as strong-willed as The One or Void, you become unstoppable."',
+        '* The ink crawls, then holds still.'
+      ],()=>{ if(!flag('metro_secret')){ set('metro_secret',true); P.hp=Math.min(P.max,(P.hp||0)+8); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  const DESERT={name:'STATIC DESERT', banner:true, start:[24,208], w:6, e:8, seq:[1,2,3],
+    paintTile:paintDesert,
+    paint:function(){
+      /* heat haze + static on the horizon */
+      const t=typeof T==='number'?T:0;
+      g.fillStyle='#3a2010'; g.fillRect(0,20,400,18);
+      for(let i=0;i<40;i++){
+        g.fillStyle=COLS[(i+Math.floor(t*8))%COLS.length];
+        const x=(i*37+Math.floor(t*20)*3)%400, y=22+(i*5)%14;
+        g.fillRect(x,y,2,2);
+      }
+    },
+    map:lenOk([
+      "#########################",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "#.......................#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "##########GGG############",
+      "#.........1..............",
+      "#...........2............",
+      "#.......................#",
+      "#~~~.................~~~#",
+      "#.......................#",
+      "#......3................#",
+      "#........................",
+      "#########################"],'DESERT'),
+    objs:[
+      mkWalk(240,216,100,340,'chromadune',20),
+      mkWalk(180,120,80,300,'chromadune',16),
+      mkObs(48,40), mkObs(352,40), mkObs(200,24),
+      {k:'sign',x:80,y:216,trad:22,talk:()=>say([
+        '* A weathered post sticks out of the rainbow sand.',
+        '* The DNA TRACKER spins in the static. It still says: TRACKING: VOID.',
+        '* "They thought they were tracking GALAMETY. They tracked his brother instead."',
+        '* "VOID walked this desert after the virus took him. The sand still remembers the rainbow."'
+      ])},
+      {k:'note',x:64,y:56,trad:16,talk:()=>say([
+        '* A buried cache under a dune. Inside: a still, cool flask and a scrap of paper.',
+        '* "Observers hide here at noon. They will not play with The One."',
+        '* You drink. A little strength comes back.'
+      ],()=>{ if(!flag('desert_secret')){ set('desert_secret',true); P.hp=Math.min(P.max,(P.hp||0)+10); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  const TOWER={name:'DATA OCEAN', banner:true, start:[24,208], w:7, e:5, seq:[1,2,3],
+    paintTile:paintTower,
+    paint:function(){
+      /* upside-down data ocean on the ceiling */
+      const t=typeof T==='number'?T:0;
+      g.fillStyle='#061018'; g.fillRect(0,0,400,36);
+      for(let i=0;i<24;i++){
+        const x=i*18+(Math.sin(t*2+i)*4), dip=26+Math.sin(t*3+i*0.5)*6;
+        g.fillStyle=i%2?'#0a2848':'#0c3058';
+        g.fillRect(x,0,18,dip);
+        g.fillStyle='#40e8ff';
+        if((i+Math.floor(t*4))%3===0) g.fillRect(x+6,dip-4,3,3);
+      }
+      /* drips falling UP (back into the sea) */
+      for(let i=0;i<8;i++){
+        const x=30+i*46, y=40-((t*30+i*17)%36);
+        g.fillStyle='#40e060'; g.fillRect(x,y,2,4);
+      }
+    },
+    map:lenOk([
+      "#########################",
+      "#~~~.................~~~#",
+      "#~~~.................~~~#",
+      "#....1..................#",
+      "#####..............######",
+      "#.......................#",
+      "#***.................***#",
+      "#.......................G",
+      "#...........2...........#",
+      "#***.................***#",
+      "#####..............######",
+      "#.......................#",
+      "#......3................#",
+      "#.......................G",
+      "#########################"],'TOWER'),
+    objs:[
+      mkWalk(240,216,90,330,'packeteel',30),
+      mkObs(48,56), mkObs(352,56), mkObs(200,48),
+      {k:'sign',x:120,y:216,trad:22,talk:()=>say([
+        '* A server terminal blinks upside down: SIGNAL: VOID  —  VERY CLOSE.',
+        '* "The Observers hide in the racks. They will not play hide and seek with The One."',
+        '* "THE GLITCH CORE is east of here. The door is still sealed."',
+        '* The DNA tracker holds its breath.'
+      ])},
+      {k:'note',x:56,y:88,trad:16,talk:()=>say([
+        '* A hidden terminal in a side rack, logs scrolling the wrong way.',
+        '* "hide_and_seek: refused  reason: THE_ONE"',
+        '* "virus_spread: desert, city, tower  target: strong-willed only"',
+        '* You rest a hand on the cool metal. A little strength comes back.'
+      ],()=>{ if(!flag('tower_secret')){ set('tower_secret',true); P.hp=Math.min(P.max,(P.hp||0)+8); if(typeof GR.save==='function') GR.save(); } })}
+    ]};
+
+  /* install: keep CORE at index 5 so older hooks still find it.
+     Path: Lair (4) -> Metropolis (6) -> Desert (7) -> Data Ocean (8) -> Core (5, sealed). */
+  const rooms=GR.rooms;
+  if(rooms&&rooms.length>=6&&rooms[4]&&rooms[5]&&/GLITCH CORE/i.test(rooms[5].name||'')){
+    rooms[4].e=function(){ return flag(FLAG)?6:null; };
+    rooms[5].w=8;
+    rooms.push(METRO, DESERT, TOWER);
+  }
+
+  const _sprite=typeof sprite==='function'?sprite:null;
+  if(_sprite){
+    sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+      if(n==='neonwraith'){ drawWraith({x:200,y:90,t:(typeof B!=='undefined'&&B&&B.t)||0},1.6); return; }
+      if(n==='chromadune'){ drawDune({x:200,y:96},1.8); return; }
+      if(n==='packeteel'){ drawEel({x:200,y:100},1.6); return; }
+      return _sprite(n,c,r,x,y,s,fw,fh,axx,ayy);
+    };
+  }
+
+  function startRoom(i,opt){
+    if(!GRS()) GR.start({fresh:!!(opt&&opt.fresh), skipIntro:true});
+    if(GRS()&&GR.enter){
+      GR.enter(i);
+      const r=rooms[i];
+      P.x=(r&&r.start&&r.start[0])||24;
+      P.y=(r&&r.start&&r.start[1])||124;
+    }
+  }
+
+  window.__GR73={
+    startRoom, rooms:()=>GR.rooms,
+    names:['GLITCH METROPOLIS','STATIC DESERT','DATA OCEAN'],
+    drawWraith, drawDune, drawEel
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='b86965af306cca2d';
+const GAME_BUILD='582cf5e96a5cc55c';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
