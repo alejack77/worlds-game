@@ -22932,15 +22932,14 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v94: VOID — spiky hair back, plus v92 wings/cape/hands =======================
-// Alejandro: "Add hair back exactly like this" (same reference drawing as v87).
-// Hair matches that drawing: a big spiky swept-up shock with several sharp
-// spikes pointing up and back toward the upper left, a thick fringe over the
-// forehead, and a tall, wide silhouette like an anime / Deltarune hairdo.
-// Color is black with Void's rainbow outline. One solid silhouette, not thin
-// rainbow spikes. Everything from v92 stays: arms with visible hands, dragon
-// wings, a real cape, slim black body, no mouth, tic-tac eyes, bow tie,
-// glitch ghost. Not used in the Ultraverse.
+// ======================= v97: VOID — hair traced from Alejandro's drawing =======================
+// Alejandro: "I don't like the same, make it like in the drawing."
+// Hair is the exact yellow silhouette from his reference sprite, recolored
+// black, with a rainbow outline only around the outer edge. Big swept-back
+// spike to the upper left, a tall spike on top, a jagged fringe over the eyes.
+// Everything from v92 stays: arms with visible hands, dragon wings, a real
+// cape, slim black body, no mouth, tic-tac eyes, bow tie, glitch ghost.
+// Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
   const BODY='#08080e';
@@ -23196,122 +23195,60 @@ window.__F65={
 
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
 
-  /* v96: full voluminous shock of spiky hair, matching Alejandro's drawing.
-     About 6-8 distinct, clearly separated pointed spikes of varied sizes,
-     all joined at a solid hair mass (not floating quills, not one lump).
-     Wide triangles, not thin sticks. Biggest spikes sweep up and back toward
-     the upper left; some point up; a couple stick out the back. Jagged fringe
-     of 2-3 small points over the forehead. Hair is about as tall as the head.
-     Black fill, rainbow outline only around the OUTER silhouette. */
+  /* v97: Void's hair is traced from Alejandro's drawing (the yellow
+     hair on the reference sprite). Exact native pixels, recolored black,
+     rainbow outline only around the outer edge. Big swept-back spike to
+     the upper left, a tall spike on top, a jagged fringe over the eyes.
+     1 sprite pixel = 1*s, aligned to Void's head / eyes. */
+  const HAIR_PX=[
+    [3,2],[9,2],
+    [3,3],[4,3],[9,3],
+    [3,4],[4,4],[5,4],[6,4],[10,4],
+    [4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],
+    [6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6],[13,6],
+    [1,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7],[15,7],
+    [1,8],[2,8],[3,8],[4,8],[5,8],[6,8],[7,8],[8,8],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[15,8],[16,8],
+    [2,9],[3,9],[4,9],[5,9],[6,9],[7,9],[8,9],[9,9],[11,9],[12,9],[13,9],[14,9],[15,9],[16,9],
+    [3,10],[4,10],[5,10],[6,10],[7,10],[8,10],[11,10],[12,10],[14,10],[16,10],
+    [3,11],[4,11],[5,11],[6,11],[12,11],[16,11],
+    [12,12]
+  ];
+
   function drawHair(cx, topY, t, s, face){
-    const ow=Math.max(1, Math.round(1.05*s));
-    const left=face===2||face<0;
-    const back=face===3;
-    const dir=left?-1:1;
-    const hx=cx, hy=topY;
-    function P(pts){ return pts.map(p=>[hx+p[0]*s, hy+p[1]*s]); }
-
-    let pts;
-    if(face===0){
-      /* 7 wide spikes on a full cap + 3-point fringe.
-         Height variation: two big swept-left spikes, some straight up,
-         a couple sticking out the back. Hair ~ head height. */
-      pts=P([
-        /* 1. sticks out the back/left, medium */
-        [-14.0,-5.0],
-        [-10.4,-3.2],
-        /* 2. big one, sweeps up-left */
-        [-12.2,-10.6],
-        [-8.6,-4.0],
-        /* 3. tallest, up and a little left, about as tall as the head */
-        [-8.2,-12.0],
-        [-5.2,-4.2],
-        /* 4. points up, left of center, medium-tall */
-        [-4.4,-9.6],
-        [-2.0,-4.0],
-        /* 5. points up, right of center, medium */
-        [-0.4,-8.2],
-        [2.0,-3.8],
-        /* 6. smaller, points up */
-        [3.0,-6.4],
-        [4.8,-3.2],
-        /* 7. sticks out the back/right */
-        [6.6,-5.8],
-        [8.0,-1.6],
-        [8.4,1.0],
-        /* jagged fringe: 3 small points over the forehead */
-        [7.0,2.05],
-        [5.0,2.15],
-        [4.2,3.2],
-        [3.0,2.2],
-        [1.5,3.4],
-        [0.3,2.2],
-        [-1.5,2.9],
-        [-3.0,2.1],
-        [-6.4,2.0],
-        [-9.0,1.15],
-        [-10.8,-0.2],
-        [-12.6,-2.2]
-      ]);
-    }else if(back){
-      pts=P([
-        [-13.6,-4.8],
-        [-10.2,-3.2],
-        [-11.8,-10.0],
-        [-8.4,-4.0],
-        [-7.6,-11.6],
-        [-4.8,-4.0],
-        [-3.6,-9.2],
-        [-1.0,-3.8],
-        [0.6,-8.4],
-        [2.8,-3.6],
-        [4.0,-6.2],
-        [5.8,-3.2],
-        [7.0,-5.6],
-        [8.2,-1.2],
-        [7.8,2.1],
-        [-7.4,2.1],
-        [-9.6,0.8],
-        [-11.8,-1.6]
-      ]);
-    }else{
-      const sx=-dir;
-      pts=P([
-        [1.0*sx,-1.8],
-        [2.0*sx,-7.4],
-        [3.2*sx,-11.8],
-        [5.2*sx,-5.2],
-        [6.4*sx,-10.2],
-        [8.0*sx,-4.8],
-        [9.2*sx,-8.4],
-        [10.6*sx,-4.2],
-        [12.0*sx,-6.6],
-        [13.4*sx,-3.0],
-        [14.4*sx,-5.2],
-        [14.0*sx,0.6],
-        [11.0*sx,1.8],
-        [6.4*sx,2.15],
-        [2.0*sx,2.2],
-        [-3.2*sx,3.15],
-        [-5.0*sx,3.4],
-        [-6.2*sx,2.0],
-        [-5.2*sx,0.4],
-        [-2.0*sx,-1.2]
-      ]);
+    const p=s;
+    const flip=(face===2||face<0)?-1:1;
+    /* Sprite face/eye center is (10.5, 14). Void eyes sit ~4.2*s below
+       the head-top (topY), so sprite y=14 maps to topY+4.2*s. */
+    const ox=10.5, oy=9.8;
+    const ow=Math.max(1, Math.round(0.55*s));
+    const set=new Set(HAIR_PX.map(([x,y])=>x+','+y));
+    function rect(sx,sy){
+      const x=cx + (sx+0.5-ox)*flip*p - p/2;
+      const y=topY + (sy-oy)*p;
+      const x0=Math.round(x), y0=Math.round(y);
+      const x1=Math.round(x+p), y1=Math.round(y+p);
+      return [x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)];
     }
-
-    poly(pts, BODY);
-    rainbowEdge(pts, t, ow, 6);
-    if(s>=1.3){
-      const inset=Math.max(1, ow*0.4);
-      let cx0=0, cy0=0;
-      for(const p of pts){ cx0+=p[0]; cy0+=p[1]; }
-      cx0/=pts.length; cy0/=pts.length;
-      const inner=pts.map(p=>{
-        const dx=cx0-p[0], dy=cy0-p[1], len=Math.hypot(dx,dy)||1;
-        return [p[0]+dx/len*inset, p[1]+dy/len*inset];
-      });
-      poly(inner, BODY);
+    g.fillStyle=BODY;
+    for(const [sx,sy] of HAIR_PX){
+      const [x0,y0,w,h]=rect(sx,sy);
+      g.fillRect(x0,y0,w,h);
+    }
+    /* Rainbow only on the OUTER silhouette (exposed edges). */
+    const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
+    let seed=8;
+    for(const [sx,sy] of HAIR_PX){
+      const [x0,y0,w,h]=rect(sx,sy);
+      for(const [dx,dy] of dirs){
+        if(set.has((sx+dx)+','+(sy+dy))) continue;
+        const edx=dx*flip;
+        let ax,ay,bx,by;
+        if(edx===0&&dy===-1){ ax=x0; ay=y0; bx=x0+w; by=y0; }
+        else if(edx===1&&dy===0){ ax=x0+w; ay=y0; bx=x0+w; by=y0+h; }
+        else if(edx===0&&dy===1){ ax=x0; ay=y0+h; bx=x0+w; by=y0+h; }
+        else { ax=x0; ay=y0; bx=x0; by=y0+h; }
+        rainbowLine(ax,ay,bx,by,t,ow,seed++);
+      }
     }
   }
 
@@ -27298,7 +27235,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='77bdc5bcd0ca1687';
+const GAME_BUILD='da00c28b49b8fc2b';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
