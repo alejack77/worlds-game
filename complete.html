@@ -22926,18 +22926,15 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v92: VOID — wings + real cape, hands stay, no hair =======================
-// Alejandro: "Give him wings to void and an actual cape" +
-// "Hands, wings, and the cape, not removed their hands for the wings."
-// ALL at once: normal arms WITH visible hands (never replaced by wings);
-// dragon/bat membrane wings with finger bones and pointed tips, black with
-// a rainbow edge, coming out of his back behind his shoulders; and a REAL
-// cape attached at both shoulders and the neck (clasped at the bow tie),
-// hanging down his back to around knee length with a wavy flowing hem,
-// black with a rainbow edge — not a blob or a flag in his hand.
-// Draw order: wings, cape, body and arms. NO hair. Slim black body,
-// rainbow outline, no mouth, tic-tac eyes, bow tie, glitch ghost.
-// Not used in the Ultraverse.
+// ======================= v94: VOID — spiky hair back, plus v92 wings/cape/hands =======================
+// Alejandro: "Add hair back exactly like this" (same reference drawing as v87).
+// Hair matches that drawing: a big spiky swept-up shock with several sharp
+// spikes pointing up and back toward the upper left, a thick fringe over the
+// forehead, and a tall, wide silhouette like an anime / Deltarune hairdo.
+// Color is black with Void's rainbow outline. One solid silhouette, not thin
+// rainbow spikes. Everything from v92 stays: arms with visible hands, dragon
+// wings, a real cape, slim black body, no mouth, tic-tac eyes, bow tie,
+// glitch ghost. Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
   const BODY='#08080e';
@@ -23192,6 +23189,90 @@ window.__F65={
   }
 
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
+
+  /* Spiky swept-up hair, traced from Alejandro's drawing.
+     A BIG solid black hair mass (tall, wide, thick fringe) with several
+     sharp spikes pointing up and back toward the upper left. Rainbow outline.
+     The mass is the hairdo; the spikes are just the tips, so it does not
+     read as a hat or as a thin rainbow crown. */
+  function drawHair(cx, topY, t, s, face){
+    const ow=Math.max(1, Math.round(1.0*s));
+    const left=face===2||face<0;
+    const back=face===3;
+    const dir=left?-1:1;
+    const hx=cx, hy=topY;
+
+    function spread(base){
+      return base.map(p=>[hx+p[0]*s, hy+p[1]*s]);
+    }
+    function spike(tri){
+      const pts=spread(tri);
+      poly(pts, BODY);
+      rainbowEdge(pts, t, ow, 6);
+    }
+
+    let cap, spikes;
+    if(face===0){
+      /* Front: tall wide mass, left-heavy, thick fringe, two tall tips
+         and a left-pointing spike, like the drawing. */
+      cap=spread([
+        /* left side of the mass, up toward the left-up spike */
+        [-9.2, 0.2], [-8.6,-3.2], [-8.0,-5.8], [-6.6,-7.0],
+        /* shallow valley between the two tall spikes */
+        [-5.2,-5.6], [-4.2,-5.4],
+        /* right bump of the mass, stepping down */
+        [-3.0,-7.0], [-1.0,-6.6], [1.6,-5.4], [3.8,-4.0], [5.8,-2.2], [7.2,-0.4], [7.6,1.0],
+        /* fringe + hanging bang just right of center */
+        [7.2,2.05], [2.5,2.05], [2.4,3.2], [1.05,3.2], [1.05,2.15],
+        [-3.2,2.2], [-6.8,2.05], [-8.6,1.2], [-9.4,0.6]
+      ]);
+      spikes=[
+        /* left mid-spike, pointing left and a little up */
+        [[-9.0,0.6],[-8.0,-1.6],[-14.0,-4.2]],
+        /* left-up tall spike, leaning up-left */
+        [[-8.0,-5.6],[-5.8,-6.8],[-10.6,-13.4]],
+        /* tallest spike, slightly left of center */
+        [[-4.0,-5.6],[-1.4,-6.6],[-2.4,-13.8]],
+        /* shorter spike just right of center */
+        [[-0.6,-5.2],[2.0,-4.6],[3.0,-10.0]],
+        /* short right step */
+        [[3.2,-3.4],[5.6,-1.8],[7.2,-6.4]]
+      ];
+    }else if(back){
+      cap=spread([
+        [-7.6,-1.0], [-7.0,-5.4], [-5.0,-6.6], [-2.4,-5.6],
+        [-1.6,-6.8], [1.4,-6.8], [3.6,-5.4], [6.0,-6.2], [7.6,-2.0], [7.6,1.2],
+        [6.2,2.05], [-6.2,2.05], [-7.8,0.6]
+      ]);
+      spikes=[
+        [[-7.2,-5.0],[-5.0,-6.4],[-7.8,-12.4]],
+        [[-4.0,-5.6],[-1.2,-6.6],[-2.2,-13.6]],
+        [[-0.4,-6.4],[2.2,-6.0],[1.8,-13.0]],
+        [[3.6,-5.2],[6.0,-4.4],[6.8,-10.2]],
+        [[-8.4,-0.2],[-7.2,-2.0],[-12.4,-4.4]]
+      ];
+    }else{
+      const sx=-dir;
+      function pr(pts){ return pts.map(p=>[p[0]*sx, p[1]]); }
+      cap=spread(pr([
+        [0.6,-2.0], [2.0,-6.4], [5.0,-6.8], [8.4,-4.4], [10.0,-1.0], [10.2,1.4],
+        [8.0,2.05], [1.4,2.2], [-4.4,3.15], [-6.0,1.8], [-5.2,0.2], [-2.2,-1.6]
+      ]));
+      spikes=[
+        pr([[1.2,-6.0],[3.4,-6.6],[2.2,-13.6]]),
+        pr([[3.8,-6.2],[6.2,-5.4],[6.8,-12.0]]),
+        pr([[6.6,-4.6],[9.0,-2.8],[10.8,-8.8]]),
+        pr([[9.2,-1.2],[10.2,0.6],[14.0,-3.6]])
+      ];
+    }
+
+    poly(cap, BODY);
+    rainbowEdge(cap, t, ow, 7);
+    for(const sp of spikes) spike(sp);
+    /* cover rainbow at the spike roots so it reads as one hairdo */
+    poly(cap, BODY);
+  }
+
   function drawVoidV72(cx,cy,t,face,sc){
     const s=sc||1;
     const tt=t||0;
@@ -23266,6 +23347,7 @@ window.__F65={
     ];
     poly(head, BODY);
     rainbowEdge(head, tt, ow, 2);
+    drawHair(cx, hcy-hh, tt, s, face);
 
     /* ----- arms WITH visible hands — never replaced by the wings ----- */
     const lSh=cx-4.6*s, rSh=cx+4.6*s;
@@ -23329,9 +23411,9 @@ window.__F65={
       g.fillStyle=COLS[i%COLS.length];
       g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
-    floorSpot(200, 208, 110, 14);
-    const s=sc||2.15;
-    drawVoidV72(200, 200, t||0.8, 0, s);
+    floorSpot(200, 224, 110, 14);
+    const s=sc||2.25;
+    drawVoidV72(200, 216, t||0.8, 0, s);
     if(typeof txt==='function') txt('VOID', 200, 8, '#e0d0ff', 12, 'center');
   }
 
@@ -26761,7 +26843,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='5b2da0bb5b759257';
+const GAME_BUILD='16de76fe1b0b6410';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
