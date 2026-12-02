@@ -23196,12 +23196,13 @@ window.__F65={
 
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
 
-  /* Spiky swept-up hair, traced from Alejandro's drawing.
-     ONE solid black hair mass. Rainbow outline only around the OUTER
-     silhouette — never on each spike, so it does not read as a porcupine.
-     A big chunky tuft: 3-4 large, thick triangular spikes that ALL lean
-     up and back toward the upper left, plus a thick fringe over the forehead.
-     No thin vertical quills, no spikes all around the head. */
+  /* v96: full voluminous shock of spiky hair, matching Alejandro's drawing.
+     About 6-8 distinct, clearly separated pointed spikes of varied sizes,
+     all joined at a solid hair mass (not floating quills, not one lump).
+     Wide triangles, not thin sticks. Biggest spikes sweep up and back toward
+     the upper left; some point up; a couple stick out the back. Jagged fringe
+     of 2-3 small points over the forehead. Hair is about as tall as the head.
+     Black fill, rainbow outline only around the OUTER silhouette. */
   function drawHair(cx, topY, t, s, face){
     const ow=Math.max(1, Math.round(1.05*s));
     const left=face===2||face<0;
@@ -23212,78 +23213,95 @@ window.__F65={
 
     let pts;
     if(face===0){
-      /* Front: one chunky tuft, swept up-left. Shallow valleys, fat spikes. */
+      /* 7 wide spikes on a full cap + 3-point fringe.
+         Height variation: two big swept-left spikes, some straight up,
+         a couple sticking out the back. Hair ~ head height. */
       pts=P([
-        /* left-pointing thick spike (up-left) */
-        [-13.2,-3.0],
-        /* into the mass, then the first tall spike, leaning up-left */
-        [-9.0,-5.8],
-        [-11.8,-11.6],
-        /* shallow valley, second tall spike, also leaning up-left */
-        [-7.4,-8.0],
-        [-6.6,-12.8],
-        /* shallow valley, third spike, still leaning up-left (not straight up) */
-        [-3.4,-8.2],
-        [-2.2,-11.2],
-        /* right side of the tuft slopes down — no spike sticking the other way */
-        [1.6,-6.8],
-        [4.6,-3.8],
-        [6.8,-1.0],
-        [7.2,1.2],
-        /* thick fringe + a short bang over the forehead */
-        [6.6,2.1],
-        [2.5,2.15],
-        [2.3,3.2],
-        [1.0,3.2],
-        [1.0,2.2],
-        [-4.0,2.2],
-        [-7.6,2.0],
-        [-9.4,1.0],
-        [-10.6,-0.4],
-        [-12.2,-1.6]
+        /* 1. sticks out the back/left, medium */
+        [-14.0,-5.0],
+        [-10.4,-3.2],
+        /* 2. big one, sweeps up-left */
+        [-12.2,-10.6],
+        [-8.6,-4.0],
+        /* 3. tallest, up and a little left, about as tall as the head */
+        [-8.2,-12.0],
+        [-5.2,-4.2],
+        /* 4. points up, left of center, medium-tall */
+        [-4.4,-9.6],
+        [-2.0,-4.0],
+        /* 5. points up, right of center, medium */
+        [-0.4,-8.2],
+        [2.0,-3.8],
+        /* 6. smaller, points up */
+        [3.0,-6.4],
+        [4.8,-3.2],
+        /* 7. sticks out the back/right */
+        [6.6,-5.8],
+        [8.0,-1.6],
+        [8.4,1.0],
+        /* jagged fringe: 3 small points over the forehead */
+        [7.0,2.05],
+        [5.0,2.15],
+        [4.2,3.2],
+        [3.0,2.2],
+        [1.5,3.4],
+        [0.3,2.2],
+        [-1.5,2.9],
+        [-3.0,2.1],
+        [-6.4,2.0],
+        [-9.0,1.15],
+        [-10.8,-0.2],
+        [-12.6,-2.2]
       ]);
     }else if(back){
       pts=P([
-        [-12.4,-3.2],
-        [-9.0,-6.0],
-        [-11.0,-11.2],
-        [-7.0,-8.0],
-        [-5.8,-12.4],
-        [-2.8,-8.0],
-        [-1.6,-10.8],
-        [2.0,-6.6],
-        [5.4,-3.2],
-        [6.8,0.6],
-        [6.2,2.1],
-        [-7.0,2.1],
-        [-9.2,0.8],
-        [-10.8,-0.8]
+        [-13.6,-4.8],
+        [-10.2,-3.2],
+        [-11.8,-10.0],
+        [-8.4,-4.0],
+        [-7.6,-11.6],
+        [-4.8,-4.0],
+        [-3.6,-9.2],
+        [-1.0,-3.8],
+        [0.6,-8.4],
+        [2.8,-3.6],
+        [4.0,-6.2],
+        [5.8,-3.2],
+        [7.0,-5.6],
+        [8.2,-1.2],
+        [7.8,2.1],
+        [-7.4,2.1],
+        [-9.6,0.8],
+        [-11.8,-1.6]
       ]);
     }else{
-      /* Profile: the same tuft streams up and BACK (away from the face). */
       const sx=-dir;
       pts=P([
-        [1.2*sx,-2.0],
-        [3.0*sx,-8.2],
-        [4.2*sx,-12.6],
-        [6.4*sx,-8.4],
-        [8.2*sx,-11.4],
-        [9.6*sx,-6.8],
-        [12.0*sx,-8.8],
-        [13.2*sx,-3.4],
-        [11.0*sx,1.2],
-        [7.0*sx,2.1],
-        [1.4*sx,2.2],
-        [-4.6*sx,3.15],
-        [-6.0*sx,1.6],
-        [-4.4*sx,0.2],
-        [-1.6*sx,-1.4]
-      ].map(p=>[p[0],p[1]]));
+        [1.0*sx,-1.8],
+        [2.0*sx,-7.4],
+        [3.2*sx,-11.8],
+        [5.2*sx,-5.2],
+        [6.4*sx,-10.2],
+        [8.0*sx,-4.8],
+        [9.2*sx,-8.4],
+        [10.6*sx,-4.2],
+        [12.0*sx,-6.6],
+        [13.4*sx,-3.0],
+        [14.4*sx,-5.2],
+        [14.0*sx,0.6],
+        [11.0*sx,1.8],
+        [6.4*sx,2.15],
+        [2.0*sx,2.2],
+        [-3.2*sx,3.15],
+        [-5.0*sx,3.4],
+        [-6.2*sx,2.0],
+        [-5.2*sx,0.4],
+        [-2.0*sx,-1.2]
+      ]);
     }
 
     poly(pts, BODY);
     rainbowEdge(pts, t, ow, 6);
-    /* keep the interior black if the outline is thick */
     if(s>=1.3){
       const inset=Math.max(1, ow*0.4);
       let cx0=0, cy0=0;
@@ -27280,7 +27298,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='9d97705625c6286c';
+const GAME_BUILD='77bdc5bcd0ca1687';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
