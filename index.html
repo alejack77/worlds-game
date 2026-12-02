@@ -23173,86 +23173,104 @@ window.__F65={
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
 
   /* Spiky swept-up hair, traced from Alejandro's drawing.
-     A BIG solid black hair mass (tall, wide, thick fringe) with several
-     sharp spikes pointing up and back toward the upper left. Rainbow outline.
-     The mass is the hairdo; the spikes are just the tips, so it does not
-     read as a hat or as a thin rainbow crown. */
+     ONE solid black hair mass. Rainbow outline only around the OUTER
+     silhouette — never on each spike, so it does not read as a porcupine.
+     A big chunky tuft: 3-4 large, thick triangular spikes that ALL lean
+     up and back toward the upper left, plus a thick fringe over the forehead.
+     No thin vertical quills, no spikes all around the head. */
   function drawHair(cx, topY, t, s, face){
-    const ow=Math.max(1, Math.round(1.0*s));
+    const ow=Math.max(1, Math.round(1.05*s));
     const left=face===2||face<0;
     const back=face===3;
     const dir=left?-1:1;
     const hx=cx, hy=topY;
+    function P(pts){ return pts.map(p=>[hx+p[0]*s, hy+p[1]*s]); }
 
-    function spread(base){
-      return base.map(p=>[hx+p[0]*s, hy+p[1]*s]);
-    }
-    function spike(tri){
-      const pts=spread(tri);
-      poly(pts, BODY);
-      rainbowEdge(pts, t, ow, 6);
-    }
-
-    let cap, spikes;
+    let pts;
     if(face===0){
-      /* Front: tall wide mass, left-heavy, thick fringe, two tall tips
-         and a left-pointing spike, like the drawing. */
-      cap=spread([
-        /* left side of the mass, up toward the left-up spike */
-        [-9.2, 0.2], [-8.6,-3.2], [-8.0,-5.8], [-6.6,-7.0],
-        /* shallow valley between the two tall spikes */
-        [-5.2,-5.6], [-4.2,-5.4],
-        /* right bump of the mass, stepping down */
-        [-3.0,-7.0], [-1.0,-6.6], [1.6,-5.4], [3.8,-4.0], [5.8,-2.2], [7.2,-0.4], [7.6,1.0],
-        /* fringe + hanging bang just right of center */
-        [7.2,2.05], [2.5,2.05], [2.4,3.2], [1.05,3.2], [1.05,2.15],
-        [-3.2,2.2], [-6.8,2.05], [-8.6,1.2], [-9.4,0.6]
+      /* Front: one chunky tuft, swept up-left. Shallow valleys, fat spikes. */
+      pts=P([
+        /* left-pointing thick spike (up-left) */
+        [-13.2,-3.0],
+        /* into the mass, then the first tall spike, leaning up-left */
+        [-9.0,-5.8],
+        [-11.8,-11.6],
+        /* shallow valley, second tall spike, also leaning up-left */
+        [-7.4,-8.0],
+        [-6.6,-12.8],
+        /* shallow valley, third spike, still leaning up-left (not straight up) */
+        [-3.4,-8.2],
+        [-2.2,-11.2],
+        /* right side of the tuft slopes down — no spike sticking the other way */
+        [1.6,-6.8],
+        [4.6,-3.8],
+        [6.8,-1.0],
+        [7.2,1.2],
+        /* thick fringe + a short bang over the forehead */
+        [6.6,2.1],
+        [2.5,2.15],
+        [2.3,3.2],
+        [1.0,3.2],
+        [1.0,2.2],
+        [-4.0,2.2],
+        [-7.6,2.0],
+        [-9.4,1.0],
+        [-10.6,-0.4],
+        [-12.2,-1.6]
       ]);
-      spikes=[
-        /* left mid-spike, pointing left and a little up */
-        [[-9.0,0.6],[-8.0,-1.6],[-14.0,-4.2]],
-        /* left-up tall spike, leaning up-left */
-        [[-8.0,-5.6],[-5.8,-6.8],[-10.6,-13.4]],
-        /* tallest spike, slightly left of center */
-        [[-4.0,-5.6],[-1.4,-6.6],[-2.4,-13.8]],
-        /* shorter spike just right of center */
-        [[-0.6,-5.2],[2.0,-4.6],[3.0,-10.0]],
-        /* short right step */
-        [[3.2,-3.4],[5.6,-1.8],[7.2,-6.4]]
-      ];
     }else if(back){
-      cap=spread([
-        [-7.6,-1.0], [-7.0,-5.4], [-5.0,-6.6], [-2.4,-5.6],
-        [-1.6,-6.8], [1.4,-6.8], [3.6,-5.4], [6.0,-6.2], [7.6,-2.0], [7.6,1.2],
-        [6.2,2.05], [-6.2,2.05], [-7.8,0.6]
+      pts=P([
+        [-12.4,-3.2],
+        [-9.0,-6.0],
+        [-11.0,-11.2],
+        [-7.0,-8.0],
+        [-5.8,-12.4],
+        [-2.8,-8.0],
+        [-1.6,-10.8],
+        [2.0,-6.6],
+        [5.4,-3.2],
+        [6.8,0.6],
+        [6.2,2.1],
+        [-7.0,2.1],
+        [-9.2,0.8],
+        [-10.8,-0.8]
       ]);
-      spikes=[
-        [[-7.2,-5.0],[-5.0,-6.4],[-7.8,-12.4]],
-        [[-4.0,-5.6],[-1.2,-6.6],[-2.2,-13.6]],
-        [[-0.4,-6.4],[2.2,-6.0],[1.8,-13.0]],
-        [[3.6,-5.2],[6.0,-4.4],[6.8,-10.2]],
-        [[-8.4,-0.2],[-7.2,-2.0],[-12.4,-4.4]]
-      ];
     }else{
+      /* Profile: the same tuft streams up and BACK (away from the face). */
       const sx=-dir;
-      function pr(pts){ return pts.map(p=>[p[0]*sx, p[1]]); }
-      cap=spread(pr([
-        [0.6,-2.0], [2.0,-6.4], [5.0,-6.8], [8.4,-4.4], [10.0,-1.0], [10.2,1.4],
-        [8.0,2.05], [1.4,2.2], [-4.4,3.15], [-6.0,1.8], [-5.2,0.2], [-2.2,-1.6]
-      ]));
-      spikes=[
-        pr([[1.2,-6.0],[3.4,-6.6],[2.2,-13.6]]),
-        pr([[3.8,-6.2],[6.2,-5.4],[6.8,-12.0]]),
-        pr([[6.6,-4.6],[9.0,-2.8],[10.8,-8.8]]),
-        pr([[9.2,-1.2],[10.2,0.6],[14.0,-3.6]])
-      ];
+      pts=P([
+        [1.2*sx,-2.0],
+        [3.0*sx,-8.2],
+        [4.2*sx,-12.6],
+        [6.4*sx,-8.4],
+        [8.2*sx,-11.4],
+        [9.6*sx,-6.8],
+        [12.0*sx,-8.8],
+        [13.2*sx,-3.4],
+        [11.0*sx,1.2],
+        [7.0*sx,2.1],
+        [1.4*sx,2.2],
+        [-4.6*sx,3.15],
+        [-6.0*sx,1.6],
+        [-4.4*sx,0.2],
+        [-1.6*sx,-1.4]
+      ].map(p=>[p[0],p[1]]));
     }
 
-    poly(cap, BODY);
-    rainbowEdge(cap, t, ow, 7);
-    for(const sp of spikes) spike(sp);
-    /* cover rainbow at the spike roots so it reads as one hairdo */
-    poly(cap, BODY);
+    poly(pts, BODY);
+    rainbowEdge(pts, t, ow, 6);
+    /* keep the interior black if the outline is thick */
+    if(s>=1.3){
+      const inset=Math.max(1, ow*0.4);
+      let cx0=0, cy0=0;
+      for(const p of pts){ cx0+=p[0]; cy0+=p[1]; }
+      cx0/=pts.length; cy0/=pts.length;
+      const inner=pts.map(p=>{
+        const dx=cx0-p[0], dy=cy0-p[1], len=Math.hypot(dx,dy)||1;
+        return [p[0]+dx/len*inset, p[1]+dy/len*inset];
+      });
+      poly(inner, BODY);
+    }
   }
 
   function drawVoidV72(cx,cy,t,face,sc){
@@ -26825,7 +26843,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='16de76fe1b0b6410';
+const GAME_BUILD='c0ee9c22bf47a782';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
