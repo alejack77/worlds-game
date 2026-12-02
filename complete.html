@@ -13416,8 +13416,12 @@ function mus43SchedLoop(at){
 
 function mus43Pump(){
   if(!MUS43||!AC) return;
-  const now=AC.currentTime, horizon=now+(MUS43.loopDur||1)+0.15;
-  while(MUS43.next<horizon){ mus43SchedLoop(MUS43.next); MUS43.next+=MUS43.loopDur; }
+  const dur=+MUS43.loopDur||0;
+  /* loopDur 0 used to spin forever and freeze the whole game (iPad boss-theme fallback). */
+  if(!(dur>0) || !MUS43.spec) return;
+  const now=AC.currentTime, horizon=now+dur+0.15;
+  let n=0;
+  while(MUS43.next<horizon && n++<64){ mus43SchedLoop(MUS43.next); MUS43.next+=dur; }
 }
 
 function mus43Stop(fade){
@@ -17639,9 +17643,22 @@ if(typeof window!=='undefined') window.__F79={
       return w;
     };
   }
+  function mus58ClearPump(){
+    try{
+      if(typeof MUS43!=='undefined'&&MUS43&&MUS43.iv){ clearInterval(MUS43.iv); MUS43.iv=null; }
+    }catch(e){}
+  }
   function mus58MarkBoss(fallback){
-    // stub so mus43Tick sees id==='boss' and does not restart every frame
-    MUS43={id:'boss', spec:null, master:null, nodes:[], next:0, loopDur:0, iv:null, file:!fallback, fallback:!!fallback};
+    // Keep a running chiptune loop intact (just retag the id). A stub with
+    // loopDur 0 plus a leftover setInterval used to freeze the whole game.
+    if(!fallback && typeof MUS43!=='undefined'&&MUS43&&MUS43.spec&&MUS43.loopDur>0){
+      MUS43.id='boss'; MUS43.file=true; MUS43.fallback=false; return;
+    }
+    if(fallback && typeof MUS43!=='undefined'&&MUS43&&MUS43.spec&&MUS43.loopDur>0){
+      MUS43.id='boss'; MUS43.file=false; MUS43.fallback=true; return;
+    }
+    mus58ClearPump();
+    MUS43={id:'boss', spec:null, master:null, nodes:[], next:0, loopDur:1, iv:null, file:!fallback, fallback:!!fallback};
   }
   if(_mus43StartRaw) mus43Start=function(id){
     if(id==='boss'){
@@ -17650,7 +17667,8 @@ if(typeof window!=='undefined') window.__F79={
         mus58MarkBoss(false);
         return;
       }
-      // file not ready or failed: chiptune battle theme, still tagged as the boss cue
+      // file not ready or failed: chiptune battle theme, still tagged as the boss cue.
+      // Do not replace MUS43 with a loopDur-0 stub — that froze the game on iPad.
       const r=_mus43StartRaw('battle');
       mus58MarkBoss(true);
       return r;
@@ -26624,12 +26642,126 @@ window.__F65={
   window.__MEET92={ play:playBrothersMeet, FLAG, LINE };
 })();
 
+// ======================= v93: Ultraverse Devourer must not freeze the game =======================
+// Alejandro (iPad): entering the Multiverse Devourer soft-locked the whole game.
+// Root cause: when the boss-theme file was not ready (common in Safari), the
+// music fallback replaced MUS43 with loopDur 0 while a setInterval still
+// called mus43Pump, which spun forever and froze every frame.
+// This file adds a per-frame safety net and, if a session/save is stuck
+// mid-Devourer, puts the player back at the Ultraverse entrance without
+// wiping FILE 1.
+(function(){
+  const STUCK_KEY='worlds_uv_stuck';
+
+  function markStuck(on){
+    try{ if(on) localStorage.setItem(STUCK_KEY,'1'); else localStorage.removeItem(STUCK_KEY); }catch(e){}
+  }
+
+  function recoverToEntrance(reason){
+    try{ console.warn('WORLDS: recovering Ultraverse', reason||''); }catch(e){}
+    try{
+      if(typeof dialog!=='undefined') dialog=null;
+      B=null; MENU=null; ENC=null;
+      if(window.__UV78){
+        if(typeof __UV78.begin==='function'){
+          __UV78.begin();
+          const U=__UV78.get&&__UV78.get();
+          if(U){ U.mode='intro'; U.line=0; U.t=0; U.dead=0; U.win=0; }
+          markStuck(false);
+          return true;
+        }
+      }
+    }catch(e){ try{ console.error(e); }catch(_){ } }
+    try{
+      if(typeof showCD==='function') showCD(false);
+      if(typeof openWorlds==='function') openWorlds();
+      else state='worlds';
+      markStuck(false);
+      return true;
+    }catch(e){ return false; }
+  }
+
+  /* Remember we entered the boss room; a reload should not resume mid-fight. */
+  if(window.__UV78&&typeof __UV78.loadRoom==='function'){
+    const _lr=__UV78.loadRoom;
+    __UV78.loadRoom=function(i){
+      try{ markStuck(i===1); }catch(e){}
+      return _lr.apply(this, arguments);
+    };
+    __UV78.recover=function(reason){ return recoverToEntrance(reason); };
+    const _end=__UV78.endToWorlds;
+    if(typeof _end==='function'){
+      __UV78.endToWorlds=function(){ markStuck(false); return _end.apply(this, arguments); };
+    }
+  }
+
+  /* Per-frame: one error must not freeze the game. Log it and keep going.
+     If the Ultraverse update/draw throws, snap back to the entrance. */
+  if(typeof step==='function'){
+    const _step=step;
+    step=function(dt){
+      try{
+        return _step(dt);
+      }catch(e){
+        try{ console.error('WORLDS step', e&&e.message||e, e&&e.stack); }catch(_){}
+        if(typeof state!=='undefined'&&state==='uv'){
+          recoverToEntrance('step-error');
+          try{ if(window.__UV78&&typeof __UV78.draw==='function') __UV78.draw(); }catch(_){}
+        }
+      }
+    };
+  }
+
+  /* Loading FILE 1 (or any file) must stay playable. Never wipe the slot.
+     If we were mid-Ultraverse/Devourer last time, go to the entrance instead. */
+  function recoverIfStuck(){
+    let stuck=false;
+    try{ stuck=localStorage.getItem(STUCK_KEY)==='1'; }catch(e){}
+    if(!stuck) return;
+    /* Never wipe the save. If we are mid-Ultraverse, snap to the entrance.
+       Otherwise just drop the stuck flag so FILE 1 / other worlds stay playable. */
+    if(typeof state!=='undefined'&&state==='uv') recoverToEntrance('saved-stuck');
+    else { try{ localStorage.removeItem(STUCK_KEY); }catch(e){} }
+  }
+  if(typeof applyState==='function'){
+    const _ap=applyState;
+    applyState=function(s){
+      const r=_ap.apply(this, arguments);
+      try{ recoverIfStuck(); }catch(e){}
+      return r;
+    };
+  }
+  if(typeof mcContinue==='function'){
+    const _cc=mcContinue;
+    mcContinue=function(s){
+      const r=_cc.apply(this, arguments);
+      try{ recoverIfStuck(); }catch(e){}
+      return r;
+    };
+  }
+  /* After boot, if a previous session froze mid-Devourer and this page was
+     reloaded mid-state, get back to a playable screen without touching saves. */
+  setTimeout(function(){
+    try{
+      if(typeof state==='undefined') return;
+      if(state==='uv'){
+        const U=window.__UV78&&__UV78.get&&__UV78.get();
+        if(!U || U.dead<0 || (U.room===1&&!U.foes)) recoverToEntrance('boot-stuck');
+      }else{
+        recoverIfStuck();
+      }
+    }catch(e){}
+  }, 0);
+
+  window.__UVFIX93={ recover:recoverToEntrance, markStuck, key:STUCK_KEY };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='c3d3352a63acb793';
+const GAME_BUILD='5b2da0bb5b759257';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
