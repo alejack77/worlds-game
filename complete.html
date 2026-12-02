@@ -22908,15 +22908,13 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v87: VOID — tall slim body + flowing cape =======================
-// Alejandro: "Why am i fat and have such weird arms here make me like this" + "Add the cape"
-// Tall, slim, ~5 heads tall, normal human-proportioned arms and legs, spiky
-// swept-up hair, thin neck, lean torso, black shoes. One arm relaxed, the
-// other holds the edge of a big flowing BLACK CAPE (rainbow edge).
-// The cape replaces the dragon wings so they don't clash.
-// Keep: all black, full rainbow outline, NO mouth, rainbow tic-tac eyes,
-// bow tie, glitch ghost. No T-shirt, back spikes, spider legs, horns,
-// antennas or tail. Not used in the Ultraverse.
+// ======================= v91: VOID — tall slim body + cape, NO hair =======================
+// Alejandro: "What the hell why do they have hair? Why does void have a hair?"
+// The spiky hair copied from the reference was a mistake. Hairless head:
+// all black, rainbow outline, small rainbow tic-tac eyes, NO mouth.
+// Keep: tall slim body, flowing black cape (rainbow edge), bow tie, glitch
+// ghost. No T-shirt, back spikes, spider legs, horns, antennas, tail or hair.
+// Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
   const BODY='#08080e';
@@ -23096,40 +23094,6 @@ window.__F65={
     rainbowEdge(pts, t, ow, 1);
   }
 
-  /* Spiky swept-up hair silhouette, all black, rainbow edge. */
-  function drawHair(cx, topY, t, s, face){
-    const ow=Math.max(2, Math.round(1.3*s));
-    const left=face===2||face<0;
-    const back=face===3;
-    const dir=left?-1:1;
-    /* skull top is just under the spikes */
-    const hx=cx, hy=topY;
-    let spikes;
-    if(back||face===0){
-      /* swept up and a little to the right, like the reference */
-      spikes=[
-        [hx-6.2*s, hy+1.5*s, hx-7.4*s, hy-6.5*s],
-        [hx-3.2*s, hy+0.5*s, hx-4.0*s, hy-10.0*s],
-        [hx-0.2*s, hy+0.2*s, hx+0.8*s,  hy-13.0*s],
-        [hx+2.8*s, hy+0.5*s, hx+5.2*s,  hy-10.5*s],
-        [hx+5.0*s, hy+1.2*s, hx+8.0*s,  hy-6.0*s]
-      ];
-    }else{
-      /* profile: spikes stream back */
-      spikes=[
-        [hx-dir*2.5*s, hy+0.5*s, hx-dir*1.0*s, hy-9.5*s],
-        [hx,            hy+0.2*s, hx+dir*2.5*s, hy-12.5*s],
-        [hx+dir*2.2*s, hy+0.6*s, hx+dir*7.5*s, hy-9.0*s],
-        [hx+dir*3.5*s, hy+1.5*s, hx+dir*9.5*s, hy-4.5*s]
-      ];
-    }
-    for(const sp of spikes){
-      const pts=[[sp[0]-1.3*s,sp[1]],[sp[0]+1.3*s,sp[1]],[sp[2],sp[3]]];
-      poly(pts, BODY);
-      rainbowEdge(pts, t, ow, 3);
-    }
-  }
-
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
   function drawVoidV72(cx,cy,t,face,sc){
     const s=sc||1;
@@ -23211,7 +23175,7 @@ window.__F65={
     ];
     poly(head, BODY);
     rainbowEdge(head, tt, ow, 2);
-    drawHair(cx, hcy-hh, tt, s, face);
+    /* hairless: rounded-square head only, no spikes or hair */
 
     /* ----- arms: one relaxed, one raised holding the cape ----- */
     const lSh=cx-4.6*s, rSh=cx+4.6*s;
@@ -26516,7 +26480,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='b16b26ec39fdc475';
+const GAME_BUILD='01e78c04bf676b2b';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
