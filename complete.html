@@ -20527,6 +20527,9 @@ window.__F65={
     ]);
   }
   function grDrawObs(o){
+    if(window.__NMOBS95&&typeof __NMOBS95.drawObs==='function'){
+      return __NMOBS95.drawObs(o);
+    }
     const hide=Math.max(0,Math.min(1,o.hide||0));
     const sc=1-hide*0.7;
     if(sc<0.18) return;
@@ -21872,6 +21875,9 @@ window.__F65={
   }
 
   function drawObserver(x,y,s,t,seed){
+    if(window.__NMOBS95&&typeof __NMOBS95.drawObserver==='function'){
+      return __NMOBS95.drawObserver(x,y,s,t,seed);
+    }
     const S=s||1;
     const jx=Math.sin(t*1.4+seed)*1.2, jy=Math.cos(t*1.1+seed*1.3)*0.8;
     const cx=Math.round(x+jx), cy=Math.round(y+jy);
@@ -26856,12 +26862,425 @@ window.__F65={
   window.__UVFIX93={ recover:recoverToEntrance, markStuck, key:STUCK_KEY };
 })();
 
+// ======================= v95: NIGHTMARE uses the v70 portal model + Observer eye =======================
+// Alejandro: "Make the eye an observer eye, upgrade the observers"
+// and "Make this perfect model nightmare just add a bit of rainbow outline"
+// (screenshot of the older ANTI TRUE FORM GALAMETY: a round purple/violet
+// swirling spiky portal, jagged cyan rim spikes, thin cyan/purple tentacles,
+// white ring eye with a dark diamond pupil, on a starfield).
+// NIGHTMARE reuses that exact v70 portal model, with a subtle rainbow outline,
+// and its center eye is an Observer eye. Current Anti True Form is unchanged.
+// The Observers are creepier and more detailed, with pupils that track you,
+// a glitch aura, and better attacks. Their exact line stays:
+// "jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3"
+(function(){
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const PAL=[[24,8,48],[70,20,130],[130,50,210],[70,190,255],[170,255,210],[255,255,255]];
+  const CYAN='#46bef8', MINT='#aaffd2', VIO='#8232d2';
+  const LINE='jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3';
+
+  function pixLine(x0,y0,x1,y1,col,w){
+    const dx=x1-x0, dy=y1-y0, n=Math.max(1,Math.round(Math.hypot(dx,dy)));
+    const thick=w||1;
+    g.fillStyle=col;
+    for(let i=0;i<=n;i++) g.fillRect(Math.round(x0+dx*i/n),Math.round(y0+dy*i/n),thick,thick);
+  }
+  function fillTri(x0,y0,x1,y1,x2,y2,col){
+    g.fillStyle=col;
+    g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.lineTo(x2,y2); g.closePath(); g.fill();
+  }
+
+  /* Exact v70 portal swirl, rim spikes, four blades, and tentacles.
+     Extra lengths are scaled so close-ups stay in proportion. */
+  function drawSelectPortal(cx,cy,R,t){
+    const x0=Math.round(cx), y0=Math.round(cy), RR=Math.round(R);
+    for(let y=-RR;y<=RR;y++){
+      for(let x=-RR;x<=RR;x++){
+        const dx=x+0.5, dy=y+0.5, r=Math.hypot(dx,dy)/R;
+        if(r>1) continue;
+        const a=Math.atan2(dy,dx);
+        let v=(Math.sin(a*3+r*10-t*5)*0.5+0.5)*(1-r)*1.3+(1-r)*0.7;
+        if(r>0.86) v=0.2;
+        const k=Math.max(0,Math.min(5,Math.floor(v*5.2)));
+        let col=PAL[k];
+        if(r>0.93) col=[8,4,16];
+        g.fillStyle='rgb('+col[0]+','+col[1]+','+col[2]+')';
+        g.fillRect(x0+x,y0+y,1,1);
+      }
+    }
+  }
+  function drawRimSpikes(cx,cy,R,t,S){
+    const n=18;
+    for(let i=0;i<n;i++){
+      const a=i/n*Math.PI*2 + Math.sin(t*2+i)*0.03;
+      const tip=R+(10+Math.sin(t*5+i)*2)*S;
+      const x0=cx+Math.cos(a)*tip, y0=cy+Math.sin(a)*tip;
+      const x1=cx+Math.cos(a-0.12)*R, y1=cy+Math.sin(a-0.12)*R;
+      const x2=cx+Math.cos(a+0.12)*R, y2=cy+Math.sin(a+0.12)*R;
+      fillTri(x0,y0,x1,y1,x2,y2,'#080410');
+      pixLine(x1,y1,x0,y0, i%2?CYAN:MINT, 1);
+      pixLine(x0,y0,x2,y2, i%2?MINT:VIO, 1);
+    }
+  }
+  function drawFourSpikes(cx,cy,R,t,S){
+    const cols=[CYAN,MINT,VIO,'#e8e0ff'];
+    for(let i=0;i<4;i++){
+      const a=Math.PI/4+i*Math.PI/2+Math.sin(t*2+i)*0.07;
+      const len=R+(22+Math.sin(t*2.4+i)*3)*S;
+      const bx=cx+Math.cos(a)*(R-2*S), by=cy+Math.sin(a)*(R-2*S);
+      const tx=cx+Math.cos(a)*len, ty=cy+Math.sin(a)*len;
+      const ox=Math.cos(a+Math.PI/2)*6*S, oy=Math.sin(a+Math.PI/2)*6*S;
+      fillTri(tx,ty, bx+ox,by+oy, bx-ox,by-oy, '#080410');
+      pixLine(bx+ox,by+oy, tx,ty, cols[i], 2);
+      pixLine(bx-ox,by-oy, tx,ty, cols[(i+1)%4], 2);
+      const fx=tx+Math.cos(a)*7*S, fy=ty+Math.sin(a)*7*S;
+      pixLine(tx,ty, fx+ox*0.45, fy+oy*0.45, cols[i], 2);
+      pixLine(tx,ty, fx-ox*0.45, fy-oy*0.45, cols[(i+2)%4], 2);
+    }
+  }
+  function drawTentacles(cx,cy,R,t,front,S){
+    const angs=front ? [0.55, 1.15, 2.00, 2.55] : [0.20, 0.90, 1.57, 2.25, 2.90, 3.50];
+    const seeds=front ? [1,3,5,7] : [0,2,4,6,8,10];
+    for(let i=0;i<angs.length;i++){
+      const seed=seeds[i], dir=(seed%2)?1:-1, steps=26, len=(36+(seed%3)*7)*S;
+      let px=null, py=null;
+      for(let s=0;s<steps;s++){
+        const u=s/(steps-1);
+        const curl=dir*(0.12+u*1.05)+Math.sin(t*1.6+seed+u*3)*0.5;
+        const ang=angs[i]+curl*0.55;
+        const rad=R+2*S+u*len;
+        const x=cx+Math.cos(ang)*rad, y=cy+Math.sin(ang)*rad+u*8*S;
+        const w=Math.max(2, Math.round((u<0.12?7:u<0.4?6:u<0.75?4:3)*S));
+        if(px!=null) pixLine(px,py,x,y,'#0a0614',w);
+        g.fillStyle='#0a0614';
+        g.fillRect(Math.round(x-w/2),Math.round(y-w/2),w,w);
+        g.fillStyle=s%2?CYAN:MINT;
+        const ox=Math.cos(ang+Math.PI/2)*Math.ceil(w/2);
+        const oy=Math.sin(ang+Math.PI/2)*Math.ceil(w/2);
+        g.fillRect(Math.round(x+ox),Math.round(y+oy),2,2);
+        if(s%5===0 && u>0.2 && u<0.9){
+          const sx=Math.round(x-ox*1.1), sy=Math.round(y-oy*1.1);
+          g.fillStyle='#2a1a48'; g.fillRect(sx-2,sy-2,5,5);
+          g.fillStyle='#0a0614'; g.fillRect(sx-1,sy-1,3,3);
+          g.fillStyle='#8ad8ff'; g.fillRect(sx,sy,1,1);
+        }
+        px=x; py=y;
+      }
+    }
+  }
+
+  /* A bit of rainbow outline around the portal rim and the four big spikes. */
+  function rainbowOutline(cx,cy,R,t,S){
+    const n=56;
+    for(let i=0;i<n;i++){
+      const a=i/n*Math.PI*2 + t*0.15;
+      const jig=Math.sin(t*6+i)*0.6*S;
+      const rr=R+1.5*S+jig;
+      g.fillStyle=COLS[(i+((t*8)|0))%COLS.length];
+      g.fillRect(Math.round(cx+Math.cos(a)*rr), Math.round(cy+Math.sin(a)*rr), 2, 2);
+    }
+    for(let i=0;i<4;i++){
+      const a=Math.PI/4+i*Math.PI/2+Math.sin(t*2+i)*0.07;
+      const len=R+(22+Math.sin(t*2.4+i)*3)*S;
+      const bx=cx+Math.cos(a)*(R-S), by=cy+Math.sin(a)*(R-S);
+      const tx=cx+Math.cos(a)*len, ty=cy+Math.sin(a)*len;
+      pixLine(bx,by,tx,ty, COLS[(i+((t*6)|0))%COLS.length], 1);
+    }
+  }
+
+  /* Observer eye: white ring, dark diamond pupil that tracks the target. */
+  function trackTarget(cx,cy){
+    let tx=cx, ty=cy+40;
+    if(typeof state!=='undefined'&&state==='battle'&&typeof B!=='undefined'&&B&&B.soul){
+      tx=B.soul.x; ty=B.soul.y;
+    }else if(typeof P!=='undefined'&&P&&typeof P.x==='number'){
+      tx=P.x; ty=P.y;
+    }
+    const dx=tx-cx, dy=ty-cy, len=Math.hypot(dx,dy)||1;
+    return [Math.max(-1,Math.min(1,dx/Math.max(40,len))), Math.max(-1,Math.min(1,dy/Math.max(40,len)))];
+  }
+  function blinkAmt(t,seed){
+    const c=(t+(seed||0)*0.37)%3.6;
+    if(c>3.28 && c<3.38) return Math.max(0,1-(c-3.28)/0.08);
+    if(c>=3.38 && c<3.48) return Math.min(1,(c-3.38)/0.1);
+    return 1;
+  }
+  function drawObserverEye(cx,cy,r,t,seed){
+    const open=blinkAmt(t,seed);
+    const [lx,ly]=trackTarget(cx,cy);
+    const x0=Math.round(cx), y0=Math.round(cy);
+    const R=Math.max(3,Math.round(r));
+    const ry=Math.max(1.2, R*Math.max(0.14,open));
+    if(open>0.2){
+      for(let k=3;k>=1;k--){
+        g.fillStyle=k===2?'rgba(64,160,255,0.18)':'rgba(192,96,255,0.12)';
+        g.beginPath(); g.ellipse(x0,y0,R+3+k, ry+2+k, 0,0,Math.PI*2); g.fill();
+      }
+    }
+    /* dark well, just light enough for a black diamond to read */
+    g.fillStyle='#140c20';
+    g.beginPath(); g.ellipse(x0,y0,R,ry,0,0,Math.PI*2); g.fill();
+    if(open>=0.22){
+      /* thick WHITE RING */
+      const ri=Math.max(2, Math.round(R*0.62));
+      const ro=Math.max(ri+2, Math.round(R*1.02));
+      for(let a=0;a<360;a+=2){
+        const rad=a*Math.PI/180;
+        for(let rr=ri; rr<=ro; rr++){
+          g.fillStyle='#f4f8ff';
+          g.fillRect(x0+Math.round(Math.cos(rad)*rr), y0+Math.round(Math.sin(rad)*rr*(ry/R)), 2, 2);
+        }
+      }
+      for(let i=0;i<8;i++){
+        const a=i/8*Math.PI*2+t*0.7+(seed||0);
+        const rr=(ri+ro)/2;
+        g.fillStyle=COLS[(i+((t*6)|0))%COLS.length];
+        g.fillRect(x0+Math.round(Math.cos(a)*rr), y0+Math.round(Math.sin(a)*rr*(ry/R)), 1, 1);
+      }
+      /* DARK DIAMOND pupil, with a crisp pale edge so the shape is clear */
+      const px=x0+Math.round(lx*R*0.26);
+      const py=y0+Math.round(ly*ry*0.26);
+      const pr=Math.max(3, Math.round(R*0.42*open));
+      function diamond(scale, col){
+        const h=pr*scale, w=pr*0.72*scale;
+        g.fillStyle=col;
+        g.beginPath();
+        g.moveTo(px, py-h);
+        g.lineTo(px+w, py);
+        g.lineTo(px, py+h);
+        g.lineTo(px-w, py);
+        g.closePath(); g.fill();
+      }
+      diamond(1.15, '#d8e8ff');
+      diamond(1, '#08040e');
+      g.fillStyle='#c8e8ff';
+      g.fillRect(px-1, py-Math.max(1,Math.round(pr*0.45)), 1, 1);
+    }
+  }
+
+  /* Upgraded Observer: irregular spiky body, glitch aura, tracking eye. */
+  function drawObserver(x,y,s,t,seed){
+    const S=s||1;
+    seed=seed||0;
+    t=t||0;
+    const glitch=((Math.sin(t*17+seed)+Math.sin(t*29+seed*1.3))>1.25);
+    const jx=Math.sin(t*1.4+seed)*1.2 + (glitch?(Math.sin(t*50+seed)*2):0);
+    const jy=Math.cos(t*1.1+seed*1.3)*0.8;
+    const cx=x+jx, cy=y+jy;
+    const aura=3.5*S;
+    g.fillStyle='rgba(255,40,70,0.16)';
+    g.beginPath(); g.ellipse(cx-2.2,cy, 11*S+aura, 10*S+aura*0.8, 0,0,Math.PI*2); g.fill();
+    g.fillStyle='rgba(40,200,255,0.16)';
+    g.beginPath(); g.ellipse(cx+2.2,cy, 11*S+aura, 10*S+aura*0.8, 0,0,Math.PI*2); g.fill();
+    if(glitch){
+      g.fillStyle='rgba(192,80,255,0.2)';
+      g.fillRect(Math.round(cx-14*S), Math.round(cy-2), Math.round(28*S), 2);
+    }
+    const n=9;
+    const pts=[];
+    for(let i=0;i<n;i++){
+      const a=-Math.PI/2 + i/n*Math.PI*2;
+      const rr=(9+((i+seed)%3)*2.2 + Math.sin(t*3+i+seed)*1.2)*S;
+      pts.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr*0.92]);
+    }
+    g.fillStyle='#000';
+    g.beginPath(); g.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++) g.lineTo(pts[i][0],pts[i][1]);
+    g.closePath(); g.fill();
+    fillTri(cx, cy-14*S, cx-3*S, cy-8*S, cx+3*S, cy-8*S, '#000');
+    fillTri(cx+11*S, cy-2*S, cx+7*S, cy+1*S, cx+16*S, cy+2*S, '#000');
+    fillTri(cx-11*S, cy-2*S, cx-7*S, cy+1*S, cx-16*S, cy+2*S, '#000');
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i], b=pts[(i+1)%pts.length];
+      const mx=(a[0]+b[0])/2+Math.sin(t*7+i+seed)*1.6;
+      const my=(a[1]+b[1])/2+Math.cos(t*6+i+seed)*1.4;
+      pixLine(a[0],a[1],mx,my, COLS[i%COLS.length], 1.5);
+      pixLine(mx,my,b[0],b[1], COLS[(i+1)%COLS.length], 1.5);
+    }
+    drawObserverEye(cx, cy-1*S, 5.2*S, t, seed);
+    if(glitch || ((t*20+seed)|0)%11===0){
+      for(let k=0;k<4;k++){
+        g.fillStyle=COLS[(k+((t*10)|0))%COLS.length];
+        g.fillRect(Math.round(cx+Math.sin(t*9+k+seed)*12*S), Math.round(cy+Math.cos(t*8+k)*9*S), 2, 2);
+      }
+    }
+  }
+  function drawObs(o){
+    const hide=Math.max(0,Math.min(1,o.hide||0));
+    const sc=1-hide*0.7;
+    if(sc<0.18) return;
+    drawObserver(o.x, o.y+hide*14, 1.15*sc, (typeof T==='number'?T:0)+(o.x||0)*0.01, (o.x+o.y)|0);
+  }
+
+  /* NIGHTMARE: v70 portal + subtle rainbow outline + Observer eye. */
+  function drawNightmare(cx,cy,t,sc){
+    const S=sc||1, R=38*S, tt=t||0;
+    const glitch=((Math.sin(tt*19)+Math.sin(tt*31))>1.45);
+    const jx=glitch?(Math.sin(tt*60)*2):0;
+    const x=cx+jx, y=cy;
+    drawTentacles(x,y,R,tt,false,S);
+    drawFourSpikes(x,y,R,tt,S);
+    drawRimSpikes(x,y,R,tt,S);
+    drawSelectPortal(x,y,R,tt);
+    rainbowOutline(x,y,R,tt,S);
+    drawObserverEye(x,y,12*S,tt,0);
+    drawTentacles(x,y,R,tt,true,S);
+    if(glitch){
+      g.fillStyle='rgba(64,200,255,0.12)';
+      g.fillRect(Math.round(x-R-8), Math.round(y-4), Math.round(R), 2);
+      g.fillStyle='rgba(255,40,40,0.12)';
+      g.fillRect(Math.round(x+2), Math.round(y+6), Math.round(R), 2);
+    }
+  }
+
+  function starfield(){
+    const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+    g.fillStyle='#07060e'; g.fillRect(0,0,W,H);
+    for(let i=0;i<60;i++){
+      g.fillStyle=i%4?'#8a86a8':COLS[i%COLS.length];
+      g.fillRect((i*97)%W, (i*53)%H, 1, 1);
+    }
+  }
+  function drawCloseup(t,sc){
+    starfield();
+    drawNightmare(200, 112, t||0.9, sc||1.28);
+    if(typeof txt==='function') txt('NIGHTMARE', 200, 8, '#e0d0ff', 12, 'center');
+  }
+  function drawObsCloseup(t){
+    starfield();
+    if(typeof txt==='function') txt('THE OBSERVERS', 200, 10, '#e0d0ff', 12, 'center');
+    drawObserver(92, 128, 3.1, t||0.8, 1);
+    drawObserver(200, 110, 4.0, t||0.8, 2);
+    drawObserver(308, 132, 2.9, t||0.8, 3);
+    if(typeof txt==='function') txt(LINE, 200, 214, '#9aa0b8', 8, 'center');
+  }
+
+  /* Better Observer attacks in the NIGHTMARE fight. */
+  if(typeof BA==='undefined') window.BA=BA={};
+  BA.nm_stare=function(b,dt,bx,m){
+    m=m||1;
+    if(typeof T6==='function'){
+      if(!T6(b,'nmst',dt,0.16/m)) return;
+      SET6(b,'nmst',0.85/m);
+    }else{
+      b.spawn=(b.spawn||0)-dt; if(b.spawn>0) return; b.spawn=0.85/m;
+    }
+    const soul=b.soul||{x:bx[0]+bx[2]/2, y:bx[1]+bx[3]/2};
+    const origins=[[36,36],[200,18],[372,38],[78,22],[330,20]];
+    const o=origins[(Math.random()*origins.length)|0];
+    const dx=soul.x-o[0], dy=soul.y-o[1], len=Math.hypot(dx,dy)||1;
+    PX(b,{n:'obsbeam',typ:'obsbeam',x:o[0],y:o[1],vx:dx/len*62,vy:dy/len*62,r:3.4,life:3.4,
+      col:'#f4f8ff',edge:'#c060ff'});
+  };
+  BA.nm_gaze=function(b,dt,bx,m){
+    m=m||1;
+    if(typeof T6==='function'){
+      if(!T6(b,'nmgz',dt,0.22/m)) return;
+      SET6(b,'nmgz',1.15/m);
+    }else{
+      b.spawn=(b.spawn||0)-dt; if(b.spawn>0) return; b.spawn=1.15/m;
+    }
+    const n=4, w=(R_(bx)-L_(bx))/n, gap=(Math.random()*n)|0;
+    for(let i=0;i<n;i++){
+      if(i===gap) continue;
+      ZONE(b,{n:'obsgaze',typ:'obsgaze',x:L_(bx)+i*w+2,y:T_(bx),w:w-4,h:(B_(bx)-T_(bx)),
+        warn:0.48,act:0.42,col:'#180828',edge:'#c060ff',wcol:'#f4f8ff'});
+    }
+  };
+  if(typeof PATTERNS!=='undefined'){
+    const mx=typeof mix==='function'?mix:null;
+    if(mx){
+      PATTERNS.nm_c=mx(['nm_tentacle',1],['nm_stare',1.05],['nm_blades',0.9]);
+      PATTERNS.nm_d=mx(['nm_beam',1.1],['nm_gaze',1],['nm_stare',0.95],['vn_spikes',0.85]);
+      PATTERNS.nm_rage=mx(['nm_beam',1.2],['nm_stare',1.2],['nm_gaze',1.1],['nm_blades',1.1],['vn_spikes2',1]);
+    }
+    PATTERNS.nm_stare=BA.nm_stare;
+    PATTERNS.nm_gaze=BA.nm_gaze;
+  }
+
+  function drawObsBullets(b){
+    if(!b||!b.bul) return;
+    const t=b.t||0;
+    for(const u of b.bul){
+      if(!u||(u.life||0)<=0) continue;
+      if(u.typ==='obsbeam'||u.n==='obsbeam'){
+        const pr=Math.max(3,Math.round(u.r+1));
+        g.fillStyle='#f4f8ff';
+        g.beginPath();
+        g.moveTo(u.x, u.y-pr);
+        g.lineTo(u.x+pr*0.7, u.y);
+        g.lineTo(u.x, u.y+pr);
+        g.lineTo(u.x-pr*0.7, u.y);
+        g.closePath(); g.fill();
+        g.fillStyle='#06040c';
+        g.beginPath();
+        g.moveTo(u.x, u.y-pr*0.45);
+        g.lineTo(u.x+pr*0.3, u.y);
+        g.lineTo(u.x, u.y+pr*0.45);
+        g.lineTo(u.x-pr*0.3, u.y);
+        g.closePath(); g.fill();
+        g.fillStyle=COLS[((t*10)|0)%COLS.length];
+        g.fillRect(Math.round(u.x-1), Math.round(u.y-pr-2), 2, 2);
+      }
+    }
+  }
+
+  /* Later wrap wins for the NIGHTMARE sprite. */
+  if(typeof sprite==='function'){
+    const _sprite=sprite;
+    sprite=function(n,c,r,x,y,s,fw,fh,axx,ayy){
+      if((n==='voidult'||n==='void')&&typeof state!=='undefined'&&state==='battle'&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)){
+        const sh=(B.shake>0)?Math.round((Math.random()*4)-2):0;
+        drawNightmare(200+sh, 78, (B&&B.t)||0, 0.92);
+        return;
+      }
+      return _sprite.apply(this,arguments);
+    };
+  }
+  if(typeof drawBattle==='function'){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      if(typeof B!=='undefined'&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)) drawObsBullets(B);
+      return r;
+    };
+  }
+
+  const cfg=(typeof MC_BOSS!=='undefined'&&MC_BOSS.voidult)||(window.__VOID69&&__VOID69.cfg);
+  if(cfg){
+    cfg.intros=['* A round, spiky portal opens. One Observer eye stares from the center.','* NIGHTMARE. Void and Galamety, combined.'];
+    cfg.check='* NIGHTMARE - ATK 7 DEF 7\n* Void and Galamety fused into a round, spiky portal. An Observer eye sits in the center. A faint rainbow outline crawls along the rim.\n* The hardest fight.';
+    cfg.flavor=[
+      '* The Observer eye in the center follows you.',
+      '* A bit of rainbow light crawls around the portal.',
+      '* Cyan tentacles curl out into the dark.',
+      '* The watching eyes in the walls do not blink together.'
+    ];
+    cfg.hurt=['* The portal tightens. The diamond pupil narrows.'];
+    cfg.low=['* Every Observer eye locks onto you at once.'];
+    cfg.acts=[
+      ['Check','* NIGHTMARE. A spiky portal with an Observer eye in the middle.'],
+      ['Look','* The white ring around the pupil tracks every move you make.'],
+      ['Stand firm','* You plant your feet. The watching eyes lean in.']
+    ];
+  }
+
+  if(window.__VOID69){ __VOID69.drawForm=drawNightmare; __VOID69.drawNightmare=drawNightmare; }
+  if(window.__NM72){ __NM72.draw=drawNightmare; __NM72.drawCloseup=drawCloseup; }
+  if(window.__GR67){ __GR67.LINE=LINE; __GR67.drawObs=drawObs; }
+
+  window.__NMOBS95={
+    drawNightmare, drawCloseup, drawObsCloseup, drawObserver, drawObserverEye, drawObs,
+    LINE, name:'NIGHTMARE'
+  };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='c0ee9c22bf47a782';
+const GAME_BUILD='9d97705625c6286c';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
