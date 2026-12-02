@@ -22908,12 +22908,17 @@ window.__F65={
   window.__DEV71={ draw:drawDevourer, drawCloseup, name:'THE MULTIVERSAL DEVOURER' };
 })();
 
-// ======================= v91: VOID — tall slim body + cape, NO hair =======================
-// Alejandro: "What the hell why do they have hair? Why does void have a hair?"
-// The spiky hair copied from the reference was a mistake. Hairless head:
-// all black, rainbow outline, small rainbow tic-tac eyes, NO mouth.
-// Keep: tall slim body, flowing black cape (rainbow edge), bow tie, glitch
-// ghost. No T-shirt, back spikes, spider legs, horns, antennas, tail or hair.
+// ======================= v92: VOID — wings + real cape, hands stay, no hair =======================
+// Alejandro: "Give him wings to void and an actual cape" +
+// "Hands, wings, and the cape, not removed their hands for the wings."
+// ALL at once: normal arms WITH visible hands (never replaced by wings);
+// dragon/bat membrane wings with finger bones and pointed tips, black with
+// a rainbow edge, coming out of his back behind his shoulders; and a REAL
+// cape attached at both shoulders and the neck (clasped at the bow tie),
+// hanging down his back to around knee length with a wavy flowing hem,
+// black with a rainbow edge — not a blob or a flag in his hand.
+// Draw order: wings, cape, body and arms. NO hair. Slim black body,
+// rainbow outline, no mouth, tic-tac eyes, bow tie, glitch ghost.
 // Not used in the Ultraverse.
 (function(){
   const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
@@ -23027,71 +23032,145 @@ window.__F65={
     ticTac(x+2.0*s, y-ry*0.4, 3.0*s, 1.6*s, t, 3);
   }
 
-  /* Big flowing black cape, wider than the body, rainbow hem. */
+  /* REAL cape: hangs from both shoulders and the neck, clasped at the
+     bow tie, down to about the knees, wavy hem. Not held in a hand. */
   function drawCape(cx,cy,dir,t,s,front,back){
-    const flutter=Math.sin(t*2.6)*3.5*s;
-    const flutter2=Math.cos(t*1.7+0.4)*2.2*s;
-    const ow=Math.max(2, Math.round(1.45*s));
-    /* attach at the shoulders */
+    const f1=Math.sin(t*2.4)*1.8*s;
+    const f2=Math.cos(t*1.8+0.6)*1.4*s;
+    const f3=Math.sin(t*3.1+1.1)*1.2*s;
+    const ow=Math.max(2, Math.round(1.35*s));
     const slx=cx-4.6*s, srx=cx+4.6*s, sy=cy-30.5*s;
+    const knee=cy-5.5*s;
     let pts;
     if(back){
-      /* cape covers the back and flares both ways, still reads as a cape */
       pts=[
-        [slx, sy],
-        [srx, sy],
-        [cx+12*s+flutter, cy-38*s+flutter2],
-        [cx+20*s+flutter, cy-22*s],
-        [cx+18*s+flutter2, cy-2*s],
-        [cx+8*s, cy+1*s],
-        [cx, cy-5*s],
-        [cx-8*s, cy+1*s],
-        [cx-18*s-flutter2, cy-2*s],
-        [cx-20*s-flutter, cy-22*s],
-        [cx-12*s-flutter, cy-38*s-flutter2]
+        [slx-0.6*s, sy+0.4*s],
+        [cx-1.6*s, sy-1.8*s],
+        [cx+1.6*s, sy-1.8*s],
+        [srx+0.6*s, sy+0.4*s],
+        [cx+11.5*s+f1, cy-18*s],
+        [cx+13.5*s+f2, knee-1*s],
+        [cx+12*s+f1, knee+1.4*s+f3],
+        [cx+6*s, knee+2*s-f2],
+        [cx, knee+0.6*s+f3],
+        [cx-6*s, knee+2*s+f2],
+        [cx-12*s-f1, knee+1.4*s-f3],
+        [cx-13.5*s-f2, knee-1*s],
+        [cx-11.5*s-f1, cy-18*s]
       ];
     }else if(front){
-      /* billows out and back to the right, like a real cloak in the wind */
+      /* from the front: collar at the neck, cloth over both shoulders,
+         wide side panels hanging to the knees, wavy hem behind the legs */
       pts=[
-        [slx+0.4*s, sy],
-        [srx, sy-0.8*s],
-        [cx+8*s, cy-44*s+flutter2],
-        [cx+16*s+flutter, cy-48*s],
-        [cx+24*s+flutter, cy-36*s+flutter2],
-        [cx+28*s+flutter, cy-20*s],
-        [cx+26*s+flutter2, cy-6*s],
-        [cx+20*s+flutter, cy+1.5*s],
-        [cx+12*s, cy-4*s],
-        [cx+6*s, cy-12*s],
-        [cx+1*s, sy+6*s]
+        [slx-0.6*s, sy+0.4*s],
+        [cx-1.6*s, sy-1.8*s],
+        [cx+1.6*s, sy-1.8*s],
+        [srx+0.6*s, sy+0.4*s],
+        [cx+11.5*s+f1, cy-20*s],
+        [cx+13.5*s+f2, cy-11*s],
+        [cx+12.4*s+f1, knee+0.6*s+f3],
+        [cx+6.5*s, knee+1.8*s-f2],
+        [cx, knee+0.4*s+f3],
+        [cx-6.5*s, knee+1.8*s+f2],
+        [cx-12.4*s-f1, knee+0.6*s-f3],
+        [cx-13.5*s-f2, cy-11*s],
+        [cx-11.5*s-f1, cy-20*s]
       ];
     }else{
-      /* side view: cape streams out behind him */
       const d=dir;
       pts=[
-        [cx-d*2*s, sy],
-        [cx+d*3*s, sy+2*s],
-        [cx-d*8*s+flutter*d*0.2, cy-8*s],
-        [cx-d*22*s-flutter, cy-26*s+flutter2],
-        [cx-d*26*s-flutter2, cy-8*s],
-        [cx-d*18*s-flutter, cy+1.5*s],
-        [cx-d*6*s, cy-10*s]
+        [cx-d*1.2*s, sy-1.2*s],
+        [cx+d*4.4*s, sy],
+        [cx+d*3.0*s, cy-18*s],
+        [cx-d*2*s+f1*d, cy-10*s],
+        [cx-d*8*s-f2, knee+f3],
+        [cx-d*12*s-f1, knee-1*s],
+        [cx-d*10*s-f2, cy-16*s],
+        [cx-d*5*s, sy+3*s]
       ];
     }
     poly(pts, '#07060c');
-    /* inner fold so it reads as cloth, not a flat blob */
-    if(front){
+    if(front||back){
       poly([
-        [srx-0.4*s, sy+0.5*s],
-        [cx+14*s+flutter*0.4, cy-40*s],
-        [cx+20*s+flutter*0.3, cy-18*s],
-        [cx+10*s, cy-10*s],
-        [cx+3*s, sy+4*s]
+        [cx-1.2*s, sy+1*s],
+        [cx+1.2*s, sy+1*s],
+        [cx+3.5*s+f1*0.3, cy-14*s],
+        [cx, knee-4*s],
+        [cx-3.5*s-f1*0.3, cy-14*s]
       ], '#101018');
-      /* a second fold line so it reads as cloth, not a shield */
-      pixLine(cx+7*s, sy+1*s, cx+16*s+flutter*0.3, cy-16*s, '#181820', Math.max(1,Math.round(s)));
     }
     rainbowEdge(pts, t, ow, 1);
+  }
+
+  /* Dragon / bat membrane wings: finger bones, pointed tips, from the back
+     behind the shoulders. Black with a rainbow edge. Never replace the arms. */
+  function drawWings(cx,cy,t,s,face){
+    const ow=Math.max(2, Math.round(1.3*s));
+    const left=face===2||face<0;
+    const back=face===3;
+    const front=face===0||back;
+    const dir=left?-1:1;
+    const oy=cy-29.2*s;
+    const flap=Math.sin(t*2.2)*0.08;
+
+    function oneWing(side){
+      /* origin a little behind the shoulder blade */
+      const ox=cx+side*3.2*s;
+      const wx=ox+side*(10.5+flap*4)*s;
+      const wy=oy-(5.5+flap*2)*s;
+      const tips=[
+        [wx+side*(8+flap*2)*s,  wy-16*s],
+        [wx+side*(16+flap*3)*s, wy-7*s],
+        [wx+side*(16+flap*2)*s, wy+5*s],
+        [wx+side*(9+flap)*s,    wy+14*s]
+      ];
+      const mem=[
+        [ox, oy+1*s],
+        [wx, wy],
+        tips[0], tips[1], tips[2], tips[3],
+        [ox+side*1.5*s, oy+7*s]
+      ];
+      poly(mem, '#07060c');
+      /* a slightly lighter inner membrane so the bones read clearly */
+      poly([
+        [ox+side*0.6*s, oy+1.5*s],
+        [wx-side*0.8*s, wy+0.6*s],
+        [tips[1][0]-side*2*s, tips[1][1]+1.5*s],
+        [tips[2][0]-side*2*s, tips[2][1]]
+      ], '#101018');
+      rainbowEdge(mem, t, ow, 4);
+      /* finger bones: shoulder to wrist, wrist to each pointed tip */
+      const bw=Math.max(1.6, 1.7*s);
+      thickSeg(ox, oy, wx, wy, BODY, bw);
+      rainbowLine(ox, oy, wx, wy, t, Math.max(1, Math.round(s*0.85)), 2);
+      for(let i=0;i<tips.length;i++){
+        thickSeg(wx, wy, tips[i][0], tips[i][1], BODY, Math.max(1.2, 1.15*s));
+        rainbowLine(wx, wy, tips[i][0], tips[i][1], t, Math.max(1, Math.round(s*0.75)), 3+i);
+        /* pointed tip */
+        disc(tips[i][0], tips[i][1], Math.max(1, 0.9*s), BODY);
+      }
+      disc(wx, wy, Math.max(1.2, 1.15*s), BODY);
+    }
+
+    if(front){
+      oneWing(-1);
+      oneWing(1);
+    }else{
+      /* far wing first, then the near wing */
+      oneWing(-dir);
+      oneWing(dir);
+    }
+  }
+
+  function drawHand(x,y,t,s,seed){
+    const r=Math.max(1.6, 1.85*s);
+    disc(x, y, r, BODY);
+    const steps=8;
+    for(let i=0;i<steps;i++){
+      const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2;
+      rainbowLine(x+Math.cos(a0)*(r+1), y+Math.sin(a0)*(r+1),
+                  x+Math.cos(a1)*(r+1), y+Math.sin(a1)*(r+1), t, Math.max(1,Math.round(s)), seed+i);
+    }
   }
 
   /* face: 2 or <0 = left, 0 = front, 3 = back, else right. Anchor at the feet. */
@@ -23106,12 +23185,9 @@ window.__F65={
     const armW=Math.max(2, Math.round(2.15*s));
     const legW=Math.max(2, Math.round(2.35*s));
 
-    /* cape first, behind the body — replaces the dragon wings */
+    /* ----- back to front: wings, cape, body and arms ----- */
+    drawWings(cx,cy,tt,s,face);
     drawCape(cx,cy,dir,tt,s,face===0,back);
-
-    /* little glitch ghost — beside him, not a tail, clear of the cape */
-    const gx=front?(cx-22*s):(cx-dir*22*s);
-    drawGhost(gx, cy-38*s, tt, s);
 
     /* ----- long thin legs + black shoes, slight stride ----- */
     const hipY=cy-18*s;
@@ -23122,11 +23198,9 @@ window.__F65={
       slimLimb(lHipX,hipY,lFootX,lFootY-2.2*s,tt,s,legW,0);
       slimLimb(rHipX,hipY,rFootX,rFootY-2.2*s,tt,s,legW,2);
     }else{
-      /* far leg first */
       slimLimb(cx-dir*1.4*s,hipY, cx-dir*2.4*s, lFootY-2.2*s, tt,s,legW,0);
       slimLimb(cx+dir*1.4*s,hipY, cx+dir*3.0*s, rFootY-2.2*s, tt,s,legW,2);
     }
-    /* shoes */
     function shoe(x,y){
       const pts=[
         [x-3.1*s, y-2.6*s],
@@ -23152,7 +23226,6 @@ window.__F65={
     poly(torso, BODY);
     rainbowEdge(torso, tt, ow, 0);
 
-    /* thin neck, clearly visible — this is what stops him looking chunky */
     const neck=[
       [cx-1.35*s, cy-34.2*s],
       [cx+1.35*s, cy-34.2*s],
@@ -23162,7 +23235,7 @@ window.__F65={
     poly(neck, BODY);
     rainbowEdge(neck, tt, Math.max(1,Math.round(s)), 1);
 
-    /* ----- rounded-square head (normal, not a mountain) ----- */
+    /* ----- rounded-square hairless head ----- */
     const hcx=cx, hcy=cy-38.2*s;
     const hw=5.0*s, hh=4.4*s;
     const head=[
@@ -23175,45 +23248,30 @@ window.__F65={
     ];
     poly(head, BODY);
     rainbowEdge(head, tt, ow, 2);
-    /* hairless: rounded-square head only, no spikes or hair */
 
-    /* ----- arms: one relaxed, one raised holding the cape ----- */
+    /* ----- arms WITH visible hands — never replaced by the wings ----- */
     const lSh=cx-4.6*s, rSh=cx+4.6*s;
     if(front){
-      /* left arm hangs relaxed at his side */
-      const lEl=cx-7.2*s, lEy=cy-20*s;
-      const lHx=cx-6.6*s, lHy=cy-11.5*s;
+      const lEl=cx-8.2*s, lEy=cy-20.5*s;
+      const lHx=cx-8.0*s, lHy=cy-11.0*s;
       slimLimb(lSh, shY+1*s, lEl, lEy, tt, s, armW, 1);
       slimLimb(lEl, lEy, lHx, lHy, tt, s, armW, 3);
-      disc(lHx, lHy, armW*0.7, BODY);
-      const steps=8;
-      for(let i=0;i<steps;i++){
-        const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2, r=armW*0.7+1;
-        rainbowLine(lHx+Math.cos(a0)*r, lHy+Math.sin(a0)*r, lHx+Math.cos(a1)*r, lHy+Math.sin(a1)*r, tt, Math.max(1,Math.round(s)), i);
-      }
-      /* right arm raised, holding the cape's front edge */
-      const rEl=cx+10.5*s, rEy=cy-33*s;
-      const rHx=cx+14.5*s, rHy=cy-29*s;
+      drawHand(lHx, lHy, tt, s, 1);
+      const rEl=cx+8.2*s, rEy=cy-20.8*s;
+      const rHx=cx+8.0*s, rHy=cy-11.0*s;
       slimLimb(rSh, shY+1*s, rEl, rEy, tt, s, armW, 2);
       slimLimb(rEl, rEy, rHx, rHy, tt, s, armW, 4);
-      disc(rHx, rHy, armW*0.75, BODY);
-      for(let i=0;i<steps;i++){
-        const a0=i/steps*Math.PI*2, a1=(i+1)/steps*Math.PI*2, r=armW*0.75+1;
-        rainbowLine(rHx+Math.cos(a0)*r, rHy+Math.sin(a0)*r, rHx+Math.cos(a1)*r, rHy+Math.sin(a1)*r, tt, Math.max(1,Math.round(s)), i);
-      }
+      drawHand(rHx, rHy, tt, s, 4);
     }else{
-      /* far arm, slightly behind */
       slimLimb(cx-dir*3*s, shY+1*s, cx-dir*5.5*s, cy-20*s, tt,s,armW,1);
-      slimLimb(cx-dir*5.5*s, cy-20*s, cx-dir*5.0*s, cy-12*s, tt,s,armW,3);
-      disc(cx-dir*5.0*s, cy-12*s, armW*0.65, BODY);
-      /* near arm holds the cape that streams behind */
-      const hx=cx-dir*12*s, hy=cy-30*s;
-      slimLimb(cx+dir*3*s, shY+1*s, cx-dir*6*s, cy-34*s, tt,s,armW,2);
-      slimLimb(cx-dir*6*s, cy-34*s, hx, hy, tt,s,armW,4);
-      disc(hx, hy, armW*0.75, BODY);
+      slimLimb(cx-dir*5.5*s, cy-20*s, cx-dir*5.0*s, cy-11.5*s, tt,s,armW,3);
+      drawHand(cx-dir*5.0*s, cy-11.5*s, tt, s, 1);
+      slimLimb(cx+dir*3*s, shY+1*s, cx+dir*5.8*s, cy-20.5*s, tt,s,armW,2);
+      slimLimb(cx+dir*5.8*s, cy-20.5*s, cx+dir*5.4*s, cy-11.2*s, tt,s,armW,4);
+      drawHand(cx+dir*5.4*s, cy-11.2*s, tt, s, 4);
     }
 
-    /* bow tie on the CHEST / collar — not a mouth */
+    /* bow tie on the CHEST / collar — not a mouth — clasps the cape */
     const bx=cx, by=cy-29.2*s;
     const bowL=[[bx,by],[bx-4.2*s,by-1.8*s],[bx-4.0*s,by+1.8*s]];
     const bowR=[[bx,by],[bx+4.2*s,by-1.8*s],[bx+4.0*s,by+1.8*s]];
@@ -23221,6 +23279,9 @@ window.__F65={
     poly([[bx,by-1.2*s],[bx+1.4*s,by],[bx,by+1.2*s],[bx-1.4*s,by]], '#5a1020');
     rainbowEdge(bowL, tt, 1, 2);
     rainbowEdge(bowR, tt, 1, 3);
+    /* small clasp at the bow, holding the cape at the neck */
+    poly([[bx,by-2.4*s],[bx+1.8*s,by-0.2*s],[bx,by+0.8*s],[bx-1.8*s,by-0.2*s]], '#1a1020');
+    rainbowEdge([[bx,by-2.4*s],[bx+1.8*s,by-0.2*s],[bx,by+0.8*s],[bx-1.8*s,by-0.2*s]], tt, 1, 5);
 
     /* small RAINBOW tic-tac eyes only — no mouth */
     if(!back){
@@ -23232,6 +23293,10 @@ window.__F65={
         ticTac(cx+dir*3.8*s, hcy,       3.0*s, 1.6*s, tt, 2);
       }
     }
+
+    /* glitch ghost last, so the wings never hide it — beside him, not a tail */
+    const gx=front?(cx-34*s):(cx-dir*34*s);
+    drawGhost(gx, cy-52*s, tt, s);
   }
 
   function floorSpot(x,y,rx,ry){
@@ -23246,10 +23311,9 @@ window.__F65={
       g.fillStyle=COLS[i%COLS.length];
       g.fillRect((i*97)%W, (i*53)%H, 1, 1);
     }
-    floorSpot(186, 208, 96, 14);
-    const s=sc||2.45;
-    /* a little left of centre so the cape has room to billow */
-    drawVoidV72(186, 200, t||0.8, 0, s);
+    floorSpot(200, 208, 110, 14);
+    const s=sc||2.15;
+    drawVoidV72(200, 200, t||0.8, 0, s);
     if(typeof txt==='function') txt('VOID', 200, 8, '#e0d0ff', 12, 'center');
   }
 
@@ -23269,8 +23333,40 @@ window.__F65={
     /* Void a bit left of the old 292 so the cape stays on screen */
     drawVoidV72(268, 196, t||0.8, 0, s);
     if(typeof txt==='function'){
-      txt('GALAMETY', 100, 8, '#60e060', 10, 'center');
-      txt('VOID', 268, 8, '#e0d0ff', 10, 'center');
+      txt('GALAMETY', 92, 8, '#60e060', 10, 'center');
+      txt('VOID', 288, 8, '#e0d0ff', 10, 'center');
+    }
+  }
+
+  function drawMeet(stage,t,sc){
+    const W=typeof VW==='number'?VW:400, H=typeof VH==='number'?VH:240;
+    t=t||0; stage=stage||0;
+    const grd=g.createLinearGradient(0,0,0,H);
+    grd.addColorStop(0,'#14101c');
+    grd.addColorStop(0.55,'#1a1428');
+    grd.addColorStop(1,'#0c0a12');
+    g.fillStyle=grd; g.fillRect(0,0,W,H);
+    for(let i=0;i<40;i++){
+      g.fillStyle=COLS[i%COLS.length];
+      g.fillRect((i*97)%W, (i*53)%H, 1, 1);
+    }
+    const together=stage>=3;
+    const feetY=152;
+    const sca=sc||1.85;
+    const gx=together?148:100;
+    const vx=together?268:308;
+    floorSpot(gx, feetY+10, 64, 11);
+    floorSpot(vx, feetY+10, 78, 11);
+    const grow=together?0:2; /* front together; face right toward Void when apart */
+    const vface=together?0:2; /* front together; face left toward Galamety when apart */
+    if(typeof sprite==='function'&&typeof IMG!=='undefined'&&IMG.gala){
+      sprite('gala', 0, grow, gx, feetY, sca);
+    }
+    drawVoidV72(vx, feetY, t, vface, sca);
+    if(typeof txt==='function'){
+      txt('GALAMETY', gx, 8, '#60e060', 10, 'center');
+      txt('VOID', vx, 8, '#e0d0ff', 10, 'center');
+      if(together) txt('A TEAM', 200, 28, '#ffe080', 10, 'center');
     }
   }
 
@@ -23278,7 +23374,8 @@ window.__F65={
   window.__VOID72={
     draw:drawVoidV72,
     drawCloseup:drawVoidCloseup,
-    drawBeside:drawBesideGalamety
+    drawBeside:drawBesideGalamety,
+    drawMeet:drawMeet
   };
 })();
 
@@ -26475,12 +26572,64 @@ window.__F65={
   window.__TF90={ start:startTrueFormAtEnd, ensureMC, alreadyWon };
 })();
 
+// ======================= v92: Void and Galamety meet at the end of Multiverse Chaos =======================
+// Alejandro: "Meet at the end of the Multiverse of chaos."
+// After the last machine in Light World (end of Multiverse Chaos), a short
+// scene: Void and Galamety stand face to face and team up as brothers.
+// They are a TEAM, not enemies. Void's exact line is kept:
+// "very, very interesting. Ill venge you, BROTHER"
+(function(){
+  const LINE='very, very interesting. Ill venge you, BROTHER';
+  const FLAG='brothers_meet';
+
+  function drawCard(stage){
+    const t=typeof T==='number'?T:0;
+    if(window.__VOID72&&typeof __VOID72.drawMeet==='function'){
+      __VOID72.drawMeet(stage, t, 1.85);
+    }
+  }
+
+  function playBrothersMeet(then){
+    if(typeof mcFlag==='function'&&mcFlag(FLAG)){ if(then) then(); return; }
+    if(typeof mcSet==='function') mcSet(FLAG, true);
+    if(typeof mcSave==='function') mcSave();
+    const line=(window.__G66&&__G66.LINE)||LINE;
+    if(typeof mcCut!=='function'){ if(then) then(); return; }
+    mcCut([
+      {draw:()=>drawCard(0), lines:[
+        '* The last machine in Multiverse Chaos goes quiet.',
+        '* Two figures stand in the light.'
+      ]},
+      {draw:()=>drawCard(1), lines:[
+        '* GALAMETY and VOID, face to face.',
+        '* They do not fight. They are brothers.'
+      ]},
+      {draw:()=>drawCard(2), lines:[
+        '* GALAMETY: Brother.',
+        '* VOID: '+line
+      ]},
+      {draw:()=>drawCard(3), lines:[
+        '* They stand together. They are a team.'
+      ]}
+    ], then||function(){});
+  }
+
+  if(typeof mcTBC10==='function'){
+    const _tbc=mcTBC10;
+    mcTBC10=function(){
+      playBrothersMeet(function(){ _tbc(); });
+    };
+  }
+
+  window.__MEET92={ play:playBrothersMeet, FLAG, LINE };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='01e78c04bf676b2b';
+const GAME_BUILD='c3d3352a63acb793';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
