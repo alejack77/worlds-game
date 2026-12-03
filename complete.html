@@ -27696,10 +27696,37 @@ window.GLUB_SFX=['data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjc
 
   /* ---------- GLUBBB ABOMINATION sprite: many little Glubbbs stuck together (4 frames, 128x128) ---------- */
   function makeNation(){ if(typeof IMG==='undefined'||!IMG.glubbb||IMG.glubbb_nation) return; const src=IMG.glubbb; if(!src.width) return;
-    const cv=document.createElement('canvas'); cv.width=768; cv.height=192; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
-    const spots=[[64,100,34],[34,104,28],[94,104,28],[48,78,28],[80,78,28],[64,56,30],[22,84,22],[106,84,22],[40,52,22],[88,52,22],[64,32,26],[52,16,18],[78,14,18],[18,110,18],[110,110,18]];
-    for(let f=0;f<4;f++) spots.forEach(([x,y,s],i)=>{ const fr=(f+i)%4, wob=Math.round(Math.sin((f+i)*1.6)*2);
-      const S2=s*3.4, X2=96+(x-64)*1.05, Y2=40+y*1.15; c.drawImage(src,fr*64,0,64,64,f*192+X2-S2/2+wob,Y2-S2*0.8+((i+f)%2),S2,S2); });
+    /* v102: the ABOMINATION / GLUBBB NATION is ONE giant creature whose whole body is built from ~110 small Glubbbs.
+       Groups: FEET (2 flat clusters), LEGS (2 chains), TAIL (tapering chain), BODY (big oval), HANDS (2 arms ending in 5-glubbb hands),
+       HEAD + NOSE (round head with a long pointy nose chain). Every little Glubbb wiggles; arms wave, feet step, tail swings. 4 frames of 256px. */
+    const F=256, cv=document.createElement('canvas'); cv.width=F*4; cv.height=F; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
+    const mkc=()=>{ const k=document.createElement('canvas'); k.width=F; k.height=F; const x=k.getContext('2d'); x.imageSmoothingEnabled=false; return [k,x]; };
+    let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+    const blob=(cx,cy,rx,ry,sz,out)=>{ const d=sz*0.5; let row=0; for(let y=-ry;y<=ry;y+=d*0.7,row++) for(let x=-rx+(row%2)*d/2;x<=rx;x+=d){ if((x/rx)**2+(y/ry)**2<=1.02) out.push([cx+x,cy+y,sz]); } };
+    const chain=(pts,n,s0,s1,out)=>{ for(let i=0;i<n;i++){ const u=n===1?0:i/(n-1), seg=u*(pts.length-1), k=Math.min(pts.length-2,Math.floor(seg)), v=seg-k; out.push([pts[k][0]+(pts[k+1][0]-pts[k][0])*v, pts[k][1]+(pts[k+1][1]-pts[k][1])*v, s0+(s1-s0)*u]); } };
+    const frames=[];
+    for(let f=0;f<4;f++){ const ph=f*Math.PI/2, sw=Math.sin(ph), cw=Math.cos(ph);
+      const G={tail:[],legs:[],feet:[],body:[],armL:[],armR:[],handL:[],handR:[],head:[],nose:[]};
+      /* TAIL: tapering chain that swings */ chain([[96,160],[62,178+sw*3],[34,170+sw*8],[18,146+sw*14]],11,34,16,G.tail);
+      /* LEGS: two chains going down (they step in turn) */ chain([[110,160],[108,186],[108+sw*4,206]],7,32,28,G.legs); chain([[148,160],[150,186],[150-sw*4,206]],7,32,28,G.legs);
+      /* FEET: flat clusters pointing forward (to the right) */ blob(114+sw*4,226,26,8,28,G.feet); blob(160-sw*4,226,26,8,28,G.feet);
+      /* BODY */ blob(130,128,44,38,36,G.body);
+      /* ARMS + HANDS */ const aL=[[92,108],[66,116+cw*4],[44,106+sw*14]], aR=[[168,108],[194,116-cw*4],[216,106-sw*14]];
+      chain(aL,7,28,24,G.armL); chain(aR,7,28,24,G.armR);
+      const hl=aL[2], hr=aR[2]; for(const [h,out,dir] of [[hl,G.handL,-1],[hr,G.handR,1]]){ out.push([h[0]+dir*4,h[1],24]); for(let k=0;k<4;k++){ const a=(-0.9+k*0.6)*dir+(dir<0?Math.PI:0)+(k%2?sw:-sw)*0.18; out.push([h[0]+dir*4+Math.cos(a)*17, h[1]+Math.sin(a)*17, 17]); } }
+      /* HEAD + NOSE */ blob(128,62,26,24,30,G.head); chain([[150,66],[176,70+sw*2],[212,74+sw*3]],10,26,13,G.nose);
+      const order=['tail','legs','feet','body','armL','armR','handL','handR','head','nose'];
+      const [tk,tc]=mkc(); let i=0;
+      for(const gname of order) for(const [x,y,sz] of G[gname]){ i++; const fr=(f+i)%4, wx=Math.sin(ph+i*1.7)*2.2, wy=Math.cos(ph*1+i*2.3)*1.8, S=sz*2.1;
+        tc.drawImage(src,fr*64,0,64,64,Math.round(x-S/2+wx),Math.round(y-S*0.6+wy),Math.round(S),Math.round(S)); }
+      /* readable silhouette: dark outline around the whole creature (works on iOS: only drawImage + source-in) */
+      const [ok,oc]=mkc(); oc.drawImage(tk,0,0); oc.globalCompositeOperation='source-in'; oc.fillStyle='#07250c'; oc.fillRect(0,0,F,F);
+      for(const [dx,dy] of [[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[2,2],[-2,2],[2,-2]]) c.drawImage(ok,f*F+dx,dy);
+      c.drawImage(tk,f*F,0);
+      /* two big cute eyes on the head (the Nation looks at you) */
+      const ex=f*F+128, ey=58+Math.round(cw*1); c.fillStyle='#000'; c.fillRect(ex-17,ey-8,14,16); c.fillRect(ex+3,ey-8,14,16); c.fillStyle='#fff'; c.fillRect(ex-15,ey-6,10,12); c.fillRect(ex+5,ey-6,10,12);
+      c.fillStyle='#101018'; c.fillRect(ex-12+Math.round(sw*1.5),ey-2,5,7); c.fillRect(ex+8+Math.round(sw*1.5),ey-2,5,7);
+      c.fillStyle='#000'; c.fillRect(ex-8,ey+14,18,2); }
     IMG.glubbb_nation=cv; }
 
   /* ---------- LEVEL GLUBBB roster: add the original green GLUBBB, the ABOMINATION, and fill to ~100 ---------- */
@@ -27707,8 +27734,8 @@ window.GLUB_SFX=['data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjc
   if(typeof g83Roster==='function'){ const _r=g83Roster;
     g83Roster=function(){ makeNation(); const list=_r.apply(this,arguments);
       list.push({id:'orig', name:'GLUBBB', im:'glubbb', fw:64,fh:64, lines:['I am glubbb. Me eat sun. Me pouerful','buai buai frendo'], hh:0.95});
-      list.push({id:'nation', name:'GLUBBB ABOMINATION', im:'glubbb_nation', fw:192,fh:192, lines:['GLUBBB ABOMINATION: we iz glubbb!! mani glubbb!!','GLUBBB ABOMINATION: me an me an me an me... we stik togevver. so warm','GLUBBB ABOMINATION: no be scaredd. we is frendos. ALL of us'], hh:1.9, nation:true, slow:0.55});
-      let k=0; while(list.length<100){ const n=k++; list.push({id:'clone'+n, name:'GLUBBB', im:'glubbb', fw:64,fh:64, lines:['GLUBBB: '+BABY[n%BABY.length]], hh:0.9}); }
+      list.push({id:'nation', name:'GLUBBB ABOMINATION', im:'glubbb_nation', fw:256,fh:256, lines:['GLUBBB ABOMINATION: we iz glubbb!! mani glubbb!!','GLUBBB ABOMINATION: me an me an me an me... we stik togevver. so warm','GLUBBB ABOMINATION: no be scaredd. we is frendos. ALL of us'], hh:2.3, nation:true, slow:0.55});
+      let k=0; while(list.length<200){ const n=k++; list.push({id:'clone'+n, name:'GLUBBB', im:'glubbb', fw:64,fh:64, lines:['GLUBBB: '+BABY[n%BABY.length]], hh:0.9}); }
       /* exactly 10 dangerous ones, spread out (they look like the others; tiny tell: a little darker) */
       const clones=list.filter(p=>/^clone/.test(p.id)); for(let i=0;i<10;i++){ const p=clones[Math.floor(i*clones.length/10)+3]||clones[i]; p.danger=true; }
       return list; }; }
@@ -27716,9 +27743,9 @@ window.GLUB_SFX=['data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjc
     g83Spots=function(){ const base=_s.apply(this,arguments).slice(0,24); const out=base.slice();
       out.push({x:8.5,y:21.5});   /* ABOMINATION gets its own corner */
       const far=(x,y)=>out.every(p=>Math.hypot(p.x-x,p.y-y)>1.3);
-      for(let y=3.5;y<=23.5;y+=1.6) for(let x=3.5;x<=23.5;x+=1.6){
+      for(let y=3.5;y<=62;y+=1.9) for(let x=3.5;x<=62;x+=1.9){
         if(x<9&&y<9) continue;                                   /* start corner stays clear */
-        if(x>19.5&&y<9) continue; if(x>20&&y>20) continue;        /* slides + key stay clear */
+        if(x>19.5&&y<9&&x<26) continue; if(x>20&&x<26&&y>20&&y<26) continue;        /* slides + key stay clear */
         if(far(x,y)) out.push({x,y}); }
       return out; }; }
   /* the ABOMINATION should be at the reserved spot (index 25 in roster = after orig) */
@@ -27934,6 +27961,11 @@ window.GLUB_SFX=['data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjc
   bldLight=function(S){ if(typeof g83Z==='function'&&g83Z()) return {fl:0.96, fogC:[36,74,40], fogK:0.03}; return _bl?_bl(S):null; };
   // ---- JUNGLE PATHS: dirt trail from the start to the slides and the key (cells stay walkable: 'r' is floor) ----
   function paint(){ const M=BR.M, S=MCS&&MCS.br; if(!M||!S) return; BR._jgM=M; if(BR.T&&!BR.T._jungle) jungleTex(BR.T);
+    /* the big open court east of the maze (pool water in the other levels) becomes open jungle clearing: same walkable cells */
+    for(let y=0;y<M.length;y++) for(let x=0;x<M[y].length;x++){ const ch=M[y][x]; if(ch==='~'||ch==='t') M[y][x]='.'; }
+    /* sparse tree trunks (1 tile, 4 tiles apart, so nothing can ever be walled in) */
+    const keep=[BR.slideLeave,BR.slideExplore,BR.levelKey].filter(Boolean);
+    for(let y=3;y<M.length-3;y+=4) for(let x=17;x<M[y].length-3;x+=4){ if(M[y][x]!=='.'||H(x,y,99)>0.38) continue; if(keep.some(k=>Math.hypot(k.x-x-0.5,k.y-y-0.5)<4)) continue; let ok=true; for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const c=M[y+dy]&&M[y+dy][x+dx]; if(c!=='.'&&c!=='r') ok=false; } if(ok) M[y][x]='p'; }
     const N=M.length, sx=Math.floor(S.x), sy=Math.floor(S.y), prev=new Int32Array(N*N).fill(-1), q=[sy*N+sx]; prev[sy*N+sx]=sy*N+sx;
     for(let h=0;h<q.length;h++){ const c=q[h], x=c%N, y=(c/N)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=N||ny>=N) continue; const k=ny*N+nx; if(prev[k]>=0) continue; const ch=M[ny][nx]; if(!brFloor(ch)) continue; prev[k]=c; q.push(k); } }
     const goals=[BR.slideLeave,BR.slideExplore,BR.levelKey].filter(Boolean); let n=0;
@@ -27949,7 +27981,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='73def0a85536c807';
+const GAME_BUILD='dddcc13d6b3a28ed';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
