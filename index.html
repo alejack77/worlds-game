@@ -20481,7 +20481,7 @@ window.__F65={
   function grRoom(){ return GR_ROOMS[GRS.room]; }
   function grRS(){ const k='r'+GRS.room; return GRS.rs[k]||(GRS.rs[k]={solved:false,seq:0,gone:{}}); }
   function grTile(tx,ty){
-    const m=grRoom().map; if(ty<0||ty>=15||tx<0||tx>=25) return '#'; return m[ty][tx];
+    const m=grRoom().map; if(ty<0||ty>=15) return '#'; if(tx<0||tx>=25) return (m[ty][tx<0?0:24]==='#'?'#':'.'); /* v99: open edges let you walk out */ return m[ty][tx];
   }
   function grSolid(tx,ty){
     const c=grTile(tx,ty), st=grRS();
@@ -27347,12 +27347,161 @@ let FOOT_AS='s07';
     if(!s07) return _md(); const k=IMG.knight; IMG.knight=IMG.mc_guy; try{ return _md(); } finally{ IMG.knight=k; } }; }
 window.__SUBJ98={get as(){ return FOOT_AS; }, set as(v){ FOOT_AS=v; }};
 
+/* v99 — THE GLITCH CORE is open (Alejandro: "make the glitch core... basically pushing outline as the
+   normal things but really really cool looking").
+   After ANTIOANE THE FIRST, the sealed door opens. Inside: the SAME shapes as the normal Glitch Realm
+   areas, but every wall edge has a PULSING glitchy rainbow outline, plus flicker, scanlines and a
+   colour-split shimmer. 4 rooms with encounters and a pad gate, ending at THE HEART OF THE GLITCH CORE,
+   where VOID'S ULTIMATE NIGHTMARE (NIGHTMARE) waits, with its own arena and music.
+   Room indices are appended (12+), so saves don't move. */
+(function(){
+  if(typeof window==='undefined'||!window.__GR67) return;
+  const GR=__GR67, R=GR.rooms;
+  const COLS=['#ff3040','#ff9020','#ffe040','#40e060','#40a0ff','#c060ff'];
+  const LINE='jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3';
+  const GRS=()=>GR.GRS, flag=k=>!!(GRS()&&GRS().flags&&GRS().flags[k]), set=(k,v)=>{ if(GRS()) GRS().flags[k]=(v===undefined?true:v); };
+  const core=R.find(r=>r&&/GLITCH CORE/i.test(r.name||'')); if(!core||R.some(r=>r&&r.core98)) return;
+  const CORE_I=R.indexOf(core), BASE=R.length, A=BASE, Bi=BASE+1, C=BASE+2, H=BASE+3;
+  const curMap=()=>R[GRS().room].map;
+  const T_=()=>typeof T==='number'?T:0;
+
+  /* ---- the look: same tiles, pulsing glitch rainbow outline on every wall edge ---- */
+  function wallAt(m,x,y){ if(y<0||y>=15||x<0||x>=25) return true; const c=m[y][x]; return c==='#'||c==='D'; }
+  function paintGlitch(c,X,Y,x,y,st){
+    const m=curMap(), t=T_();
+    const pulse=0.55+0.45*Math.sin(t*4+(x+y)*0.35);
+    if(c==='#'||c==='D'){
+      g.fillStyle='#050208'; g.fillRect(X,Y,16,16);
+      const ci=((x+y+Math.floor(t*8))%COLS.length+COLS.length)%COLS.length, col=COLS[ci];
+      const jit=(((x*7+y*13+Math.floor(t*20))%23)===0)?2:0, w=pulse>0.8?2:1;
+      g.fillStyle=col;
+      if(!wallAt(m,x,y-1)) g.fillRect(X+jit,Y,16,w);
+      if(!wallAt(m,x,y+1)) g.fillRect(X-jit,Y+16-w,16,w);
+      if(!wallAt(m,x-1,y)) g.fillRect(X,Y+jit,w,16);
+      if(!wallAt(m,x+1,y)) g.fillRect(X+16-w,Y-jit,w,16);
+      if(((x*5+y*3+Math.floor(t*6))%17)===0){ g.fillStyle=COLS[(ci+3)%6]; g.fillRect(X+6,Y+6,3,3); }
+      return;
+    }
+    if(c==='G'&&!st.solved){ g.fillStyle='#1a0820'; g.fillRect(X,Y,16,16); for(let k=0;k<4;k++){ g.fillStyle=COLS[(k+y+Math.floor(t*10))%6]; g.fillRect(X+1+k*4,Y,2,16); } return; }
+    if(/[1-3]/.test(c)){ const r=R[GRS().room], on=r.seq&&st.seq>r.seq.indexOf(+c);
+      g.fillStyle='#0c0814'; g.fillRect(X,Y,16,16); g.fillStyle=on?COLS[+c*2-1]:'#2a2036'; g.fillRect(X+2,Y+2,12,12);
+      g.fillStyle=COLS[(Math.floor(t*8)+x)%6]; g.fillRect(X+1,Y+1,14,1); g.fillRect(X+1,Y+14,14,1); txt(c,X+8,Y+4,on?'#fff':'#aaa',8,'center'); return; }
+    g.fillStyle=(x+y)%2?'#0a0812':'#0d0a16'; g.fillRect(X,Y,16,16);
+    if(((x*3+y*7+Math.floor(t*5))%29)===0){ g.fillStyle=COLS[(x+y)%6]; g.fillRect(X+((x*5)%12),Y+((y*3)%12),2,2); }
+  }
+  /* rainbow halo around things in the room (walkers, Observers, the boss) */
+  function halos(){ const r=R[GRS().room], st=GR.GRS.rs['r'+GRS().room]||{gone:{}}, t=T_();
+    (r.objs||[]).forEach((o,i)=>{ if(o.k==='walker'&&(o.dead||(st.gone&&st.gone[i]))) return; if(o.k!=='walker'&&o.k!=='obs'&&!o.halo) return;
+      const rr=(o.halo||12)+Math.sin(t*5+i)*1.5;
+      for(let k=0;k<20;k++){ const a=k/20*Math.PI*2+t*1.2; g.fillStyle=COLS[(k+Math.floor(t*8))%6]; g.fillRect(Math.round(o.x+Math.cos(a)*rr),Math.round(o.y-8+Math.sin(a)*rr*0.8),2,2); } });
+    /* rainbow outline around the knight too */
+    const kr=11+Math.sin(t*6);
+    for(let k=0;k<16;k++){ const a=k/16*Math.PI*2-t*1.5; g.fillStyle=COLS[(k+Math.floor(t*10))%6]; g.fillRect(Math.round(P.x+Math.cos(a)*kr),Math.round(P.y-10+Math.sin(a)*kr*1.1),1,1); } }
+
+  /* ---- copy the normal areas' shapes ---- */
+  function shape(src,o){ o=o||{}; const rows=(src&&src.map?src.map:[]).map(r=>r.split('').map(c=>c==='#'||c==='D'?'#':'.'));
+    while(rows.length<15) rows.push('#########################'.split(''));
+    for(let y=0;y<15;y++){ for(let x=0;x<25;x++){ if(y===0||y===14) rows[y][x]='#'; } if(y>=6&&y<=8){ for(const x of [0,1,2,22,23,24]) rows[y][x]='.'; } else { rows[y][0]='#'; rows[y][24]='#'; } }
+    for(let x=0;x<25;x++) rows[7][x]='.';   /* a guaranteed lane across, so nobody gets stuck */
+    if(o.put) for(const [x,y,c] of o.put) rows[y][x]=c;
+    if(o.gate) for(const y of [6,7,8]) rows[y][24]='G';
+    return rows.map(r=>r.join('')); }
+  const W=(x,y,en,x0,x1,sp)=>({k:'walker',x,y,x0,x1,sp:sp||28,en,trad:16});
+  const OBS=(x,y)=>({k:'obs',x,y});
+  const NOTE=(x,y,lines)=>({k:'note',x,y,trad:22,talk:()=>say(lines)});
+  const SIGN=(x,y,lines)=>({k:'sign',x,y,trad:22,talk:()=>say(lines)});
+  const SAVE=(x,y)=>({k:'save98',x,y,trad:22,halo:10,draw:(o)=>{ const t=T_(), yy=o.y-12+Math.round(Math.sin(t*3)*1.5);
+      g.fillStyle=COLS[Math.floor(t*6)%6]; g.fillRect(o.x-1,yy-6,2,12); g.fillRect(o.x-6,yy-1,12,2); g.fillStyle='#fff'; g.fillRect(o.x-1,yy-1,2,2); },
+    talk:()=>{ P.hp=P.max; if(GR.save) GR.save(); say(['* A star made of glitch light. It hums the same note over and over.','* (HP fully restored. Game saved.)']); }});
+
+  const ROOMS=[
+    {name:'CORE: SHATTERED FOREST', banner:true, core98:true, start:[24,124], w:CORE_I, e:Bi, paintTile:paintGlitch, paint:halos,
+      map:shape(R[2]), objs:[
+        SAVE(40,140),
+        W(160,150,'neonwraith',110,230), W(300,60,'staticbit',250,350),
+        OBS(360,30), OBS(80,40),
+        SIGN(200,124,['* The trees are the same shape as the Infected Forest...','* ...but every edge is burning with rainbow static.','* The DNA tracker can barely keep up.'])]},
+    {name:'CORE: FRACTURED CAVES', banner:true, core98:true, start:[24,124], w:A, e:C, seq:[2,1,3], paintTile:paintGlitch, paint:halos,
+      map:shape(R[3],{gate:true,put:[[6,7,'1'],[12,7,'2'],[18,7,'3']]}), objs:[
+        W(150,200,'myceling',90,200), W(300,200,'packeteel',240,360),
+        OBS(200,30),
+        NOTE(40,100,['* Scratched into the glitch rock:','* "TWO, then ONE, then THREE."','* (Step on the pads in that order to open the east gate.)'])]},
+    {name:'CORE: OBSERVER GALLERY', banner:true, core98:true, start:[24,124], w:Bi, e:H, paintTile:paintGlitch, paint:halos,
+      map:shape(R[6]), objs:[
+        OBS(60,40), OBS(140,30), OBS(220,40), OBS(300,30), OBS(370,50), OBS(100,200), OBS(330,210),
+        W(200,170,'chromadune',130,280), W(260,60,'zombieant',200,340),
+        NOTE(200,124,['* Dozens of Observers watch from the walls. None of them come closer.','* Their voices glitch together:','* '+LINE]),
+        SAVE(370,124)]},
+    {name:'THE HEART OF THE GLITCH CORE', banner:true, core98:true, start:[24,124], w:C, e:null, paintTile:paintGlitch, paint:halos,
+      eastMsg:()=>['* There is nothing past the heart. Only static.'],
+      map:shape({map:[
+        "#########################","#######...........#######","####.................####","###...................###","##.....................##",
+        "#.......................#","#.......................#","#.......................#","#.......................#","#.......................#",
+        "##.....................##","###...................###","####.................####","#######...........#######","#########################"]}),
+      objs:[
+        SAVE(48,124),
+        {k:'core98boss',x:280,y:120,trad:46,halo:30,
+          draw:(o)=>{ if(flag('core_nightmare')){ txt('THE CORE IS QUIET',o.x,o.y-20,COLS[Math.floor(T_()*6)%6],8,'center'); return; }
+            if(window.__NMOBS95&&__NMOBS95.drawNightmare) __NMOBS95.drawNightmare(o.x,o.y-28,T_(),0.42);
+            else { g.fillStyle='#000'; g.fillRect(o.x-16,o.y-40,32,32); } },
+          talk:()=>startCoreFight()}]}
+  ];
+  ROOMS.forEach(r=>R.push(r));
+
+  /* ---- the sealed door opens after ANTIOANE THE FIRST ---- */
+  core.e=function(){ return flag('antioane')?A:null; };
+  const _paint=core.paint;
+  core.paint=function(){ if(!flag('antioane')) return _paint&&_paint();
+    const t=T_(); g.fillStyle='#000'; g.fillRect(250,48,120,144);
+    for(let i=0;i<24;i++){ g.fillStyle=COLS[(i+Math.floor(t*10))%6]; g.fillRect(250,48+i*6,4,6); g.fillRect(366,48+i*6,4,6); g.fillRect(250+i*5,48,5,3); g.fillRect(250+i*5,189,5,3); }
+    g.fillStyle='#0a0414'; g.fillRect(262,60,96,120);
+    txt('THE',310,96,'#fff',10,'center'); txt('GLITCH',310,110,COLS[Math.floor(t*8)%6],10,'center'); txt('CORE',310,124,'#fff',12,'center');
+    txt('OPEN  >>>',310,150,Math.floor(t*3)%2?'#ffe14a':'#c8f',8,'center'); };
+  const sign=(core.objs||[]).find(o=>o.k==='sign');
+  if(sign){ const _t=sign.talk; sign.talk=function(){ if(!flag('antioane')) return _t(); say(['* The DNA tracker shrieks. The Core door has cracked open.','* Rainbow glitch light pours out of it.','* (Walk east to enter THE GLITCH CORE.)']); }; }
+
+  /* ---- the final fight ---- */
+  let FIGHT=false;
+  function startCoreFight(){
+    if(flag('core_nightmare')){ say(['* The heart of the Core is quiet now.','* Somewhere far away, VOID\'s signal is still moving.']); return; }
+    say(['* The static folds in on itself. A round, spiky portal opens.','* One Observer eye stares out of the center.','* VOID\'S ULTIMATE NIGHTMARE.'],()=>{
+      FIGHT=true; if(GRS()) GRS()._pendingWalker=undefined; P.hp=P.max;
+      if(window.__VOID69&&__VOID69.startFight) __VOID69.startFight(); else FIGHT=false; });
+  }
+  const _leave=typeof leaveBattle==='function'?leaveBattle:null;
+  if(_leave){ leaveBattle=function(){ const was=FIGHT&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt), k=B&&B.endKind;
+    const r=_leave.apply(this,arguments);
+    if(was){ FIGHT=false; state='gr'; if(k&&k!=='flee'){ set('core_nightmare',k); if(GR.save) GR.save();
+        say([k==='spare'?'* The portal shrinks to a single point of light and goes still.':'* The portal cracks into a thousand rainbow pieces.','* THE GLITCH CORE goes quiet.','* The DNA tracker beeps once: TRACKING: VOID... signal moving away.','* (You cleared THE GLITCH CORE!)']); } }
+    return r; }; }
+  /* losing in the Core: get straight back up in the heart and try again */
+  if(typeof step==='function'){ const _step=step;
+    step=function(dt){
+      if(FIGHT&&typeof state!=='undefined'&&state==='gameover'&&T>1&&pressed&&pressed.a&&GRS()){
+        FIGHT=false; P.hp=P.max; B=null; ENC=null; MENU=null; dialog=null; if(typeof MCS!=='undefined'&&MCS) MCS._nm72retry=false;
+        state='gr'; GR.enter(H); P.x=200; P.y=124; say(['* NIGHTMARE overwhelms you.','* The Core glitches you back together. (Try again!)']); return; }
+      if(GRS()&&GRS().room===CORE_I&&flag('antioane')&&core.map[7][20]==='#'){ for(const y of [6,7,8]){ core.map[y]=core.map[y].slice(0,18)+'.......'; } }
+      const r=_step.apply(this,arguments);
+      if(typeof state!=='undefined'&&state==='gr'&&GRS()&&R[GRS().room]&&R[GRS().room].core98&&!GRS().cut) coreFx();
+      return r; }; }
+  /* screen effects: scanlines, flicker bars, colour split */
+  function coreFx(){ const t=T_(), W_=typeof VW==='number'?VW:400, H_=typeof VH==='number'?VH:240;
+    g.fillStyle='rgba(0,0,0,0.13)'; for(let y=(Math.floor(t*40)%3);y<H_;y+=3) g.fillRect(0,y,W_,1);
+    if(Math.sin(t*13)+Math.sin(t*7.3)>1.35){ const y=((t*173)|0)%H_; g.fillStyle='rgba(255,40,80,0.12)'; g.fillRect(0,y,W_,6); g.fillStyle='rgba(40,200,255,0.12)'; g.fillRect(0,y+3,W_,6); }
+    try{ const cv=g.canvas; if(cv&&((t*20)|0)%5===0){ const sy=((t*97)|0)%(H_-20); g.globalAlpha=0.22; g.globalCompositeOperation='lighter';
+        g.drawImage(cv,0,sy*cv.height/H_,cv.width,16*cv.height/H_,3,sy,W_,16); g.drawImage(cv,0,sy*cv.height/H_,cv.width,16*cv.height/H_,-3,sy,W_,16);
+        g.globalCompositeOperation='source-over'; g.globalAlpha=1; } }catch(e){ g.globalCompositeOperation='source-over'; g.globalAlpha=1; }
+    const p=0.04+0.04*Math.sin(t*3); g.fillStyle=`rgba(192,96,255,${p})`; g.fillRect(0,0,W_,H_); }
+
+  window.__CORE98={rooms:ROOMS, A, H, CORE_I, start:startCoreFight, fighting:()=>FIGHT};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='006f2822f75c503f';
+const GAME_BUILD='b377b4fa65d6346f';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
