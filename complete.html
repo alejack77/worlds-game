@@ -28373,12 +28373,176 @@ window.__CL107={start:clay107Start,K:CLAY107};
   const done=[]; for(const n of W1){ const k='en_'+n+'_v106'; if(IMG[k]){ IMG['en_'+n+'_old']=IMG['en_'+n]; IMG['en_'+n]=IMG[k]; done.push(n); } }
   window.__EN106=done; })();
 
+// ======================= v107: READY SAVE (Alejandro: "a game that is finished until chapter 6") =======================
+// Open the game with ?loadsave=ch6 and it writes a save into FILE 2 ONLY (FILE 1 is never touched):
+// chapters 0-6 of the Multiverse of Chaos finished (every boss + mini-boss beaten, every puzzle solved, shards collected),
+// the secret ABOMINATION boss beaten, BOTH the ABOMINATION SKIN and the ABOMINATION TEETH unlocked, 100 HP. You start at chapter 7.
+function readySaveCh6(){ const S=mcNew(); S.diff='medium'; S.v=1;
+  const F=S.flags; ['mc_fixed','met_stranger','gala_escaped','got_stick','boss_claytron','boss_todust','boss_coldshark','boss_abomination','boss_abomb','boss_gameeater','boss_distking',
+    'mb_kilnkeeper','mb_kingsnapper','mb_bigpuff','mb_rattlebox','mb_clawmaster'].forEach(f=>F[f]=true);
+  F.todust_fate='spare'; F.abom_fate='spare'; F.abom_drop='skin'; F.ready_ch6=true;
+  for(let c=0;c<=6;c++){ const C=MC_CH[c]; if(!C) continue; C.rooms.forEach((room,r)=>{ const st={solved:true,blocks:[],seq:0,gone:{},pathDone:true,lev:{a:true,b:true,c:true}};
+      (room.map||[]).forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='B') st.blocks.push([x,y]); })); S.rs[c+'_'+r]=st; }); }
+  S.shards={pink:2,blue:1,mystery:1,black:1};
+  const R7=MC_CH[7]&&MC_CH[7].rooms[0], st=(R7&&R7.start)||[120,124];
+  S.ch=7; S.room=0; S.ex=st[0]; S.ey=st[1]; S.x=st[0]; S.y=st[1]; S.time=3600;
+  S.P={hp:100,max:100,lv:12,exp:900,kills:0,spares:20,gold:600,inv:['pie','pie','tea','dew'],keys:['mc_stick','mc_teeth','mc_skin']};
+  return S; }
+(function(){ try{ const q=new URLSearchParams(location.search); if(q.get('loadsave')!=='ch6') return;
+  const has=localStorage.getItem(MC_SAVE_KEY(1));
+  if(has&&!confirm('Put the CHAPTER 6 READY SAVE into FILE 2?\n(Your FILE 2 will be replaced. FILE 1 stays safe.)')) return;
+  mcWriteSlot(1,readySaveCh6()); unlockMC();
+  alert('FILE 2 is ready!\nChapters 1-6 finished, Abomination beaten, Skin + Teeth unlocked.\nOpen MULTIVERSE OF CHAOS and pick FILE 2.');
+  history.replaceState(null,'',location.pathname); }catch(e){} })();
+
+// ======================= v108: LEVEL GLUBBB COMBAT (Alejandro: "you have a gun to attack the killer Glubbbs") =======================
+// * In LEVEL GLUBBB you carry the GLUBBB BLASTER (it shoots little yellow light pellets; nothing gory, things go POOF into sparkles).
+//   iPad: the big red FIRE button above A.  Keyboard: G (or F) to fire.
+// * Killer Glubbbs (dark clones + CREEPY KILLER) take a couple of hits, then POOF.
+// * Shoot a NORMAL Glubbb and it turns EVIL (red eyes) - from then on it can catch you (same gore-free send-back to the start).
+// * GALAMETY / VOID / ABOMINATION GLUBBB are SUPER HARD with big HP bars:
+//     GALAMETY  - fires a rainbow TRIPLE SHOT of spinning stars
+//     VOID      - fires a TRIPLE GLITCH SHOT (jittering static blocks)
+//     ABOMINATION - fires RED BALLS in a QUADRUPLE SHOT and summons MINION GLUBBBS (styled after the Abomination's lab minions)
+// "hai am glubbbb", the 10 killers, the voice and the start-of-level send-back are all unchanged.
+(function(){ if(typeof g83List!=='function') return;
+  const BOSS={galag:{hp:40,name:'GALAMETY GLUBBB',col:'#40ff60',cd:2.0},voidg:{hp:40,name:'VOID GLUBBB',col:'#c060ff',cd:2.2},abomg:{hp:60,name:'ABOMINATION GLUBBB',col:'#ff3030',cd:2.6}};
+  const RB=['#ff3040','#ff9020','#ffe030','#40ff60','#30d0ff','#6060ff','#ff50e0'];
+  if(typeof KEYMAP==='object'){ KEYMAP.KeyG='fire'; }
+  const walk=(x,y)=>{ const c=(typeof brCell==='function')?brCell(x,y):'#'; return typeof brFloor==='function'?brFloor(c):c!=='#'; };
+  const G=()=>{ const S=MCS&&MCS.br; if(!S) return null; if(!S._gun||S._gunM!==BR.M){ S._gun={shots:[],fx:[],cool:0,flash:0,bossSeen:null,mn:0}; S._gunM=BR.M; } return S._gun; };
+  // ---------- tiny billboard images ----------
+  const A={}; function img(id,w,h,draw){ if(A[id]) return A[id]; const c=document.createElement('canvas'); c.width=w; c.height=h; const t=c.getContext('2d'); draw(t,w,h); return A[id]={w,h,d:t.getImageData(0,0,w,h).data}; }
+  const pellet=()=>img('pel',8,8,(t)=>{ t.fillStyle='#000'; t.fillRect(1,1,6,6); t.fillStyle='#ffd23a'; t.fillRect(2,2,4,4); t.fillStyle='#fff'; t.fillRect(3,3,2,2); });
+  const star=(f)=>img('star'+f,12,12,(t)=>{ const c1=RB[f%7], c2=RB[(f+3)%7]; t.fillStyle='#000'; t.fillRect(4,0,4,12); t.fillRect(0,4,12,4); t.fillRect(2,2,8,8);
+      t.fillStyle=c1; t.fillRect(5,1,2,10); t.fillRect(1,5,10,2); t.fillRect(3,3,6,6); t.fillStyle=c2; t.fillRect(4,4,4,4); t.fillStyle='#fff'; t.fillRect(5,5,2,2); });
+  const glitch=(f)=>img('gl'+f,12,12,(t)=>{ let s=f*7919+11; const r=()=>{ s=(s*16807)%2147483647; return s; }; t.fillStyle='#000'; t.fillRect(1,1,10,10);
+      for(let i=0;i<14;i++){ const x=r()%10+1, y=r()%10+1; t.fillStyle=['#fff','#ff30ff','#30ffff','#ff3040','#40ff60','#000'][r()%6]; t.fillRect(x,y,1+r()%3,1); } t.fillStyle='#ff30ff'; t.fillRect(0,0,12,1); t.fillStyle='#30ffff'; t.fillRect(0,11,12,1); });
+  const redball=(f)=>img('rb'+f,10,10,(t)=>{ t.fillStyle='#000'; t.beginPath(); t.arc(5,5,5,0,7); t.fill(); t.fillStyle=f%2?'#ff2020':'#d01010'; t.beginPath(); t.arc(5,5,4,0,7); t.fill(); t.fillStyle='#ff9090'; t.fillRect(3,3,2,2); });
+  const spark=(f)=>img('sp'+f,9,9,(t)=>{ t.fillStyle=RB[f%7]; t.fillRect(4,0,1,9); t.fillRect(0,4,9,1); t.fillStyle='#fff'; t.fillRect(3,3,3,3); });
+  // ---------- EVIL Glubbb (red eyes) + ABOMINATION MINION GLUBBB sheets, drawn from the plain green Glubbb ----------
+  function interiorDark(d,x,y){ const i=(y*64+x)*4; if(d[i+3]<200||d[i]+d[i+1]+d[i+2]>150) return false; for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+a, yy=y+b; if(xx<0||yy<0||xx>63||yy>63||d[(yy*64+xx)*4+3]<200) return false; } return true; }
+  function faceSpots(d){ const pts=[]; for(let y=0;y<64;y++) for(let x=0;x<64;x++) if(interiorDark(d,x,y)) pts.push([x,y]); if(!pts.length) return {eyes:[],mouth:[]};
+    const my=Math.max(...pts.map(p=>p[1])); const mouth=pts.filter(p=>p[1]>=my-5), eyes=pts.filter(p=>p[1]<my-5); return {eyes,mouth}; }
+  function sheet(id,draw){ if(IMG[id]) return; const src=IMG.glubbb; if(!src||!src.width) return; const cv=document.createElement('canvas'); cv.width=256; cv.height=64; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
+    for(let f=0;f<4;f++){ const k=document.createElement('canvas'); k.width=64; k.height=64; const x=k.getContext('2d'); x.drawImage(src,f*64,0,64,64,0,0,64,64); const id2=x.getImageData(0,0,64,64); draw(x,id2.data,f,k); c.drawImage(k,f*64,0); } IMG[id]=cv; }
+  function build(){
+    sheet('glubbb_evil',(x,d,f,k)=>{ const sp=faceSpots(d); x.globalCompositeOperation='source-atop'; x.globalAlpha=0.28; x.fillStyle='#600010'; x.fillRect(0,0,64,64); x.globalAlpha=1; x.globalCompositeOperation='source-over';
+      const ex=sp.eyes.length?sp.eyes:[[25,41],[31,40]]; const cx=ex.reduce((s,p)=>s+p[0],0)/ex.length, cy=ex.reduce((s,p)=>s+p[1],0)/ex.length;
+      for(const s of [-1,1]){ const X=Math.round(cx+s*3.5), Y=Math.round(cy); x.fillStyle='#000'; x.fillRect(X-2,Y-2,4,4); x.fillStyle='#ff1020'; x.fillRect(X-1,Y-1,2,2); x.fillStyle='#ff9090'; x.fillRect(X-1,Y-1,1,1); x.fillStyle='#000'; x.fillRect(X-2-(s<0?0:-1),Y-4+(s<0?0:0),3,1); } });
+    sheet('glubbb_minion',(x,d,f,k)=>{ const sp=faceSpots(d); x.globalCompositeOperation='source-atop'; x.globalAlpha=0.7; x.fillStyle='#4e6a58'; x.fillRect(0,0,64,64); x.globalAlpha=1; x.globalCompositeOperation='source-over';
+      const ex=sp.eyes.length?sp.eyes:[[25,41],[31,40]]; const cx=ex.reduce((s,p)=>s+p[0],0)/ex.length, cy=ex.reduce((s,p)=>s+p[1],0)/ex.length;
+      for(const s of [-1,1]){ const X=Math.round(cx+s*3.5), Y=Math.round(cy)-1; x.fillStyle='#000'; x.fillRect(X-2,Y-2,4,4); x.fillStyle='#ff2a2a'; x.fillRect(X-1,Y-1,2,2); }
+      const mx=Math.round(cx)-5, my2=Math.round(cy)+5; x.fillStyle='#000'; x.fillRect(mx,my2,11,4); x.fillStyle='#fff'; for(let i=0;i<5;i++){ x.fillRect(mx+1+i*2,my2+1,1,1); x.fillRect(mx+2+i*2,my2+2,1,1); }
+      x.fillStyle='#000'; x.fillRect(Math.round(cx)-7,Math.round(cy)-9,3,4); x.fillRect(Math.round(cx)+4,Math.round(cy)-9,3,4); x.fillStyle='#6f8f78'; x.fillRect(Math.round(cx)-6,Math.round(cy)-8,1,2); x.fillRect(Math.round(cx)+5,Math.round(cy)-8,1,2); });
+  }
+  // ---------- sounds ----------
+  function snd(k){ if(typeof AC==='undefined'||!AC) return; try{ const t=AC.currentTime, o=AC.createOscillator(), g1=AC.createGain(); o.connect(g1); g1.connect(AC.destination);
+    const set=(type,f0,f1,dur,vol)=>{ o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g1.gain.setValueAtTime(vol,t); g1.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.start(t); o.stop(t+dur+0.02); };
+    if(k==='pew') set('square',1100,320,0.09,0.04); else if(k==='hit') set('triangle',700,1200,0.07,0.05); else if(k==='poof') set('sine',900,1800,0.25,0.06);
+    else if(k==='evil') set('sawtooth',300,90,0.4,0.06); else if(k==='gala') set('triangle',600,1400,0.22,0.05); else if(k==='void') set('square',120,900,0.18,0.05);
+    else if(k==='abom') set('sawtooth',160,60,0.3,0.07); else if(k==='summon') set('sawtooth',90,240,0.45,0.06); }catch(e){} }
+  // ---------- helpers ----------
+  function los(ax,ay,bx,by){ const d=Math.hypot(bx-ax,by-ay), n=Math.ceil(d/0.2); for(let i=1;i<n;i++){ if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n)) return false; } return true; }
+  function gone(p){ p.gone=true; p.danger=false; p.x=p.hx=p.sx=-999; p.y=p.hy=p.sy=-999; p.bub=null; }
+  function poof(G2,x,y,n){ for(let i=0;i<(n||10);i++){ const a=Math.random()*6.28, s=0.5+Math.random()*1.4; G2.fx.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,dy:0.2+Math.random()*0.5,life:0.6+Math.random()*0.4,f:i}); } }
+  function hurtPlayer(S,why){ const nc=(typeof adminNcOn==='function'&&adminNcOn())||(S.noclip>0); if(nc||(S._g100grace||0)>0) return;
+    S._g100grace=3.5; for(const q of g83List()){ if(q.gone) continue; q.hx=q.x=q.sx; q.hy=q.y=q.sy; q.pause=1; } const G2=G(); if(G2) G2.shots=G2.shots.filter(s=>s.own==='p');
+    try{ __GLUB100.squeak(); }catch(e){}
+    if(typeof poiKick==='function') poiKick(['* '+why+': hai am glubbbbbbbbb','* That one was NOT friendly.','* You are back at the start of LEVEL GLUBBB. (Your items are still with you.)']);
+    S._g100caught=(S._g100caught||0)+1; }
+  function bossOf(p){ return BOSS[p.id]; }
+  function setup(p){ if(p._g107) return; p._g107=1; const b=bossOf(p); if(b){ p.hp=p.max=b.hp; p.boss=true; p.acd=1.5+Math.random(); } else if(p.danger){ p.hp=p.id==='knife'?3:2; } }
+  // ---------- fire ----------
+  function fire(){ const S=MCS.br, G2=G(); if(!G2||G2.cool>0) return; G2.cool=0.26; G2.flash=0.09; const a=S.a;
+    G2.shots.push({own:'p',x:S.x+Math.cos(a)*0.25,y:S.y+Math.sin(a)*0.25,vx:Math.cos(a)*9,vy:Math.sin(a)*9,life:1.4,k:'pel'}); snd('pew'); }
+  function enemyFire(p,S,G2){ const b=bossOf(p), base=Math.atan2(S.y-p.y,S.x-p.x);
+    if(p.id==='galag'){ for(const o of [-0.26,0,0.26]) G2.shots.push({own:'e',who:'GALAMETY GLUBBB',x:p.x,y:p.y,vx:Math.cos(base+o)*3.7,vy:Math.sin(base+o)*3.7,life:4,k:'star',f:0}); snd('gala'); }
+    else if(p.id==='voidg'){ for(const o of [-0.22,0,0.22]) G2.shots.push({own:'e',who:'VOID GLUBBB',x:p.x,y:p.y,vx:Math.cos(base+o)*4.1,vy:Math.sin(base+o)*4.1,life:4,k:'glitch',f:0,ph:Math.random()*6}); snd('void'); }
+    else if(p.id==='abomg'){ for(const o of [-0.42,-0.14,0.14,0.42]) G2.shots.push({own:'e',who:'ABOMINATION GLUBBB',x:p.x,y:p.y,vx:Math.cos(base+o)*3.5,vy:Math.sin(base+o)*3.5,life:4,k:'red',f:0}); snd('abom'); }
+    p.bub={s:p.id==='galag'?'triple shot!! glubbb':p.id==='voidg'?'gl1tch gl1tch glubbb':'red ballz. glubbb',t:1.2}; }
+  function summon(p,S,G2){ const L=g83List(); const alive=L.filter(q=>q.minion&&!q.gone).length; if(alive>=4) return false; let made=0;
+    for(let i=0;i<2&&alive+made<4;i++){ const a=Math.random()*6.28, x=p.x+Math.cos(a)*0.9, y=p.y+Math.sin(a)*0.9; if(!walk(x,y)) continue;
+      L.push({id:'minion'+(G2.mn++),name:'MINION GLUBBB',im:'glubbb_minion',fw:64,fh:64,danger:true,minion:true,hp:2,_g107:1,hh:0.62,lines:['MINION GLUBBB: grrr glubbb. me serv da big one'],x,y,hx:x,hy:y,sx:x,sy:y,f:0,g:0.5,cool:99,bub:{s:'grrr glubbb',t:1.2}}); made++; poof(G2,x,y,6); }
+    if(made){ snd('summon'); if(typeof mcToast==='function') mcToast('* The ABOMINATION GLUBBB spits out '+(made>1?made+' MINION GLUBBBS!':'a MINION GLUBBB!')+' Shoot them!',1.8); } return made>0; }
+  function hitGlubbb(p,S,G2){ window.__G107last=p.id; setup(p); snd('hit'); p.g=0.6; poof(G2,p.x,p.y,3);
+    if(!p.danger&&!p.boss){ // a NORMAL Glubbb: it turns EVIL
+      p.danger=true; p.evil=true; p.hp=2; p._g107=1; if(p.im==='glubbb') { p.im='glubbb_evil'; p.fw=64; p.fh=64; delete p.row; }
+      p.bub={s:'u shot me!! now me EVIL. glubbb',t:2.4}; p.lines=[(p.name||'GLUBBB')+': u shot me. now me EVIL. hai am glubbbb']; p.pause=0.6; snd('evil');
+      if(typeof mcToast==='function') mcToast('* Uh oh. You shot a NICE Glubbb. Now it is EVIL - and it can catch you!',2.2); return; }
+    p.hp=(p.hp||1)-1; p.wake=true;
+    if(p.hp<=0){ poof(G2,p.x,p.y,p.boss?40:14); snd('poof');
+      const msg=p.boss?'* POOF! '+p.name+' popped into a big cloud of sparkles!':p.minion?'* POOF! A MINION GLUBBB popped.':'* POOF! The killer Glubbb popped into sparkles.';
+      if(p.boss){ MCS.flags=MCS.flags||{}; MCS.flags['g107_'+p.id]=true; if(typeof fanfareSmall==='function') fanfareSmall(); }
+      gone(p); if(typeof mcToast==='function') mcToast(msg,2); } }
+  // ---------- tick ----------
+  const _t=g83Tick; g83Tick=function(dt){ _t.apply(this,arguments); if(!g83Z()) return; const S=MCS&&MCS.br, G2=G(); if(!S||!G2) return; build();
+    const L=g83List(); for(const p of L) setup(p);
+    if(!(MCS.flags&&MCS.flags.g107gun)&&!dialog&&!MENU&&!MCS.cut){ MCS.flags.g107gun=true; say(['* You found the GLUBBB BLASTER! A little toy gun that shoots yellow light pellets.','* '+(typeof IS_TOUCH!=='undefined'&&IS_TOUCH?'Tap the red FIRE button':'Press G')+' to shoot the KILLER Glubbbs. They go POOF into sparkles.','* But careful: if you shoot a NICE Glubbb, it turns EVIL... and then it can catch you.','* GALAMETY, VOID and ABOMINATION GLUBBB are SUPER HARD. Dodge their shots!']); return; }
+    G2.cool=Math.max(0,G2.cool-dt); G2.flash=Math.max(0,G2.flash-dt);
+    const busy=dialog||MENU||MCS.cut||S.slideAnim;
+    if(!busy&&pressed.fire) fire();
+    if(busy) return;
+    // bosses: attack when you are close and they can see you
+    G2.bossSeen=null; let bd=1e9;
+    for(const p of L){ if(!p.boss||p.gone) continue; const d=Math.hypot(S.x-p.x,S.y-p.y); if(d<9&&(d<bd)&&(p.wake||los(p.x,p.y,S.x,S.y))){ bd=d; G2.bossSeen=p; }
+      if(d<8.5&&(S._g100grace||0)<=0){ p.acd-=dt; if(p.acd<=0&&los(p.x,p.y,S.x,S.y)){ p.acd=bossOf(p).cd*(0.85+Math.random()*0.3); p.wake=true; enemyFire(p,S,G2); }
+        if(p.id==='abomg'){ p.scd=(p.scd==null?3:p.scd)-dt; if(p.scd<=0){ p.scd=7; summon(p,S,G2); } } } }
+    // shots
+    for(const s of G2.shots){ s.life-=dt; s.f=(s.f||0)+dt;
+      const n=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*Math.min(dt,0.1)/0.12)), h=Math.min(dt,0.1)/n; let hit=false;
+      for(let k2=0;k2<n&&!hit&&s.life>0;k2++){
+      let nx=s.x+s.vx*h, ny=s.y+s.vy*h; if(s.k==='glitch'){ const k=Math.sin(s.f*22+s.ph)*0.6*h*6; nx+=-s.vy/4.1*k*0.25; ny+=s.vx/4.1*k*0.25; }
+      if(!walk(nx,ny)){ s.life=0; poof(G2,s.x,s.y,3); break; } s.x=nx; s.y=ny;
+      if(s.own==='p'){ for(const p of L){ if(p.gone||(p.sneak&&!p.popped)) continue; const r=p.nation?0.9:p.boss?0.5:0.38; if(Math.hypot(p.x-s.x,p.y-s.y)<r){ s.life=0; hit=true; hitGlubbb(p,S,G2); break; } } }
+      else if(Math.hypot(S.x-s.x,S.y-s.y)<0.3){ s.life=0; hurtPlayer(S,s.who); return; } } }
+    G2.shots=G2.shots.filter(s=>s.life>0);
+    for(const e of G2.fx){ e.life-=dt; e.x+=e.vx*dt; e.y+=e.vy*dt; e.dy+=dt*0.4; } G2.fx=G2.fx.filter(e=>e.life>0); };
+  // ---------- draw shots + sparkles in the 3D view ----------
+  const _d=g83Draw; g83Draw=function(){ _d.apply(this,arguments); if(!g83Z()) return; const S=MCS&&MCS.br, G2=G(); if(!S||!G2||MCS.cut) return; const t=typeof T==='number'?T:0;
+    const all=G2.shots.map(s=>[s,(s.x-S.x)**2+(s.y-S.y)**2]).concat(G2.fx.map(e=>[e,(e.x-S.x)**2+(e.y-S.y)**2])).sort((a,b)=>b[1]-a[1]);
+    for(const [o] of all){ if(o.k==='pel') p37Blit(pellet(),o.x,o.y,0.07,{dy:0.42,bright:true});
+      else if(o.k==='star') p37Blit(star(Math.floor(t*12)%7),o.x,o.y,0.3,{dy:0.35,bright:true});
+      else if(o.k==='glitch') p37Blit(glitch(Math.floor(t*15)%6),o.x,o.y,0.3,{dy:0.35+Math.sin(t*30)*0.03,bright:true});
+      else if(o.k==='red') p37Blit(redball(Math.floor(t*8)%2),o.x,o.y,0.28,{dy:0.35,bright:true});
+      else p37Blit(spark(o.f+Math.floor(t*10)),o.x,o.y,0.09,{dy:o.dy,bright:true}); } };
+  // ---------- HUD: blaster, crosshair, boss HP bar, FIRE button ----------
+  function pad(){ let el=document.querySelector('#pad .b[data-k="fire"]'); const padEl=document.getElementById('pad'); if(!padEl) return null;
+    if(!el){ el=document.createElement('div'); el.className='b'; el.dataset.k='fire'; el.textContent='FIRE'; el.style.cssText='display:none;background:rgba(170,20,20,.6);border-color:rgba(255,200,120,.85);color:#fff;font-size:15px;letter-spacing:1px';
+      el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} el.classList.add('on'); press('fire'); });
+      const up=()=>{ el.classList.remove('on'); release('fire'); }; el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); el.addEventListener('lostpointercapture',up); padEl.appendChild(el); }
+    return el; }
+  window.__G107pad=pad;
+  // hide FIRE everywhere outside Level Glubbb (brDraw stops running when you leave, so check on a timer too)
+  setInterval(()=>{ try{ const el=document.querySelector('#pad .b[data-k="fire"]'); if(!el||el.style.display==='none') return; const S=typeof MCS!=='undefined'&&MCS&&MCS.br;
+    if(!(state==='mc'&&S&&g83Z()&&!MCS.cut&&!dialog&&!MENU)) el.style.display='none'; }catch(e){} },200);
+  function padTick(show){ if(typeof IS_TOUCH==='undefined'||!IS_TOUCH) return; const el=pad(); if(!el) return; if(!show){ if(el.style.display!=='none') el.style.display='none'; return; }
+    const a=document.querySelector('#pad .b[data-k="a"]'); if(a){ const w=parseFloat(a.style.width)||70, l=parseFloat(a.style.left)||0, tp=parseFloat(a.style.top)||0; el.style.width=w+'px'; el.style.height=w+'px'; el.style.left=l+'px'; el.style.top=Math.max(4,tp-w-14)+'px'; }
+    el.style.display='flex'; }
+  if(typeof brDraw==='function'){ const _bd=brDraw; brDraw=function(){ const r=_bd.apply(this,arguments); const S=MCS&&MCS.br; const on=!!(S&&g83Z()&&MCS.flags&&MCS.flags.g107gun);
+      padTick(on&&!MCS.cut&&!dialog&&!MENU&&!S.slideAnim); if(!on||MCS.cut||S.slideAnim) return r; const G2=G(); if(!G2) return r; const t=typeof T==='number'?T:0;
+      // crosshair
+      g.fillStyle='rgba(255,230,80,.85)'; g.fillRect(VW/2-6,VH/2-1,4,2); g.fillRect(VW/2+2,VH/2-1,4,2); g.fillRect(VW/2-1,VH/2-6,2,4); g.fillRect(VW/2-1,VH/2+2,2,4);
+      // the blaster (chunky toy gun, bottom-centre-right)
+      const kick=G2.flash>0?5:0, bx=VW/2+40, by=VH-42+kick+Math.sin((S.bob||0))*1.5;
+      g.fillStyle='#000'; g.fillRect(bx-2,by-2,40,20); g.fillRect(bx+6,by+14,14,30); g.fillRect(bx-10,by+2,12,10);
+      g.fillStyle='#3a8a3a'; g.fillRect(bx,by,36,16); g.fillStyle='#5cc85c'; g.fillRect(bx,by,36,4); g.fillStyle='#ffd23a'; g.fillRect(bx-8,by+4,10,6); g.fillStyle='#fff3a0'; g.fillRect(bx-8,by+4,10,2);
+      g.fillStyle='#7a4a20'; g.fillRect(bx+8,by+16,10,26); g.fillStyle='#9a6a34'; g.fillRect(bx+8,by+16,3,26); g.fillStyle='#e02030'; g.fillRect(bx+24,by+5,6,6);
+      if(G2.flash>0){ g.fillStyle='#fff8a0'; g.fillRect(bx-20,by,12,14); g.fillStyle='#ffd23a'; g.fillRect(bx-26,by+3,8,8); g.fillRect(bx-16,by-5,4,24); }
+      // boss bar
+      const p=G2.bossSeen; if(p&&!p.gone){ const b=bossOf(p), w=180, x=VW/2-w/2, y=20; g.fillStyle='rgba(0,0,0,.75)'; g.fillRect(x-4,y-12,w+8,24); txt(b.name,VW/2,y-10,b.col,8,'center');
+        g.fillStyle='#300'; g.fillRect(x,y,w,7); g.fillStyle=b.col; g.fillRect(x,y,Math.round(w*p.hp/p.max),7); g.strokeStyle='#fff'; g.lineWidth=1; g.strokeRect(x+0.5,y+0.5,w-1,6); }
+      if(typeof IS_TOUCH==='undefined'||!IS_TOUCH) txt('G: FIRE',VW-6,VH-12,'#ffd23a',8,'right');
+      return r; }; }
+  window.__G107={fire,boss:BOSS,build,summon:()=>{ const p=g83List().find(q=>q.id==='abomg'); if(p) summon(p,MCS.br,G()); },G};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='9ca474c1b1a7699c';
+const GAME_BUILD='c7557952044e0d6a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
