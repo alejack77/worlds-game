@@ -5865,6 +5865,7 @@ labFinish=function(){ MCS.lab=null; LABRT=null; labAudioStop(); brStart(); };
 // HUD: REC dot, timestamp, CAM labels that switch per area, scanlines, grain, VHS tint. Death = SIGNAL LOST -> tape rewinds to checkpoint.
 // When the tape ends we cut back to The One at the cam computer. MCS.foot is saved with the game (old saves: auto-created if mid-lab).
 const FOOT_SUBJ='SUBJECT 07';
+function footName(){ return (typeof MCS!=='undefined'&&MCS&&MCS.foot&&MCS.foot.as==='s07')?'SUBJECT 07':'THE ONE'; }
 function footNew(){ return {ret:{room:2,x:56,y:60},hp:(typeof P!=='undefined'&&P.hp)||1,t:0,cam:'',sw:0,lost:null}; }
 function footOn(){ return !!(typeof MCS!=='undefined'&&MCS&&MCS.foot); }
 function footStart(){ MCS.foot=footNew(); MCS.foot.hp=P.hp; mcSet('got_roomkey',false); if(typeof rkPick==='function') rkPick(true);
@@ -5872,7 +5873,7 @@ function footStart(){ MCS.foot=footNew(); MCS.foot.hp=P.hp; mcSet('got_roomkey',
   mcCut([{draw:()=>footIntroDraw(),lines:['* CAM 01 - RECORDING... THE ONE ENTERS.','* (This is the old security tape. In this video, you play as THE ONE.)','* (The ROOM KEY is somewhere in the sea. Find it, then go to the bunker hatch.)','* (Or tap LEAVE / walk into the EXIT door to stop the tape at any time.)']}]); }
 function footIntroDraw(){ g.fillStyle='#050807'; g.fillRect(0,0,VW,VH); labStatic(0.18+0.08*Math.random());
   g.fillStyle='rgba(0,0,0,.65)'; g.fillRect(40,52,320,74); g.strokeStyle='#9f9'; g.lineWidth=1; g.strokeRect(40.5,52.5,319,73);
-  txt('CAM 01 - RECORDING...',200,62,'#cfc',14,'center'); txt('THE ONE ENTERS',200,86,'#fff',14,'center'); txt('TAPE #13  -  DEEP SEA LAB',200,108,'#7a7',8,'center'); }
+  txt('CAM 01 - RECORDING...',200,62,'#cfc',14,'center'); txt(footName()+' ENTERS',200,86,'#fff',14,'center'); txt('TAPE #13  -  DEEP SEA LAB',200,108,'#7a7',8,'center'); }
 function footCamLabel(){ if(MCS.br) return MCS.br.x>=15.5?['CAM 13','POOLROOMS']:['CAM 12','LEVEL 0 - ???'];
   if(MCS.lab){ const L=MCS.lab; if(L.boss||L.fighting||(typeof labMid==='function'?labMid(L.x,L.y):(Math.abs(L.x-13.5)<3.6&&Math.abs(L.y-13.5)<3.6))) return ['CAM 09','MIDDLE ROOM']; const w=L.x<13.5, n=L.y<13.5;
     return n?(w?['CAM 06','NORTH-WEST WING']:['CAM 07','NORTH-EAST WING']):(w?['CAM 05','ENTRANCE WING']:['CAM 08','SOUTH-EAST WING']); }
@@ -5888,7 +5889,7 @@ function footHUD(){ const F=MCS.foot; if(!F) return; const [cam,area]=footCamLab
   g.fillStyle='rgba(220,255,220,0.7)'; for(const [x,y,a,b] of [[4,16,1,1],[VW-4,16,-1,1],[4,VH-4,1,-1],[VW-4,VH-4,-1,-1]]){ g.fillRect(Math.min(x,x+12*a),y,12,1); g.fillRect(x,Math.min(y,y+12*b),1,12); }
   // REC + subject + date/time on the LEFT (must not cover the minimap on iPad). CAM name stays top-right.
   g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(8,18,128,36); g.fillRect(VW-150,18,142,14);
-  if(Math.floor(T*1.6)%2===0){ g.fillStyle='#f22'; g.beginPath(); g.arc(16,25,4,0,7); g.fill(); } txt('REC',24,20,'#fff',10); txt('THE ONE',13,31,'#cfc',7);
+  if(Math.floor(T*1.6)%2===0){ g.fillStyle='#f22'; g.beginPath(); g.arc(16,25,4,0,7); g.fill(); } txt('REC',24,20,'#fff',10); txt(footName(),13,31,'#cfc',7);
   txt(footClock(F.t),13,41,'#cfc',7);
   txt(cam+' - '+area,VW-12,20,'#fff',8,'right'); }
 function footLostDraw(k){ g.fillStyle='#000'; g.fillRect(0,0,VW,VH); labStatic(0.55+0.2*Math.random()); g.fillStyle='rgba(0,0,30,.55)'; g.fillRect(0,92,VW,58);
@@ -27230,12 +27231,146 @@ window.__F65={
   };
 })();
 
+// ======================= v98: DEEPER CHAPTERS (Alejandro: "Each of the Multiverse chaos chapters a lot like Deltarun long") =======================
+// Each chapter gets a long new stretch before its boss: a town / story hub, a side house, switch and tile-path puzzles,
+// encounter rooms, a MINI-BOSS, save stars and a story scene. New rooms are APPENDED to MC_CH[n].rooms, so old room
+// indices (and FILE 1 saves inside them) never move. Beaten bosses and every old flag keep working.
+// Shared helpers live here; chapter content is added one chapter at a time.
+const D98={};
+// ---- 25x15 room builder: walls, open W/E mid rows, optional N/S holes at cols 11-13 ----
+D98.room=function(wall,o){ o=o||{}; const rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14) c=wall; else if(x===0) c=(o.w!==false&&y>=6&&y<=8)?'.':wall; else if(x===24) c=(o.e!==false&&y>=6&&y<=8)?(o.gateE?'G':'.'):wall;
+      else if((x*7+y*3)%13===0) c=',';
+      if(o.n&&y===0&&x>=11&&x<=13) c='.'; if(o.s&&y===14&&x>=11&&x<=13) c='.';
+      r+=c; } rows.push(r); }
+  if(o.put) for(const [x,y,c] of o.put){ const a=rows[y].split(''); a[x]=c; rows[y]=a.join(''); }
+  return rows; };
+D98.put=function(rows,list){ for(const [x,y,c] of list){ const a=rows[y].split(''); a[x]=c; rows[y]=a.join(''); } return rows; };
+// ---- SAVE STAR: heals and saves ----
+D98.save=function(x,y,lines){ return {k:'npc',x,y,solid:0,trad:24,d98save:true,draw:(o,X,Y)=>{ const yy=Y-10+Math.round(Math.sin(T*3)*1.5), p=0.5+0.5*Math.sin(T*5);
+    g.fillStyle=`rgba(255,240,120,${0.18+0.15*p})`; g.fillRect(X-7,yy-7,15,15);
+    const S=["0000100000","0000100000","0001110000","1111111111","0111111110","0011111100","0011011100","0110001110","0100000010"];
+    for(let r=0;r<S.length;r++) for(let c=0;c<10;c++) if(S[r][c]==='1'){ g.fillStyle=(r+c)%3?'#ffe14a':'#fff6b0'; g.fillRect(X-5+c,yy-4+r,1,1); } },
+  talk:()=>{ P.hp=P.max; mcSave(); if(typeof SFX!=='undefined'&&SFX.ok) SFX.ok(); say((lines||['* The glowing star hums.']).concat(['* (HP fully restored. Game saved.)'])); }}; };
+// ---- LEVER: talk to flip it. Room tick checks all levers. ----
+D98.lever=function(x,y,id,links){ return {k:'npc',x,y,solid:8,trad:22,lever:id,links:links||[id],draw:(o,X,Y)=>{ const st=mcRS(), on=!!(st.lev&&st.lev[id]);
+    g.fillStyle='#000'; g.fillRect(X-7,Y-6,14,7); g.fillStyle='#5a5a6a'; g.fillRect(X-6,Y-5,12,5); g.fillStyle=on?'#60e060':'#e04848'; g.fillRect(X-2,Y-4,4,3);
+    g.fillStyle='#000'; const tx=on?X+5:X-5; for(let k=0;k<10;k++){ const u=k/9; g.fillRect(Math.round(X+(tx-X)*u)-1,Math.round(Y-4-u*10)-1,3,3); }
+    g.fillStyle='#c8c8d8'; for(let k=0;k<10;k++){ const u=k/9; g.fillRect(Math.round(X+(tx-X)*u),Math.round(Y-4-u*10),1,1); }
+    g.fillStyle=on?'#a0ffa0':'#ff8080'; g.fillRect(tx-2,Y-16,4,4); },
+  talk:(o)=>{ const st=mcRS(); if(st.solved){ say(['* The lever is stuck. The gate is already open.']); return; } st.lev=st.lev||{};
+    for(const l of o.links) st.lev[l]=!st.lev[l]; beep(st.lev[id]?660:330,0.07,'square',0.05); } }; };
+D98.leverTick=function(ids,msg){ return function(){ const st=mcRS(); if(st.solved) return; const L=st.lev||{}; if(ids.every(i=>L[i])){ st.solved=true; MC_RC=null; fanfareSmall(); mcToast(msg||'* Click! The gate opens.'); mcSave(); } }; };
+// ---- TILE PATH: only the marked tiles are safe in the zone; a wrong step sends you back to the start ----
+D98.path=function(cells,zone,start,o){ o=o||{}; const key=new Set(cells.map(c=>c[0]+','+c[1]));
+  const obj={k:'deco',x:0,y:-999,draw:()=>{ const st=mcRS();
+    for(let ty=zone[1];ty<=zone[3];ty++) for(let tx=zone[0];tx<=zone[2];tx++){ const X=tx*16,Y=ty*16, safe=key.has(tx+','+ty);
+      if(safe){ g.fillStyle=o.safe||'#d8b07a'; g.fillRect(X,Y,16,16); g.fillStyle=o.mark||'#7a4a2a'; const f=(tx+ty)%2; g.fillRect(X+4+f*4,Y+3,3,4); g.fillRect(X+5+f*4,Y+9,3,4); }
+      else if(!st.pathDone){ g.fillStyle=o.soft||'#6a3e20'; g.fillRect(X,Y,16,16); g.fillStyle=o.soft2||'#5a3218'; g.fillRect(X+((tx*5+ty*3)%10),Y+((tx*3+ty*7)%10),5,3); if(((T*2+tx+ty)|0)%9===0){ g.fillStyle='#00000040'; g.fillRect(X+5,Y+5,6,6); } }
+      else { g.fillStyle=o.hard||'#a87a4a'; g.fillRect(X,Y,16,16); } } }};
+  const tick=function(){ const st=mcRS(); if(st.pathDone) return; const tx=Math.floor(P.x/16), ty=Math.floor((P.y-3)/16);
+    if(tx>zone[2]){ st.pathDone=true; MC_RC=null; fanfareSmall(); mcToast(o.doneMsg||'* You made it across! The ground hardens.'); mcSave(); return; }
+    if(tx>=zone[0]&&tx<=zone[2]&&ty>=zone[1]&&ty<=zone[3]&&!key.has(tx+','+ty)){ P.x=start[0]; P.y=start[1]; beep(140,0.2,'square',0.06); mcToast(o.failMsg||'* SQUELCH! The soft clay spits you back out.',1.8); } };
+  return {obj,tick}; };
+// ---- MINI-BOSS object: stands in the way; gate G in the room opens when its flag is set ----
+D98.miniObj=function(x,y,cfgKey,introLines){ return {k:'boss',x,y,cfg:cfgKey,solid:16,rad:34,hide:()=>mcFlag(MC_BOSS[cfgKey].mcBoss),
+  touch:(o)=>{ say(introLines,()=>mcFight(MC_BOSS[cfgKey],o)); P.x-=24; }}; };
+D98.miniEnter=function(flag){ return function(){ if(mcFlag(flag)){ const st=mcRS(); if(!st.solved){ st.solved=true; MC_RC=null; } } }; };
+D98.once=function(flag,fn){ return function(){ if(!mcFlag(flag)){ mcSet(flag); fn(); } }; };
+D98.link=function(ch,after,before){ const c=MC_CH[ch], base=c.rooms.length; c.d98=base; c.rooms[after].e=base; return base; };
+D98.chain=function(ch,after,before,rooms){ const c=MC_CH[ch], base=D98.link(ch,after,before); rooms.forEach(r=>c.rooms.push(r)); c.rooms[before].w=base+rooms.findIndex(r=>r.last); return base; };
+
+// ======================= CHAPTER 1: THE CLAY UNIVERSE =======================
+// path now: ... DOH BRIDGE(3) -> CLAY TOWN -> SCULPTOR'S HALL -> STAMP ROAD -> KILN TUNNELS -> KEEPER'S DOOR -> CLAY SHRINE -> CLAYTRON'S PIT(4)
+// optional: POTTER'S HOUSE north of CLAY TOWN
+(function(){ if(!MC_CH[1]||MC_CH[1].d98) return; const B0=MC_CH[1].rooms.length; // = 8
+  const TOWN=B0, HOUSE=B0+1, HALL=B0+2, ROAD=B0+3, TUN=B0+4, DOOR=B0+5, SHRINE=B0+6;
+  MC_CH[1].rooms[3].e=TOWN; MC_CH[1].rooms[4].w=SHRINE; MC_CH[1].d98=B0;
+  const glub=(x,y,lines)=>({k:'npc',x,y,solid:10,trad:26,glubbb:1,draw:(o,X,Y)=>sprite('mc_glubbb',Math.floor(T*4)%4,0,X,Y,1),talk:()=>say(lines)});
+  // mini-boss: THE KILN KEEPER (a living kiln fire made huge by the shard's glow)
+  MC_BOSS.kilnkeeper=mkBoss({id:'kilnkeeper',name:'KILN KEEPER',sheet:'en_kilnspark',scale:3,hp:70,atk:3,col:'#ff9020',mc:true,mcBoss:'mb_kilnkeeper',bg:'clay',gold:50,spareGold:40,exp:40,
+    attacks:['ks_a','cl_c','ks_b','dh_b'],attacks2:['ks_c','dh_c','cl_c'],pattern:'ks_a',spareAfter:3,
+    intros:['* The KILN KEEPER roars out of the oven door!'],check:'* KILN KEEPER - ATK 3 DEF 2\n* The fire that bakes the clay. The pink shard\'s glow made it hungry and HUGE.',
+    acts:[['Fan it','* You fan the flames. It crackles... a little calmer?'],['Feed clay','* You toss it a clay lump. It bakes it into a tiny cup and looks proud.'],['Say thanks','* You thank it for baking the whole town.','* KILN KEEPER: ...nobody... says... thanks...']],
+    flavor:['* Hot wind blows your hair back.','* It smells like burnt toast and old pots.','* Little sparks hop around your shoes.'],hurt:['* The fire flickers!'],low:['* The KILN KEEPER is down to warm coals.'],
+    taunts:['KILN KEEPER: HOTTER!','KILN KEEPER: BAKE! BAKE! BAKE!','KILN KEEPER: THE PIT... GLOWS... PINK...'],
+    spareLines:['* You spared the KILN KEEPER.','* It shrinks into a cozy little oven flame and hops back inside the door.'],defeatLines:['* The KILN KEEPER puffs out into a cloud of smoke.'],
+    onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say([k==='spare'?'* The kiln door cools down. A warm breeze points east.':'* The kiln goes cold. The door east creaks open.','* (KEEPER\'S DOOR is open!)']); }});
+  const town=D98.room('#',{n:true,put:[[3,2,'T'],[4,2,'T'],[3,3,'T'],[4,3,'T'],[8,2,'T'],[9,2,'T'],[8,3,'T'],[9,3,'T'],[16,2,'T'],[17,2,'T'],[16,3,'T'],[17,3,'T'],[20,2,'T'],[21,2,'T'],[20,3,'T'],[21,3,'T'],[4,11,'T'],[5,11,'T'],[19,11,'T'],[20,11,'T'],[12,10,'~'],[11,10,'~'],[13,10,'~']]});
+  const house=D98.room('#',{s:true,w:false,e:false,put:[[3,3,'T'],[4,3,'T'],[20,3,'T'],[21,3,'T'],[3,10,'T'],[21,10,'T']]});
+  const hall=D98.room('#',{gateE:true,put:[[4,3,'T'],[8,3,'T'],[12,3,'T'],[16,3,'T'],[20,3,'T'],[4,11,'T'],[8,11,'T'],[16,11,'T'],[20,11,'T']]});
+  const road=D98.room('#',{});
+  const pathCells=[[4,7],[5,7],[6,7],[6,6],[6,5],[6,4],[7,4],[8,4],[9,4],[9,5],[9,6],[9,7],[9,8],[9,9],[9,10],[10,10],[11,10],[12,10],[12,9],[12,8],[12,7],[13,7],[14,7],[15,7],[15,6],[15,5],[15,4],[16,4],[17,4],[18,4],[18,5],[18,6],[18,7],[18,8],[18,9],[19,9],[20,9],[20,8],[20,7]];
+  const PATH=D98.path(pathCells,[4,1,20,13],[24,120],{doneMsg:'* You made it across STAMP ROAD! The soft clay hardens behind you.'});
+  const tun=D98.room('#',{put:[[6,4,'T'],[6,5,'T'],[6,9,'T'],[6,10,'T'],[12,2,'T'],[12,3,'T'],[12,4,'T'],[12,10,'T'],[12,11,'T'],[12,12,'T'],[18,4,'T'],[18,5,'T'],[18,9,'T'],[18,10,'T']]});
+  const door=D98.room('#',{gateE:true,put:[[20,4,'T'],[20,10,'T'],[21,4,'T'],[21,10,'T']]});
+  const shrine=D98.room('#',{put:[[6,2,'T'],[10,2,'T'],[14,2,'T'],[18,2,'T'],[6,12,'T'],[18,12,'T']]});
+  const lantern=(x,y)=>({k:'deco',x,y,glow:44,draw:(o,X,Y)=>{ g.fillStyle='#000'; g.fillRect(X-4,Y-14,8,12); g.fillStyle='#ff9020'; g.fillRect(X-3,Y-13,6,10); g.fillStyle='#ffe080'; g.fillRect(X-1,Y-11,2,5+Math.round(Math.sin(T*8+x)*1)); }});
+  const carving=(x,y,lines,panel)=>({k:'sign',x,y,talk:()=>mcCut([{draw:()=>{ g.fillStyle='#3a2414'; g.fillRect(0,0,VW,VH); g.fillStyle='#5a3a22'; g.fillRect(40,10,320,140); g.fillStyle='#2a1a0e';
+      panel&&panel(); }, lines}],null)});
+  const rooms=[
+   {name:'CLAY TOWN',banner:true,w:3,e:HALL,n:HOUSE,map:town,enter:D98.once('d98_1_town',()=>say(['* A whole town made of clay! Little round houses squish when the wind blows.','* Everyone is whispering... and looking east, toward the PIT.'])),objs:[
+     D98.save(200,132,['* A glowing star, baked right into the clay.','* The warm glow fills you with courage.']),
+     mcClayNpc(110,80,1,()=>mcFlag('boss_claytron')?['* MAYOR LUMP: The PIT is quiet now. You did that!']:['* MAYOR LUMP: Welcome to CLAY TOWN, stranger.','* MAYOR LUMP: CLAYTRON used to be our kiln helper. He was small. He baked our cups.','* MAYOR LUMP: Then a PINK SHARD fell from the sky into his pit... and he got BIG. And mean.','* MAYOR LUMP: Now he squishes anyone who comes close. Even his old friends.']),
+     mcClayNpc(300,80,3,['* CLAY BAKER: The road east is STAMP ROAD. Only step on the footprints!','* CLAY BAKER: The soft clay will spit you right back. Yuck.']),
+     mcClayNpc(80,190,2,['* CLAY KID: Did you see the eyes in the sky last night?','* CLAY KID: Big ones. Lots of them. They watched the pink shard fall.','* CLAY KID: ...Mom says I made it up.']),
+     glub(320,190,['* GLUBBB: hiii fwiend!! me visit clay town. me squish da houses (gentle)','* GLUBBB: big clay man in pit is bery angwy. him hug shiny pink ting too tite','* GLUBBB: me fink him lonly. evewyone get lonly sumtimes. me too']),
+     LNG_sign(200,40,['* NORTH: POTTER\'S HOUSE.  EAST: SCULPTOR\'S HALL.'])]},
+   {name:"POTTER'S HOUSE",banner:true,s:TOWN,w:null,e:null,map:house,objs:[
+     mcClayNpc(200,90,4,()=>mcFlag('boss_claytron')?['* OLD POTTER: Claytron came by. He said sorry. He brought me a cup. It was lumpy. I love it.']:['* OLD POTTER: I made Claytron. Long ago. Out of the softest clay I had.','* OLD POTTER: He was supposed to help bake. But nobody played with him.','* OLD POTTER: If you meet him... please don\'t only fight. Try being his friend.']),
+     LNG_chest(90,180,'pie',['* You found a CLAY PIE! (It is a real pie. Mostly.)']),
+     LNG_chest(310,180,'dew',['* You found a DEW DROP in an old jar.'])]},
+   {name:"SCULPTOR'S HALL",banner:true,enc:true,w:TOWN,e:ROAD,map:hall,tick:D98.leverTick(['a','b','c'],'* All three statues turn to face east. The gate slides open!'),objs:[
+     LNG_sign(60,124,['* "WAKE ALL THREE LEVERS TO OPEN THE GATE."','* "Careful: some levers also flip their neighbour."','* (Tip: try the middle lever LAST.)']),
+     D98.lever(120,200,'a',['a','b']),D98.lever(200,200,'b',['b']),D98.lever(280,200,'c',['c','b']),
+     LNG_walk(200,60,'stampimp',90,320,26)]},
+   {name:'STAMP ROAD',banner:true,w:HALL,e:TUN,map:road,tick:PATH.tick,objs:[PATH.obj,
+     LNG_sign(30,80,['* "STAMP ROAD. Walk ONLY on the footprints."','* (Step on soft clay and you go back to the start.)'])]},
+   {name:'KILN TUNNELS',banner:true,enc:true,dark:true,w:ROAD,e:DOOR,map:tun,objs:[
+     lantern(48,100),lantern(150,180),lantern(250,60),lantern(350,150),
+     LNG_walk(150,60,'kilnspark',110,180,30),LNG_walk(300,200,'glazepot',240,360,22),
+     LNG_chest(200,210,'tea',['* You found a LEAF TEA, warmed by the tunnels.'])]},
+   {name:"KEEPER'S DOOR",banner:true,w:TUN,e:SHRINE,map:door,enter:D98.miniEnter('mb_kilnkeeper'),objs:[
+     D98.save(60,120,['* A star glows by the old oven door.','* You hear something BIG crackling on the other side.']),
+     D98.miniObj(300,124,'kilnkeeper',['* The oven door BURSTS open!','* KILN KEEPER: WHO... COMES... TO THE PIT?!','* KILN KEEPER: CLAYTRON SAYS NOBODY PASSES! BAAAKE!'])]},
+   {name:'CLAY SHRINE',banner:true,last:true,w:DOOR,e:4,map:shrine,enter:D98.once('d98_1_shrine',()=>say(['* The air is heavy and still.','* Old clay carvings cover the walls. The PIT is just ahead.'])),objs:[
+     carving(100,40,['* Carving 1: A tiny clay man bakes cups for the whole town.','* He waves at everyone. Nobody waves back.'],()=>{ g.fillStyle='#c08a58'; g.fillRect(180,80,40,50); g.fillStyle='#2a1a0e'; g.fillRect(190,95,6,6); g.fillRect(204,95,6,6); }),
+     carving(200,40,['* Carving 2: A pink star falls from the sky into the pit.','* Around it, carved very small: many, many eyes.'],()=>{ g.fillStyle='#ff78c8'; g.fillRect(195,40,10,10); for(let i=0;i<9;i++){ g.fillStyle='#f4f8ff'; g.fillRect(60+i*32,110,10,6); g.fillStyle='#000'; g.fillRect(64+i*32,111,3,4); } }),
+     carving(300,40,['* Carving 3: The little man holds the star. He grows, and grows, and grows.','* The last line is scratched in deep: "IF ONLY SOMEONE WOULD PLAY."'],()=>{ g.fillStyle='#c08a58'; g.fillRect(150,30,100,110); g.fillStyle='#ff78c8'; g.fillRect(190,100,20,20); g.fillStyle='#2a1a0e'; g.fillRect(175,60,14,10); g.fillRect(212,60,14,10); }),
+     D98.save(200,200,['* The last star before the pit.','* The ground shakes, softly, like something huge is breathing.'])]}
+  ];
+  rooms.forEach(r=>MC_CH[1].rooms.push(r));
+})();
+
+// ======================= v98: PLAY AS SUBJECT 07 (Alejandro: "I can't play with subject07") =======================
+// The cam computer now has OPEN FOLDER, PLAY: THE ONE and PLAY: SUBJECT 07. SUBJECT 07 is the lab worker
+// from the tape, with his own sprite (mc_guy) in the coral sea, his name on the REC HUD and his own lines.
+// THE ONE still works exactly like before. Old saves mid-tape keep playing as THE ONE.
+let FOOT_AS='s07';
+{ const _cu=labCamUpdate; labCamUpdate=function(dt){ const C=LABCAM;
+    if(C&&C.mode==='cams'){ C.t+=dt; if(C.sel3==null) C.sel3=2;
+      if(pressed.left){ C.sel3=(C.sel3+2)%3; SFX.sel(); } if(pressed.right){ C.sel3=(C.sel3+1)%3; SFX.sel(); }
+      if(typeof LASTTAP!=='undefined'&&LASTTAP&&performance.now()-LASTTAP.t<250&&pressed.a){ const tp=LASTTAP; for(let i=0;i<3;i++){ const x=56+i*98; if(tp.x>=x&&tp.x<x+94&&tp.y>=170&&tp.y<190){ C.sel3=i; } } }
+      if(pressed.a){ if(C.sel3===0){ C.mode='folder'; C.fsel=0; SFX.sel(); } else { FOOT_AS=C.sel3===2?'s07':'one'; C.sel=1; C.mode='pull'; C.pt=0; if(typeof AC!=='undefined'&&AC&&typeof labStaticSnd==='function') labStaticSnd(1.2); } }
+      return; }
+    return _cu(dt); }; }
+{ const _cd=labCamDraw; labCamDraw=function(){ _cd(); const C=LABCAM; if(!C||C.mode!=='cams') return; if(C.sel3==null) C.sel3=2;
+    g.fillStyle='#000'; g.fillRect(52,170,296,21);
+    ['OPEN FOLDER','PLAY: THE ONE','PLAY: SUBJECT 07'].forEach((l,i)=>{ const x=56+i*98, on=C.sel3===i; g.fillStyle=on?'#9f9':'#244a2a'; g.fillRect(x,173,94,15); g.fillStyle='#000'; g.fillRect(x+1,174,92,13); txt((on?'> ':'')+l,x+47,176,on?'#cfc':'#6a6',7,'center'); }); }; }
+{ const _fs=footStart; footStart=function(){ _fs.apply(this,arguments); if(!MCS||!MCS.foot) return; MCS.foot.as=FOOT_AS; mcSave();
+    if(FOOT_AS==='s07'&&MCS.cut&&MCS.cut.list&&MCS.cut.list[0]){ const L=['* CAM 01 - RECORDING... SUBJECT 07 ENTERS.','* (A lab worker. Nobody knows his name. In this video, YOU play as SUBJECT 07.)','* (He dropped his ROOM KEY somewhere in the sea. Find it, then go to the bunker hatch.)','* (Or tap LEAVE / walk into the EXIT door to stop the tape.)'];
+      MCS.cut.list[0].lines=L; if(dialog){ dialog.lines=L; dialog.i=0; dialog.chars=0; } } }; }
+{ const _md=mcDraw; mcDraw=function(){ const s07=MCS&&MCS.foot&&MCS.foot.as==='s07'&&!MCS.lab&&!MCS.br&&IMG.mc_guy;
+    if(!s07) return _md(); const k=IMG.knight; IMG.knight=IMG.mc_guy; try{ return _md(); } finally{ IMG.knight=k; } }; }
+window.__SUBJ98={get as(){ return FOOT_AS; }, set as(v){ FOOT_AS=v; }};
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='da00c28b49b8fc2b';
+const GAME_BUILD='006f2822f75c503f';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
