@@ -27795,12 +27795,143 @@ window.GLUB_SFX=['data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjc
       return r; }; }
 })();
 
+// ======================= v101: CHAPTER 3 (UNDERWATER WORLD) GETS LONG =======================
+// path now: ... CURRENT CANYON(3) -> CORAL CITY -> VALVE HALL -> JELLY PATH -> SUNKEN SHIP -> WRECK GATE -> FROZEN SHRINE -> SHARK TRENCH(4)
+// optional: OCTO'S HOUSE (north of CORAL CITY). Rooms are APPENDED (10+), so saves never move. Lab path (5-6) untouched.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[3]||MC_CH[3].d101||typeof D98==='undefined') return;
+  const C=MC_CH[3], B0=C.rooms.length;
+  const CITY=B0, HOUSE=B0+1, VALVE=B0+2, JPATH=B0+3, SHIP=B0+4, GATE=B0+5, SHR=B0+6;
+  C.rooms[3].e=CITY; C.rooms[4].w=SHR; C.d101=B0;
+  const fish=(x,y,col,lines)=>mcFishNpc(x,y,col,lines);
+  const glub=(x,y,lines)=>({k:'npc',x,y,solid:10,trad:26,glubbb:1,draw:(o,X,Y)=>sprite('mc_glubbb',Math.floor(T*4)%4,2,X,Y+Math.round(Math.sin(T*2)*2),1),talk:()=>say(lines)});
+  const lantern=(x,y)=>({k:'deco',x,y,glow:46,draw:(o,X,Y)=>{ g.fillStyle='#000'; g.fillRect(X-4,Y-14,8,12); g.fillStyle='#40d0c0'; g.fillRect(X-3,Y-13,6,10); g.fillStyle='#d0fff8'; g.fillRect(X-1,Y-11,2,5+Math.round(Math.sin(T*6+x))); }});
+  const bubbles=(x,y)=>({k:'deco',x,y,draw:(o,X,Y)=>{ for(let i=0;i<4;i++){ const t=(T*24+i*11)%40; g.fillStyle='rgba(200,240,255,.55)'; g.fillRect(X-4+i*3,Y-t,2,2); } }});
+  const octo=(x,y,lines)=>({k:'npc',x,y,solid:10,trad:28,draw:(o,X,Y)=>{ const b=Math.round(Math.sin(T*2)*1.5);
+      g.fillStyle='#000'; g.fillRect(X-9,Y-22+b,18,15); g.fillStyle='#c05a9a'; g.fillRect(X-8,Y-21+b,16,13); g.fillStyle='#e07ab8'; g.fillRect(X-6,Y-20+b,6,3);
+      for(let k=0;k<4;k++){ const w=Math.round(Math.sin(T*4+k)*1.5); g.fillStyle='#000'; g.fillRect(X-9+k*5+w,Y-8+b,4,8); g.fillStyle='#c05a9a'; g.fillRect(X-8+k*5+w,Y-8+b,2,7); }
+      g.fillStyle='#fff'; g.fillRect(X-5,Y-17+b,4,4); g.fillRect(X+1,Y-17+b,4,4); g.fillStyle='#000'; g.fillRect(X-4,Y-16+b,2,2); g.fillRect(X+2,Y-16+b,2,2);
+      g.fillStyle='#e8e8f0'; g.fillRect(X-10,Y-25+b,20,3); }, talk:()=>say(typeof lines==='function'?lines():lines)});
+  const carving=(x,y,lines,panel)=>({k:'sign',x,y,talk:()=>mcCut([{draw:()=>{ g.fillStyle='#04182c'; g.fillRect(0,0,VW,VH); g.fillStyle='#6a8aa0'; g.fillRect(40,10,320,140); g.fillStyle='#2a4a60'; g.fillRect(44,14,312,132); panel&&panel(); }, lines}],null)});
+  const eyes=(y)=>{ for(let i=0;i<9;i++){ g.fillStyle='#f4f8ff'; g.fillRect(60+i*32,y,10,6); g.fillStyle='#000'; g.fillRect(64+i*32,y+1,3,4); } };
+  // COLD SNAP SHARK: always his design (the b_coldshark sheet from art_shark_user_v3.py: grey, white wavy belly, 4 gills, crab on head)
+  const sharkImg=(cx,cy,sc,fr,flip)=>{ const im=IMG.b_coldshark; if(!im) return; const cols=Math.max(1,Math.floor(im.width/128)), f=fr||0, sx=(f%cols)*128, sy=Math.floor(f/cols)*128, w=128*sc, h=128*sc;
+    g.save(); g.imageSmoothingEnabled=false; if(flip){ g.translate(cx,0); g.scale(-1,1); g.translate(-cx,0); } g.drawImage(im,sx,sy,128,128,Math.round(cx-w/2),Math.round(cy-h/2),Math.round(w),Math.round(h)); g.restore(); };
+  const shark=(cx,cy,s,col)=>sharkImg(cx,cy,s*0.9,Math.floor(T*4)%4,false);
+  window.__SHARK101=sharkImg;
+  { const tr=C.rooms[4], bo=tr&&tr.objs.find(o=>o.cfg==='coldshark'); if(bo){ bo.draw=(o,X,Y)=>{ if(MCS&&MCS.cine) return; const bob=Math.sin(T*2)*3, sw=Math.sin(T*0.8)*10;
+      g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(X-34+sw,Y+22,68,5); sharkImg(X+sw,Y-14+bob,0.78,Math.floor(T*4)%4,true); }; } }
+
+  // ---- mini-boss: BIG PUFF (a puffer the shard's cold made HUGE and spiky) ----
+  MC_BOSS.bigpuff=mkBoss({id:'bigpuff',name:'BIG PUFF',sheet:'en_puffer',scale:3,hp:85,atk:3,col:'#f0d25a',mc:true,mcBoss:'mb_bigpuff',bg:'sea',gold:60,spareGold:50,exp:50,
+    attacks:['pf_a','jl_b','pf_b','an_b'],attacks2:['pf_c','jl_c','an_c'],pattern:'pf_a',spareAfter:3,
+    intros:['* BIG PUFF blows up to the size of a house!'],check:'* BIG PUFF - ATK 3 DEF 3\n* Guards the wreck for the COLD SNAP SHARK. Mostly made of air. And spines.',
+    acts:[['Funny face','* You puff out your cheeks too. BIG PUFF stares... and snorts a bubble.'],['Hold breath','* You both hold your breath. BIG PUFF loses. It giggles out a bubble.'],['Pat spines','* You pat its spines VERY carefully. Ow. But it smiles a little.']],
+    flavor:['* Bubbles rush past your helmet.','* The sunken ship creaks.','* BIG PUFF is getting bigger. And BIGGER.'],hurt:['* PFFFFT! Some air escapes!'],low:['* BIG PUFF is getting small and wrinkly.'],
+    taunts:['BIG PUFF: PUFF PUFF!','BIG PUFF: THE SHARK SAYS NOBODY SWIMS PAST!','BIG PUFF: ...THE EYES ABOVE THE WATER... ARE LOOKING...'],
+    spareLines:['* You spared BIG PUFF.','* It lets out ALL its air with a long silly noise and becomes a tiny puffer again.'],defeatLines:['* BIG PUFF zooms away like a popped balloon.'],
+    onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say([k==='spare'?'* The tiny puffer nudges the wreck door open for you.':'* The wreck door groans open.','* (WRECK GATE is open!)']); }});
+
+  const city=D98.room('#',{n:true,put:[[3,2,'T'],[4,2,'T'],[3,3,'T'],[20,2,'T'],[21,2,'T'],[21,3,'T'],[8,3,'T'],[16,3,'T'],[4,11,'T'],[5,12,'T'],[19,12,'T'],[20,11,'T']]});
+  const house=D98.room('#',{s:true,w:false,e:false,put:[[3,3,'T'],[21,3,'T'],[3,10,'T'],[21,10,'T']]});
+  const valve=D98.room('#',{gateE:true,put:[[4,3,'T'],[10,3,'T'],[14,3,'T'],[20,3,'T'],[4,11,'T'],[20,11,'T']]});
+  const jroad=D98.room('#',{});
+  const cells=[]; const seg=(x0,y0,x1,y1)=>{ const dx=Math.sign(x1-x0), dy=Math.sign(y1-y0); let x=x0,y=y0; cells.push([x,y]); while(x!==x1||y!==y1){ x+=dx; y+=dy; cells.push([x,y]); } };
+  const CORN=[[4,7],[7,7],[7,3],[11,3],[11,11],[14,11],[14,5],[17,5],[17,9],[20,9],[20,7]];
+  for(let i=0;i<CORN.length-1;i++) seg(CORN[i][0],CORN[i][1],CORN[i+1][0],CORN[i+1][1]);
+  const PATH=D98.path(cells,[4,1,20,13],[24,120],{safe:'#e8d8a0',mark:'#ffffff',soft:'#7a2a5a',soft2:'#c04a8a',hard:'#c8b880',
+    doneMsg:'* You made it through! The anemones curl up and go to sleep.',failMsg:'* ZAP! A stinging anemone pushes you back to the start!'});
+  const ship=D98.room('#',{put:[[6,4,'T'],[6,5,'T'],[6,9,'T'],[6,10,'T'],[12,1,'T'],[12,2,'T'],[12,3,'T'],[12,4,'T'],[12,10,'T'],[12,11,'T'],[12,12,'T'],[12,13,'T'],[18,4,'T'],[18,5,'T'],[18,9,'T'],[18,10,'T']]});
+  const gate=D98.room('#',{gateE:true,put:[[20,4,'T'],[20,10,'T'],[21,4,'T'],[21,10,'T']]});
+  const shrine=D98.room('#',{put:[[6,2,'T'],[10,2,'T'],[14,2,'T'],[18,2,'T'],[6,12,'T'],[18,12,'T']]});
+
+  const rooms=[
+   {name:'CORAL CITY',banner:true,w:3,e:VALVE,n:HOUSE,map:city,enter:D98.once('d101_city',()=>say(['* A whole city built from coral and old shells!','* The fish here swim in tight little groups... and nobody goes east.'])),objs:[
+     D98.save(200,132,['* A star glows inside a giant pearl.','* The gentle bubbles fill you with courage.']),
+     fish(110,80,0,()=>mcFlag('boss_coldshark')?['* MAYOR FINLEY: The water is warm again! You did that!']:['* MAYOR FINLEY: Welcome to CORAL CITY, bubble knight.','* MAYOR FINLEY: The COLD SNAP SHARK used to be a little shark. Shy. He swam alone.','* MAYOR FINLEY: Everyone swam away from his teeth. Even when he smiled.','* MAYOR FINLEY: Then a PINK SHARD sank down and stuck in those teeth... and now everything he breathes on FREEZES.']),
+     fish(300,80,1,['* SHOPKEEP FISH: East is VALVE HALL. Open the valves to open the gate.','* SHOPKEEP FISH: Careful, the pipes are connected. One valve turns another!']),
+     fish(80,190,2,['* LITTLE FISH: I swam up to the top of the water once.','* LITTLE FISH: Up in the sky there were EYES. Lots of them. Watching the pink shard fall in.','* LITTLE FISH: Mom says they are OBSERVERS. She says swim fast and don\'t look up.']),
+     glub(320,190,['* GLUBBB: blub blub hewwo!! me swim in coral citi!!','* GLUBBB: sharky in da trench is bery cold. him teef hav pink ting stuk','* GLUBBB: me fink him jus want fwiend to swim wif. me swim wif u!! blub']),
+     bubbles(140,120),bubbles(260,170),
+     LNG_sign(200,40,['* NORTH: OCTO\'S HOUSE.  EAST: VALVE HALL.  (The trench is past the wreck.)'])]},
+   {name:"OCTO'S HOUSE",banner:true,s:CITY,w:null,e:null,map:house,objs:[
+     octo(200,90,()=>mcFlag('boss_coldshark')?['* GRANDMA OCTO: The shark came to visit! He brought me ice cream. He made it himself. With his breath.']:['* GRANDMA OCTO: I knew that shark when he was a tiny pup. He used to hide in my ink.','* GRANDMA OCTO: Nobody ever played tag with him. They thought he would bite.','* GRANDMA OCTO: If you see him, dearie, do not be scared of his smile. Smile back.']),
+     LNG_chest(90,180,'pie',['* You found a BERRY PIE in a shell. It is a little salty.']),
+     LNG_chest(310,180,'dew',['* You found a DEW DROP inside a tiny bottle.'])]},
+   {name:'VALVE HALL',banner:true,enc:true,w:CITY,e:JPATH,map:valve,tick:D98.leverTick(['a','b','c'],'* All three valves are open! Water rushes and the gate slides up!'),objs:[
+     LNG_sign(60,124,['* "OPEN ALL THREE VALVES TO OPEN THE GATE."','* "The middle valve also turns the right one."','* (Tip: you only need TWO valves.)']),
+     D98.lever(120,200,'a',['a']),D98.lever(200,200,'b',['b','c']),D98.lever(280,200,'c',['c','a']),
+     LNG_walk(200,60,'jelly',90,320,26)]},
+   {name:'JELLY PATH',banner:true,w:VALVE,e:SHIP,map:jroad,tick:PATH.tick,objs:[PATH.obj,
+     LNG_sign(30,80,['* "SWIM ONLY ON THE BRIGHT SAND."','* (Touch a pink stinging anemone and it pushes you back to the start.)'])]},
+   {name:'SUNKEN SHIP',banner:true,enc:true,dark:true,w:JPATH,e:GATE,map:ship,objs:[
+     lantern(48,100),lantern(150,180),lantern(250,60),lantern(350,150),
+     LNG_sign(90,200,['* A plank says: "S.S. GOODFIN. LOST IN THE BIG FREEZE."','* Ice still clings to the walls.']),
+     LNG_walk(150,60,'puffer',110,180,30),LNG_walk(300,200,'angler',240,360,22),
+     LNG_chest(200,210,'tea',['* You found a LEAF TEA. Warm, somehow, even down here.'])]},
+   {name:'WRECK GATE',banner:true,w:SHIP,e:SHR,map:gate,enter:D98.miniEnter('mb_bigpuff'),objs:[
+     D98.save(60,120,['* A star glows in the wreck\'s old lantern.','* Something on the other side is puffing up. Bigger. Bigger.']),
+     D98.miniObj(300,124,'bigpuff',['* A little puffer floats in front of the door...','* BIG PUFF: NOBODY SWIMS TO THE TRENCH!','* BIG PUFF: PUFF... PUFF... PUUUUUFF!!'])]},
+   {name:'FROZEN SHRINE',banner:true,last:true,w:GATE,e:4,map:shrine,enter:D98.once('d101_shr',()=>say(['* The water is freezing cold here.','* Old carvings are covered in frost. The trench is just ahead.'])),objs:[
+     carving(100,40,['* Carving 1: A little shark swims alone. The other fish swim away from his teeth.','* He is smiling. Nobody notices.'],()=>{ shark(200,80,1.2); for(let i=0;i<5;i++){ g.fillStyle='#f0a040'; g.fillRect(300+i*8,40+i*14,6,4); } }),
+     carving(200,40,['* Carving 2: A pink star sinks into the sea.','* Above the water, carved very small: many, many eyes.'],()=>{ eyes(24); g.fillStyle='#40a0ff'; g.fillRect(44,50,312,3); g.fillStyle='#ff78c8'; g.fillRect(195,90,10,10); }),
+     carving(300,40,['* Carving 3: The star sticks in his teeth. Everything around him freezes.','* Scratched in deep: "IF EVERYTHING IS FROZEN, NOBODY CAN SWIM AWAY."'],()=>{ shark(200,82,1.15,'#d8f4ff'); g.fillStyle='#ff78c8'; g.fillRect(246,88,8,7); }),
+     D98.save(200,200,['* The last star before the trench.','* The water around you is starting to freeze.'])]}
+  ];
+  rooms.forEach(r=>C.rooms.push(r));
+})();
+
+// ======================= v101: LEVEL GLUBBB IS A JUNGLE (Alejandro: "Make level glubbb a jungle") =======================
+// Only the look changes: leafy jungle walls with vines + tree trunks, bushes at the bottom, leafy ground, a brown jungle path,
+// a green canopy ceiling with sun gaps and a warm green fog. Same map, same 100 Glubbbs / 10 dangerous / voice / respawn.
+// Textures are 16x16 (same cost as before), so it stays fast on iPad.
+(function(){
+  const H=(x,y,s)=>{ let h=(x*374761393+y*668265263+(s||0)*2147483647)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967295; };
+  const mk=(typeof s43mk==='function')?s43mk:(fn=>{ const a=new Uint8ClampedArray(16*16*4); for(let y=0;y<16;y++) for(let x=0;x<16;x++){ const c=fn(x,y),i=(y*16+x)*4; a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255;} return a; });
+  const LEAF=[[24,70,30],[34,96,38],[52,128,44],[86,160,58]];
+  const leaf=(x,y,s)=>{ const v=H(x>>1,y>>1,s), w=H(x,y,s+9); let k=v<0.25?0:v<0.6?1:v<0.88?2:3; if(w<0.12) k=Math.max(0,k-1); return LEAF[k]; };
+  function jungleTex(T){
+    // WALL: dense leaves, a tree trunk at the left, hanging vines, a bush along the bottom
+    T.y=mk((x,y)=>{ if(x<=3&&y<13){ const b=(y+(x&1)*3)%5===0; return b?[70,44,22]:(x===0?[58,36,18]:[104,68,34]); }
+      if((x===7||x===12)&&y<=10+((x*3)%4)){ return (y%3===0)?[120,190,70]:[70,140,50]; }
+      if(y>=12){ const v=H(x,y,77); return v<0.3?[20,60,24]:v<0.75?[40,110,40]:[96,170,60]; }
+      if(H(x,y,5)<0.03) return [230,90,150]; // a little jungle flower
+      return leaf(x,y,1); });
+    // TREES: thick bark trunks with a vine wrapped around
+    T.p=mk((x,y)=>{ const vine=((x+y*2)%11)<2; if(vine) return [76,150,52]; const r=(x%5===0)?[64,40,20]:(H(x,y,3)<0.3?[96,62,30]:[118,78,40]); return r; });
+    T.X=T.y;
+    // GROUND: leafy jungle floor with leaf litter and tiny sprouts
+    T.c=mk((x,y)=>{ const v=H(x,y,11); if(v<0.05) return [150,200,80]; if(v<0.14) return [110,74,36]; const a=H(x>>1,y>>1,12); return a<0.5?[54,104,40]:a<0.85?[66,122,46]:[44,88,34]; });
+    // JUNGLE PATH: packed brown dirt with pebbles and leaves at the edges
+    const path=mk((x,y)=>{ const v=H(x,y,21); if(x===0||x===15||y===0||y===15) return v<0.5?[60,112,42]:[80,130,50]; if(v<0.06) return [170,150,110]; if(v<0.12) return [70,120,44]; return H(x>>1,y>>1,22)<0.5?[124,88,52]:[140,102,60]; });
+    // CANOPY: dark leaves overhead with a few sun gaps
+    T.ce=mk((x,y)=>{ const gap=((x-11)*(x-11)+(y-4)*(y-4))<4; if(gap) return [230,240,150]; const v=H(x>>1,y>>1,31); return v<0.4?[18,50,22]:v<0.8?[28,72,30]:[44,100,38]; });
+    T.lp=mk((x,y)=>[210,236,140]); T.ihce=T.ce; T.pc=T.ce;
+    T.pt=mk((x,y)=>{ const v=H(x,y,41); return v<0.08?[150,200,80]:(H(x>>1,y>>1,42)<0.5?[46,96,38]:[58,112,44]); }); // jungle clearing grass
+    T.fl=T.fl||{}; T.fl['.']=T.c; T.fl.r=path; T.fl.b=mk((x,y)=>((x+y)%2)?[60,130,120]:[70,150,130]);
+    T._jungle=1;
+  }
+  const _zt=typeof brZoneTex==='function'?brZoneTex:null;
+  if(_zt) brZoneTex=function(id){ const T=_zt(id); if(id==='glubbb') jungleTex(T); return T; };
+  const _bl=typeof bldLight==='function'?bldLight:null;
+  bldLight=function(S){ if(typeof g83Z==='function'&&g83Z()) return {fl:0.96, fogC:[36,74,40], fogK:0.03}; return _bl?_bl(S):null; };
+  // ---- JUNGLE PATHS: dirt trail from the start to the slides and the key (cells stay walkable: 'r' is floor) ----
+  function paint(){ const M=BR.M, S=MCS&&MCS.br; if(!M||!S) return; BR._jgM=M; if(BR.T&&!BR.T._jungle) jungleTex(BR.T);
+    const N=M.length, sx=Math.floor(S.x), sy=Math.floor(S.y), prev=new Int32Array(N*N).fill(-1), q=[sy*N+sx]; prev[sy*N+sx]=sy*N+sx;
+    for(let h=0;h<q.length;h++){ const c=q[h], x=c%N, y=(c/N)|0; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+dx, ny=y+dy; if(nx<0||ny<0||nx>=N||ny>=N) continue; const k=ny*N+nx; if(prev[k]>=0) continue; const ch=M[ny][nx]; if(!brFloor(ch)) continue; prev[k]=c; q.push(k); } }
+    const goals=[BR.slideLeave,BR.slideExplore,BR.levelKey].filter(Boolean); let n=0;
+    for(const gl of goals){ let k=Math.floor(gl.y)*N+Math.floor(gl.x); if(prev[k]<0) continue; let guard=0; while(k!==prev[k]&&guard++<5000){ const x=k%N, y=(k/N)|0; if(M[y][x]==='.'){ M[y][x]='r'; n++; } k=prev[k]; } }
+    BR._jgN=n; }
+  const _bu=typeof brUpdate==='function'?brUpdate:null;
+  if(_bu) brUpdate=function(dt){ if(typeof g83Z==='function'&&g83Z()&&BR&&BR.M&&BR._jgM!==BR.M){ try{ paint(); }catch(e){ BR._jgM=BR.M; } } return _bu(dt); };
+  if(typeof window!=='undefined') window.__JG101={paint,jungleTex};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='d1f3e5aa68f8c845';
+const GAME_BUILD='73def0a85536c807';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
