@@ -20505,7 +20505,7 @@ window.__F65={
     if(o) o.hide=Math.max(o.hide||0,0.4);
     say([
       '* An Observer peeks out... then flinches. It will not play hide and seek with The One.',
-      '* '+OBS_LINE,
+      '* '+((window.__OBS100&&Math.random()<0.4)?__OBS100.pick():OBS_LINE),   /* v100: sometimes a scared glitch line */
       '* It ducks back into the dark.'
     ]);
   }
@@ -27454,9 +27454,14 @@ window.__SUBJ98={get as(){ return FOOT_AS; }, set as(v){ FOOT_AS=v; }};
   core.paint=function(){ if(!flag('antioane')) return _paint&&_paint();
     const t=T_(); g.fillStyle='#000'; g.fillRect(250,48,120,144);
     for(let i=0;i<24;i++){ g.fillStyle=COLS[(i+Math.floor(t*10))%6]; g.fillRect(250,48+i*6,4,6); g.fillRect(366,48+i*6,4,6); g.fillRect(250+i*5,48,5,3); g.fillRect(250+i*5,189,5,3); }
-    g.fillStyle='#0a0414'; g.fillRect(262,60,96,120);
-    txt('THE',310,96,'#fff',10,'center'); txt('GLITCH',310,110,COLS[Math.floor(t*8)%6],10,'center'); txt('CORE',310,124,'#fff',12,'center');
-    txt('OPEN  >>>',310,150,Math.floor(t*3)%2?'#ffe14a':'#c8f',8,'center'); };
+    g.fillStyle='#0a0414'; g.fillRect(262,60,96,120); };
+  /* v100: no big text on the door any more, just a little signpost pointing at it */
+  core.objs=core.objs||[];
+  if(!core.objs.some(o=>o.coreSign)) core.objs.push({k:'coresign',coreSign:true,x:222,y:150,trad:24,
+    draw:(o)=>{ if(!flag('antioane')) return; const X=o.x, Y=o.y; g.fillStyle='#000'; g.fillRect(X-2,Y-14,5,16); g.fillStyle='#6a4a2a'; g.fillRect(X-1,Y-13,3,14);
+      g.fillStyle='#000'; g.fillRect(X-22,Y-30,48,16); g.fillStyle='#8a6a3a'; g.fillRect(X-21,Y-29,46,14); g.fillStyle='#b08a50'; g.fillRect(X-21,Y-29,46,2);
+      g.fillStyle='#000'; g.fillRect(X+25,Y-27,3,10); g.fillRect(X+28,Y-25,2,6); txt('CORE',X+1,Y-26,'#2a1a0a',8,'center'); },
+    talk:()=>{ if(!flag('antioane')) return; say(['* The sign says: "THE GLITCH CORE  -->"','* (Walk through the door to the east.)']); }});
   const sign=(core.objs||[]).find(o=>o.k==='sign');
   if(sign){ const _t=sign.talk; sign.talk=function(){ if(!flag('antioane')) return _t(); say(['* The DNA tracker shrieks. The Core door has cracked open.','* Rainbow glitch light pours out of it.','* (Walk east to enter THE GLITCH CORE.)']); }; }
 
@@ -27496,12 +27501,306 @@ window.__SUBJ98={get as(){ return FOOT_AS; }, set as(v){ FOOT_AS=v; }};
   window.__CORE98={rooms:ROOMS, A, H, CORE_I, start:startCoreFight, fighting:()=>FIGHT};
 })();
 
+// ======================= v100: CHAPTER 2 (2-D TROPICAL WORLD) GETS LONG =======================
+// path now: ... CRAZY TRICKS(2) -> PALMTREE VILLAGE -> SWITCH LAGOON -> TOGGLE RUINS -> COCONUT CAVES -> TIDE GATE -> SUN SHRINE -> SPRING CLIFF(3) -> TODUST'S PEAK
+// optional: BEACH HUT (door in the village). Rooms are APPENDED (8+), so saves never move.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[2]||MC_CH[2].d100||typeof D98==='undefined') return;
+  const C=MC_CH[2], B0=C.rooms.length, G=207.99;
+  const VIL=B0, HUT=B0+1, LAG=B0+2, RUIN=B0+3, CAVE=B0+4, GATE=B0+5, SHR=B0+6;
+  C.rooms[2].e=VIL; C.rooms[3].w=SHR; C.d100=B0;
+  const S='.........................', X='XXXXXXXXXXXXXXXXXXXXXXXXX';
+  const M=(rows)=>{ const m=[]; for(let y=0;y<15;y++) m.push(rows[y]||(y>=13?X:S)); return m; };
+  const gateCol=(m)=>m.map((r,y)=>y<=12?r.slice(0,24)+'G':r);
+  // islanders: little round tropical folks, black outline, same chunky pixel style
+  const isl=(X,Y,body,hat,f)=>{ const b=Math.round(Math.sin(T*3+X)*1);
+    g.fillStyle='#000'; g.fillRect(X-6,Y-17+b,12,17-b); g.fillStyle=body; g.fillRect(X-5,Y-16+b,10,15-b);
+    g.fillStyle='#000'; g.fillRect(X-3,Y-12+b,2,2); g.fillRect(X+1,Y-12+b,2,2);
+    g.fillStyle=hat; g.fillRect(X-7,Y-19+b,14,3); g.fillRect(X-4,Y-21+b,8,2);
+    if(f){ g.fillStyle='#ff78c8'; g.fillRect(X+3,Y-20+b,3,3); } };
+  const npc=(x,y,body,hat,lines,f)=>({k:'npc',x,y,solid:0,trad:28,draw:(o,X,Y)=>isl(X,Y,body,hat,f),talk:()=>say(typeof lines==='function'?lines():lines)});
+  const glub=(x,y,lines)=>({k:'npc',x,y,solid:0,trad:28,glubbb:1,draw:(o,X,Y)=>sprite('mc_glubbb',Math.floor(T*4)%4,1,X,Y,1),talk:()=>say(lines)});
+  const hutDraw=(X,Y)=>{ g.fillStyle='#000'; g.fillRect(X-26,Y-36,52,36); g.fillStyle='#b07a40'; g.fillRect(X-25,Y-35,50,35);
+    for(let i=0;i<5;i++){ g.fillStyle='#8a5a28'; g.fillRect(X-25+i*10,Y-35,1,35); }
+    g.fillStyle='#000'; g.fillRect(X-34,Y-50,68,16); g.fillStyle='#d8c060'; g.fillRect(X-33,Y-49,66,14); g.fillStyle='#b09838'; for(let i=0;i<8;i++) g.fillRect(X-31+i*8,Y-40,4,5);
+    g.fillStyle='#1a1020'; g.fillRect(X-7,Y-22,14,22); };
+  const lantern=(x,y)=>({k:'deco',x,y,glow:48,draw:(o,X,Y)=>{ g.fillStyle='#000'; g.fillRect(X-4,Y-14,8,12); g.fillStyle='#ff9020'; g.fillRect(X-3,Y-13,6,10); g.fillStyle='#ffe080'; g.fillRect(X-1,Y-11,2,5+Math.round(Math.sin(T*8+x))); }});
+  const carving=(x,y,lines,panel)=>({k:'sign',x,y,talk:()=>mcCut([{draw:()=>{ g.fillStyle='#2a1a0a'; g.fillRect(0,0,VW,VH); g.fillStyle='#c8a060'; g.fillRect(40,10,320,140); g.fillStyle='#8a6a30'; g.fillRect(44,14,312,132); panel&&panel(); }, lines}],null)});
+
+  // ---- TOGGLE BLOCKS: R red / U blue. A switch swaps which colour is solid. ----
+  const _solid=mcSideSolid;
+  mcSideSolid=function(x,y){ const r=mcRoom(); if(r&&r.toggle){ const tx=Math.floor(x/16), ty=Math.floor(y/16);
+      if(ty>=0&&ty<15&&tx>=0&&tx<25){ const c=r.map[ty][tx]; if(c==='R'||c==='U'){ const blue=!!mcRS().rb; return c==='U'?blue:!blue; } } }
+    return _solid(x,y); };
+  const _dyn=mcSideDyn;
+  mcSideDyn=function(r){ _dyn(r); if(!r.toggle) return; const blue=!!mcRS().rb;
+    for(let y=0;y<15;y++) for(let x=0;x<25;x++){ const c=r.map[y][x]; if(c!=='R'&&c!=='U') continue; const on=c==='U'?blue:!blue, X=x*16, Y=y*16;
+      const col=c==='R'?['#e03a3a','#ff8080','#7a1a1a']:['#3a70e0','#80b0ff','#1a2a7a'];
+      if(on){ g.fillStyle='#000'; g.fillRect(X,Y,16,16); g.fillStyle=col[0]; g.fillRect(X+1,Y+1,14,14); g.fillStyle=col[1]; g.fillRect(X+1,Y+1,14,3); g.fillStyle=col[2]; g.fillRect(X+1,Y+12,14,3); g.fillStyle='#fff'; g.fillRect(X+6,Y+6,4,4); }
+      else { g.fillStyle=col[0]; for(let k=0;k<16;k+=4){ g.fillRect(X+k,Y,2,1); g.fillRect(X+k,Y+15,2,1); g.fillRect(X,Y+k,1,2); g.fillRect(X+15,Y+k,1,2); } } } };
+  /* switch blocks: jump and BONK one from below (like a ? block) to swap colours. Talking/jumping nearby does nothing else. */
+  const tswitch=(x)=>({k:'deco',x,y:176,draw:(o,X,Y)=>{ const blue=!!mcRS().rb, b=(o.bonk>0)?-3:0; g.fillStyle='#000'; g.fillRect(X-8,Y-16+b,16,16); g.fillStyle=blue?'#3a70e0':'#e03a3a'; g.fillRect(X-7,Y-15+b,14,14); g.fillStyle='#fff'; g.fillRect(X-1,Y-13+b,2,7); g.fillRect(X-1,Y-4+b,2,2); }});
+  const SW=[tswitch(40),tswitch(200),tswitch(360)];
+  let prevVy=0;
+  const ruinTick=function(dt){ const st=mcRS(); for(const o of SW) if(o.bonk>0) o.bonk-=dt;
+    if(prevVy<-1&&P.vy===0){ for(const o of SW) if(Math.abs(P.x-o.x)<11&&P.y>185&&P.y<200){ st.rb=!st.rb; o.bonk=0.15; beep(st.rb?520:780,0.08,'square',0.05); mcToast(st.rb?'* BONK! BLUE blocks are solid now.':'* BONK! RED blocks are solid now.',1.4); break; } }
+    prevVy=P.vy||0; };
+  // ---- mini-boss: KING SNAPPER (a palm crab the pink shard made enormous) ----
+  MC_BOSS.kingsnapper=mkBoss({id:'kingsnapper',name:'KING SNAPPER',sheet:'en_palmcrab',scale:3,hp:80,atk:3,col:'#d08050',mc:true,mcBoss:'mb_kingsnapper',bg:'tropic',gold:55,spareGold:45,exp:45,
+    attacks:['pc_a','cc_b','pc_b','bb_b'],attacks2:['pc_c','cc_c','bb_c'],pattern:'pc_a',spareAfter:3,
+    intros:['* KING SNAPPER clacks out of the tide gate!'],check:'* KING SNAPPER - ATK 3 DEF 3\n* Guards the tide gate for TODUST. Its claws are as big as you.',
+    acts:[['Clack back','* You clap your hands. CLACK CLACK. It clacks back, a little confused.'],['Compliment claws','* You say its claws are the shiniest on the beach. It polishes one.'],['Build sandcastle','* You build a tiny sandcastle. KING SNAPPER stares at it... and does not squish it.']],
+    flavor:['* Salt wind blows sand in your eyes.','* The waves crash, flat and loud.','* It walks sideways around you.'],hurt:['* CLONK! The shell rings!'],low:['* KING SNAPPER\'s claws are drooping.'],
+    taunts:['KING SNAPPER: SNIP SNAP!','KING SNAPPER: TODUST SAYS NO ONE PASSES!','KING SNAPPER: THE EYES... ARE WATCHING...'],
+    spareLines:['* You spared KING SNAPPER.','* It shrinks back to a normal palm crab and scuttles into the sea.'],defeatLines:['* KING SNAPPER scuttles away into the waves.'],
+    onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say([k==='spare'?'* The tide pulls back. A path of wet sand leads east.':'* The tide gate groans open.','* (TIDE GATE is open!)']); }});
+
+  const vil=M({9:'....................XXX..',13:X});
+  const hut=M({13:X});
+  const lag=gateCol(M({9:'...............XXX.......',11:'.........XXX.............',13:'XXXXXXXXXXXX^^^XXXXXXXXXX'}));
+  const ruin=M({10:'..X.........X.........X..',12:'....RRRRRRR...UUUUUUU....',13:'XXXX^^^^^^^XXX^^^^^^^XXXX'});
+  const cave=M({8:'..................XXXX...',11:'........FF.FF............',13:'XXXXXXXX^^^^^^XXJXXXXXXXX'});
+  const gate=gateCol(M({13:X}));
+  const shr=M({11:'..........XXXXX..........',13:X});
+
+  const rooms=[
+   {name:'PALMTREE VILLAGE',banner:true,side:true,sideY:G,w:2,e:LAG,map:vil,enter:D98.once('d100_vil',()=>say(['* A little village of flat palm huts. Everything is drawn in 2-D here, even the people.','* The villagers keep looking up at the sky... and at the big peak far away.'])),objs:[
+     D98.save(40,G,['* A star glows in the warm sand.','* The sound of flat waves fills you with courage.']),
+     {k:'npc',x:140,y:G,solid:0,trad:26,draw:(o,X,Y)=>hutDraw(X,Y),talk:()=>say(['* The door of a small beach hut. It smells like coconut.'],()=>mcEnterRoom(2,HUT,{x:60,y:G}))},
+     npc(205,G,'#e8a040','#d8c060',()=>mcFlag('boss_todust')?['* CHIEF PALMA: The peak is quiet! You calmed TODUST!']:['* CHIEF PALMA: Welcome to PALMTREE VILLAGE, round stranger.','* CHIEF PALMA: TODUST used to be a sandcastle. The best one on the beach. Kids built him.','* CHIEF PALMA: Then a PINK SHARD fell on his tallest tower... and he stood up.','* CHIEF PALMA: Now he stomps everything flat. He says flat things can\'t fall down.']),
+     npc(270,G,'#60c0a0','#3a8a70',['* FISHER: East is SWITCH LAGOON. Wake all three levers to open the gate.','* FISHER: The levers are bossy. Some flip their friends too.']),
+     npc(345,176-0.01,'#c060ff','#8a40c0',['* KID: I climbed up here to watch the sky.','* KID: Last night there were EYES up there. Lots. Watching the pink shard fall.','* KID: Grandma says they are called OBSERVERS. She says do not stare back.'],true),
+     glub(110,G,['* GLUBBB: hewwo!! me flat now!! me liek being flat it tickel','* GLUBBB: big sand man on peak is bery gwumpy. him tink evewyting fall down','* GLUBBB: but me fall down alla time and me ok!! hehe'])]},
+   {name:'BEACH HUT',banner:true,side:true,sideY:G,w:null,e:null,map:hut,objs:[
+     {k:'sign',x:40,y:G,talk:()=>say(['* The hut door. Sunlight leaks in.'],()=>mcEnterRoom(2,VIL,{x:140,y:G}))},
+     npc(200,G,'#d0a070','#ffffff',()=>mcFlag('boss_todust')?['* GRANDMA SHELL: TODUST came by. He built me a tiny sand house. It is a little flat. I love it.']:['* GRANDMA SHELL: I was one of the kids who built TODUST, long ago.','* GRANDMA SHELL: We forgot him when the tide came. He waited and waited for us to come back.','* GRANDMA SHELL: If you meet him, tell him we remember. Please.']),
+     LNG_chest(110,G,'pie',['* You found a CLAY PIE someone carried all the way from Clay Town!']),
+     LNG_chest(320,G,'dew',['* You found a DEW DROP in a seashell.'])]},
+   {name:'SWITCH LAGOON',banner:true,side:true,sideY:G,w:VIL,e:RUIN,map:lag,tick:D98.leverTick(['a','b','c'],'* All three levers are up! The lagoon gate slides open!'),objs:[
+     LNG_sign(30,G,['* "WAKE ALL THREE LEVERS TO OPEN THE GATE."','* "The middle lever wakes the first one too. The first one wakes the top one."','* (Tip: you only need to pull TWO levers.)']),
+     D98.lever(80,G,'a',['a','c']),D98.lever(168,176-0.01,'b',['b','a']),D98.lever(264,144-0.01,'c',['c']),
+     LNG_walk(330,G,'beachberry',290,370,24)]},
+   {name:'TOGGLE RUINS',banner:true,side:true,toggle:true,sideY:G,w:LAG,e:CAVE,map:ruin,tick:ruinTick,objs:[
+     LNG_sign(20,G,['* "RED AND BLUE. ONLY ONE IS REAL AT A TIME."','* (Jump and bonk a switch block from below to swap which colour you can stand on.)']),
+     ...SW]},
+   {name:'COCONUT CAVES',banner:true,side:true,dark:true,sideY:G,w:RUIN,e:GATE,map:cave,objs:[
+     lantern(40,G),lantern(170,150),lantern(290,128-0.01),lantern(380,G),
+     LNG_sign(70,G,['* "CRUMBLY PLANKS OVER THE URCHINS. DON\'T STOP!"','* "A spring leads to the high ledge."']),
+     LNG_walk(60,G,'palmcrab',20,110,26),LNG_walk(320,G,'pineappleimp',270,390,22),
+     LNG_chest(312,128-0.01,'tea',['* You found a LEAF TEA, cool from the cave.'])]},
+   {name:'TIDE GATE',banner:true,side:true,sideY:G,w:CAVE,e:SHR,map:gate,enter:D98.miniEnter('mb_kingsnapper'),objs:[
+     D98.save(48,G,['* A star glows by the tide gate.','* Something big clacks on the other side.']),
+     D98.miniObj(300,G,'kingsnapper',['* The sand shakes. A HUGE crab bursts out of the waves!','* KING SNAPPER: SNIP SNAP! WHO WALKS TO TODUST\'S PEAK?!','* KING SNAPPER: NOBODY! THAT\'S WHO! SNAAAP!'])]},
+   {name:'SUN SHRINE',banner:true,side:true,last:true,sideY:G,w:GATE,e:3,map:shr,enter:D98.once('d100_shr',()=>say(['* A quiet shrine of sun-baked sandstone.','* Old carvings cover the wall. The peak is very close now.'])),objs:[
+     carving(80,G,['* Carving 1: Children build a giant sandcastle with a smiling face.','* They name him TODUST.'],()=>{ g.fillStyle='#e8c880'; g.fillRect(170,60,60,70); g.fillRect(160,50,16,20); g.fillRect(224,50,16,20); g.fillStyle='#000'; g.fillRect(185,80,6,6); g.fillRect(209,80,6,6); g.fillRect(188,100,24,3); }),
+     carving(200,176-0.01,['* Carving 2: The tide comes. The children run home. TODUST waits alone.','* High above him, carved very small: many, many eyes.'],()=>{ g.fillStyle='#40a0ff'; g.fillRect(44,110,312,30); g.fillStyle='#e8c880'; g.fillRect(185,70,30,40); for(let i=0;i<9;i++){ g.fillStyle='#f4f8ff'; g.fillRect(60+i*32,24,10,6); g.fillStyle='#000'; g.fillRect(64+i*32,25,3,4); } }),
+     carving(320,G,['* Carving 3: A pink star hits his tower. He stands up, huge and angry.','* Scratched in deep: "MAKE EVERYTHING FLAT. FLAT THINGS NEVER FALL."'],()=>{ g.fillStyle='#e8c880'; g.fillRect(150,30,100,110); g.fillStyle='#ff78c8'; g.fillRect(190,30,20,16); g.fillStyle='#000'; g.fillRect(175,70,14,8); g.fillRect(212,70,14,8); }),
+     D98.save(150,G,['* The last star before the cliff.','* Far above, the sand peak rumbles.'])]}
+  ];
+  rooms.forEach(r=>C.rooms.push(r));
+})();
+
+/* v100 — Alejandro: "observer say that random weird thing when they get scared sometimes".
+   Sometimes (random chance) a scared Observer blurts a glitchy keyboard-mash line:
+   - in the Glitch Realm, when you walk up close to one (it flinches and ducks away)
+   - when you talk to one (sometimes instead of its usual line)
+   - in the NIGHTMARE fight, when the Observer eyes get scared: you hit it, you get low on HP, you spare, or you flee.
+   Their old line "jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3" stays. */
+(function(){
+  const LINES=[
+    'tredcrseecdtdrfgfgutyfyt 4$-#+&yd4453#+#534&654$/**7(**7456$&&$&&===*&5&)675&/543& rt6ytfrfutytrfuytfcytfdyrds',
+    'jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3',
+    'hgfdsdfghjkkjhgf 77$#&&#$$ ++==** qwqwqwqwqwe rtyrtyrty',
+    'vbnmmmnbvcx 3#3#3#&&/(**)/ zzzxzxzx 9876$$$$5 kjhkjhkjh',
+    'ploiuytrewq ,,,,,,,,, 4%4%4%#+#+&&6 asdfasdfsdf ;;;;lkj',
+    'xcxcxcvbv 0)(*&^%$#@!! 2342342 ffffffgfgfgh mnmnmnmn uyt'
+  ];
+  const pick=()=>LINES[Math.floor(Math.random()*LINES.length)];
+  const BUB=[];   /* floating speech: {x,y,text,t} */
+  function bubble(x,y,text){ BUB.push({x,y,text:text||pick(),t:3.6}); if(BUB.length>3) BUB.shift(); if(typeof beep==='function') beep(200+Math.random()*900,0.05,'square',0.03); }
+  function drawBubbles(dt){ if(!BUB.length||typeof g==='undefined') return; const W=typeof VW==='number'?VW:400;
+    for(let i=BUB.length-1;i>=0;i--){ const b=BUB[i]; b.t-=dt; if(b.t<=0){ BUB.splice(i,1); continue; }
+      const s=b.text, jitter=Math.random()<0.3?(Math.random()*4-2)|0:0;
+      g.font='8px monospace'; const L=[]; for(let i=0;i<s.length&&L.length<3;i+=56) L.push(s.slice(i,i+56));
+      const w=Math.min(W-8,Math.max(...L.map(l=>l.length))*5+10), h=L.length*10+4, x=Math.max(4,Math.min(W-w-4,b.x-w/2)), y=Math.max(4,b.y-26-h);
+      g.globalAlpha=Math.min(1,b.t*2); g.fillStyle='#000'; g.fillRect(x-1,y-1,w+2,h+2); g.fillStyle='#120818'; g.fillRect(x,y,w,h);
+      const C=['#ff3040','#ffe040','#40e060','#40a0ff','#c060ff']; g.fillStyle=C[Math.floor(T*10)%5]; g.fillRect(x,y,w,1); g.fillRect(x,y+h-1,w,1);
+      g.fillStyle=Math.random()<0.15?'#ff4060':'#f4f8ff'; g.textAlign='left'; g.textBaseline='top'; L.forEach((l,k)=>g.fillText(l,x+5+jitter,y+3+k*10));
+      g.globalAlpha=1; } }
+  window.__OBS100={LINES,pick,bubble};
+
+  /* Glitch Realm: walking up to an Observer sometimes scares it */
+  let cool=0, nmHp=null, nmLow=false, nmMenu=null;
+  if(typeof step==='function'){ const _step=step;
+    step=function(dt){ const r=_step.apply(this,arguments); const d=Math.min(0.1,dt||0.016); cool-=d;
+      try{
+        if(state==='gr'&&window.__GR67&&__GR67.GRS&&!dialog){ const G=__GR67.GRS, room=__GR67.rooms[G.room];
+          if(room&&!G.cut) for(const o of room.objs||[]){ if(o.k!=='obs') continue; const dd=Math.hypot(o.x-P.x,o.y-P.y);
+            if(dd<40&&!o._near){ o._near=true; if(cool<=0&&Math.random()<0.4){ cool=3; o.hide=Math.max(o.hide||0,1.2); bubble(o.x,o.y); } }
+            else if(dd>60) o._near=false; } }
+        if(state==='battle'&&typeof B!=='undefined'&&B&&B.cfg&&(B.cfg.id==='voidult'||B.cfg.voidUlt)){
+          if(nmHp===null) nmHp=B.hp;
+          const W=typeof VW==='number'?VW:400, rx=()=>40+Math.random()*(W-80), ry=()=>40+Math.random()*50;
+          if(B.hp<nmHp&&Math.random()<0.45&&cool<=0){ cool=2.5; bubble(rx(),ry()); }
+          nmHp=B.hp;
+          if(P.hp<=P.max*0.3&&!nmLow){ nmLow=true; if(Math.random()<0.6){ bubble(rx(),ry()); } } else if(P.hp>P.max*0.5) nmLow=false;
+          const ek=B.endKind; if(ek&&ek!==nmMenu){ nmMenu=ek; if((ek==='spare'||ek==='flee')&&Math.random()<0.7) bubble(rx(),ry()); }
+        } else if(state!=='battle'){ nmHp=null; nmMenu=null; nmLow=false; }
+        if(state==='gr'||state==='battle') drawBubbles(d); else if(BUB.length) BUB.length=0;
+      }catch(e){}
+      return r; }; }
+})();
+
+/* v100: Level Glubbb voice, trimmed from Alejandro's video (music/glubbb_hai.mp3, glubbb_hai2.mp3). Embedded so it works offline + on iOS. */
+window.GLUB_SFX=['data:audio/mpeg;base64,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','data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAA0AAAgjAAKDw8UFBgYHR0iIicnLCwwMDU1Ojo/P0RJSU1NUlJXV1xcYWFlZWpqb290dHl5fX2Ch4eMjJGRlpaamp+fpKSpqa6usrK3t7y8wcbGy8vPz9TU2dne3uPj5+fs7PHx9vb7+/8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJALHAAAAAAAAIIxyXHvXAAAAAAAAAAAAAAAAAP/zYMQAHhKKIBNYoAAMAu5LMY2/7/w/L7djCpSRiGH8jFJ3cTTnAozSs2pRbMDgNatA1J0AI+LmC3wLgBSh5RNl8vl8vm6afUggXEGTLhcNGpppv/9af/300/6003MCADmE4dGUGYJxBab1Jp/0////9NN6BgXDSCDv8oGPwQ/BBwg/9QYVJEgcJIADgkcZiEgkAiI2wRSCw+bFYP/zYsQWJWveml+JqAAAVIRQ3NhtCI0TAVoUxQgEQCPJTAwuXwvelAYIZNIgatGIYSGyghc+yCRJoIIU2agtFBlEcT5fN09rVKZNW9BKZt/Iuj345BbvUzrIGXP6HzNMzP6zVauty51GBv+pv3Uh9ZXMFu6uapq61tZOm0/////1nCQT/tf31uONDl3PQtxHLKZs3bnKXC5TSqzhQyn/82LEECPC+pwB2qgAiNSeeRiDO5YYMUFZgG42wBmMAg2CAFAIHKBoIxg4yOK6ZkalQ4yDmRo1LNkj7/1/6tTbLKiq/QvMDTZZsaKVRRLrEai6kDEzWZEibGJmUB1lcsFwhxVdzzmapMGyKaakN1+rSb1qLxobUanSRNrLTQSQSRQUgy2RPLGf7IaGEsrJQCnjASv0/lJytuRVcr1X//NixBEhe262PtJLCA1S1bWVP/N1rVl/3eMVaMkPfZpvVspfUCZ8CyaOK+8hGagzCSh0eWzeHKIqpqxvmkOYIomhkvZUMQzon1dl/VHESoJB4BhYrGILHIIBwj9+dZnqlkLQp3O5ap9qO11QzOqEVJqf9PXy3LZhtB26WB8QEUpmlefREAAnuPMIiM8Mm1jKNhJR0fL1avNt+FAc4//zYMQbJRuunV5O1MnmCJHQXh2VQw9tyHq0Wg+mnTFRjkNcYEoXYXQFUVX7K+xh/+54/OHqERradZpprHHZIiJqaW/ocyHHERQhGZGQAKAgA3iEFpSVFT87zEIxXFshG5ITsh3/olePDCElJizu01lZm/0b/OOnOybf37lmbRBQ0hcVt//6yq2kwCFiIBvyfpwSwHNsjR6Xj3+o+P/zYsQVJXISrj55kWiJn01tdkwBzCLC0EkfhAxLxARsFuXA8EPUQmhJQ6xgBgFwPYnBSHmcLLXO7/9nKfUzEPHvcadXAknsxGM10QQ2yZ7IOuB/X/zXcb2mivRDiDADgagQUP4FAXBo4H3YZB0a0oNz7uCCTBcuIEkGn3YnUcBhQ0dW4+XAl2UHInwzAjqTfWAAP0Q9+lcVyANauKz/82LEDyBzzr5WS8TQKBpOE8laNDu3l8YK4tsUyiTiFg0RMyXmWJOKw8dlMkoc6OzelpHPNtfH5W8v/aQgml1W0whgoE5xzLP/9X3JLqzAI544DMZbTGKybnOdlOfsn/3qglYJVkZDms+a1LYMM6gyOda9ymMqGWvR2/ZjSKGjLrJG4QA40knNYXMN61IwVbYIEDFo91yB4AxGwaIy//NixB0fm+7aXklHbvC3S9xZZ2kT8rWzZh8RKzn9w3fkQhyqAYsK6Kv1MUvcgCAgwRR/v5/syu2Yu2fsuyAA0gAECsewVG1jVVhyEj////blGd7Fa7edn//5SE8Vuc//+IU8//+G5RVsPiYMUQ5Vkdlt0lPyt1x2Y7SdNNj2FIGQIGY7Vhq2urVAPl78x+ubdbes29sJ6lEZblGbW//zYMQuHoMevfZixVQdUes8yNzYKVJqv6jm/9zmKlQKAP0jrzVpUmoq75ptXn3W12y7tz/ehM7YcVMJIcaxv11/9VMLIb/7fKUAOU2//9oc4Gf5tb/oSgUpXxICUAErMEu9R7V0U/jOOs284gCASSbAJx2WssfYtIkuBmgXlQKFMWRzIZ72q/nefpAmjmfX8brb3drSNXgMtDvPhv/zYsRDHhoWrZZhmRhKJzO2Nbft/r/KtvboKmZLBuNhHWE6Ex49p8s9f+0OqZsaHw24JHhc7uBBKxUQiIO/mKSX/QqeNhKlCW/v7YZ4NpXKE+rDj4xez4VwOlliQ8dYd2vqm8036xaeer9ah582vejCuAuJQijf/89GEwG4vMqMsVHzE9pdnuUq69W7XXEYohYuIQCJgdNF//9f/tP/82LEWiATPrYWepFIdd/zx3vMTJrTM1/HPF28oijzajm//vR7cseIgfEmm+wMXGv6RwEqziwArksCSX4OjWUrpa3bWV2q2rtXtUEQXwLHkF9iqURjkdktvY1YzNCx7vqMaRW9hdkig2fMwipIliNL/6jp4OcPyBogibomR1qak0dEkjRBf+/qWbDFYlTWyqvSdWmx+9aVdH/qSQpL//NixGkfs26yPsJa0Nf/UiyRgzK//ZKpJTot/9Iyc0O/1kKNyAZc2k5HYB51EotQwoIFhaG+zDhWF9hou/EtFRB3Syvc12NEwQBkIBFgqlidO1F6LM+pDUcBRiWlh5jiTut66kn0SpFfb/6kxOQGkBsa1nVWo+5xEGuferOvq1GFY1N2S9/XPQ01v9vVpn//8p//6mGEiJBWJm1qGf/zYMR6HbPCyj5DT25TBFmnG1ky5WMni7RvF0SJ5EdFkSNrPwUCP+oarL6az79ks6/fPOlLLmmqXnC6+5X331n7opxNRa5cbteVWeq0Eh4CiilrT/Uw0WCIOvd6/1QwkKMrMrHpO71QqB/dvK/1KJOMJ//5ndXs6Pr1U4iYz0fyfzDQKNqJRkmQBFvvFD2xsw8iXIV5vLxQtwiHYv/zYsSSHqO6ph5Ly4CzeYkaNOSb9xXwiLwWM/kURkOooeMU0n+P6//8UBoC0IBMy0u/2qHAwilOzH9ZEqLABQd0Vjo5D6+hBpUCocQHFCAZhCs8QwMrOi2/d0sVimLU//z3M/rybUZn3t86EVGIoGco1dnCArIAl16epGa4UzBGzZ5Vx3vb9GnthizChvHCLWfUHFaSZtLbcTEC+f//82LEpx7bwqYeSgUQUWsWjY/npqAYO6Yv85/39Z9sWQ4uREZVicedb7tBA0qtEpIQaLX5uZ2exlVJSH4GgTEU14hrWRXf/Dzr3yEZ2QrnGRGohwz1ot0U5UdrA1dHPYxdvMm7Udf2buGLf9Xr5gQEYST/tapACl1gfiEUsQQB9ofkSTZL2JZrG09Ti2gPcnqTStxqEvXpMxD59SlK//NixLskc7qZnnrFqKn9mSGdxrf9//mwjxVkKgQfrAqqtwLBlpG0FP8MIEgNGY5zSiUO51mEz0AZL82e3Bl5svJ2mqJbIY9jiT9tl6adLLtdhK25aJtfZlM1bI9082zNX3/YgVhrAK71KkQCTmzkZpYB+EvbHNLJ5xZN1TihZHZkyHKrmLClMAJ1hbVS6kTHTRERKZSaogYKuvwtdP/zYMS5IUu6jLZJhaihlznA5OW7Vzr/Y01nSlMMvOGgs1ptcUgFNKtSjtUHkx2XKaqqJVYCCgJ3K5UdSVEMzBjQo8HwE4wIjgiEqVWCuUiwDqFPNpAun0CSg9ueDosWY5l/TYJATlHNJls3TH+wp+Ez0crvZXBePQMZVQlTDQyWDCasIIWhbZqKocfookoxO0mslDs9kqyawpmv4//zYsTCIioieC56RxTv1vpNUIAb51iCO98jd5SWLmp2rzP8ds8wW+fUQLQmEYLzmiZnX+X4uslU3uoO8r0g5uzte/8IrA2X7fb9fY1rH9IJwbWzXciL238gZlU79uI1ZS+khjWY6dkkXeSimuM9FJ6vQcXWPXIoGrtLjslJWa2Z0p5s2aGqQ08xcV/Mw1jAWh81DYYaUGBHsplLaqn/82LEyR6p8ny2ekzJKE92MZ6xrNVcXO9saGFEjig6BQXBMspRO1GpYl0N0DYiWxO48GlbH5pra052A0FoASj04GNi1D7uSJ1n/hcQz3KpPZoLaWk4nun2FCAEwQgmSaaggXXOFcRmG80TINeisUYYoJOLBsHmmcMQfRItl8NF2CwCZ7Z12myGXOB14ASOq4xAzBHDB49y1F6d9H5B//NgxN4eseZwBsMQ6KCW/funzsbrxuXzTIEVGWL4LUF2Bgv9griOFBhkoTjF3c61751W1lG44gnA+Tz8cCyr1poOdVthbC5qtOGgaCMOcubcLeS+O1qNXv2Y0DrWoicUFVfaBPA1ZWQUPjQI6i4fDEc4ugfZX0DFkygfnHfq/EDyaG3GoQS9Lb16rZHNEL0aI/a1ZP3Pdt3OxXm+//NixPI2Ao51dssfpBsAHguQ/lUxq5myyzWjQoUXNrwXU2HYvNYfK5mny9xSE+kdPYmbMXppRMAMCa0uUu+tE6XhxDCmpqknZMsMS6tjyO7/+pIJ+SaJqXTJ0zFSi6asdJUepdKiWWSoaAtA9S+syOLNUU0WbdnRRWXh1GSYoo///sr//2mVFMyCgu45tG1nzF32lipi/AhBDk6l6//zYsSqKLM2slZ+G2ItjjZsfT1ezwp4catH8MRQXNFnYrUyecDE9r/21D1ltiyDsA4HD/4Eu7Yi19fJnPy2F0ADALZVdvdLlUZm6FGkpy3HASvbOpKw2G1bhrPr/7n9IBwFY+jcvcNvhjnviumpuHQAuLgHpNu2w3/8EIOAt/0RtaBBAueW/+m6HO7hjIys5F/9e/Wn/46rkhHVTSf/82LElyUL2pi+esWqE5RqAd27VAbWDLbbW49nyskO85hJ47pPM5TsjkytQYiDMUlWntsRYMka8T6Z0eo5MwHbKxQ4qlgOathX+92tGYkJaao6Wqnap3seOn4Uvfa92BwPNnrv/V/v/+DFCTP//5g85W/tLcqPs5WEhQ6X/9dQyMcpAsOY2Mkh/4f6Z7XBuYPGqKjLEEpyRguMG0cJ//NgxJIpu/66PnlRy4HIFQ/BQb3UO/xOldK1bGi8PKyMJJbbJgildwuGuy6VzNDTxDmqr4xa3jZoYq6a7jYJpktqbcW1yVmMW3qWlH33DN0pRxqO292tmu/r/f//ybwNoY92aWKyvrx30V9hifX1EwOgsNRe/2/80BowJIwL/MbTSxz3IlxsNSVDm//5pEo3//dpQ1lb//9Zch+3//NixHomVBaZdsPO9tXdLGseYI5POHh80bigelyc08fOAsGSpY4wej5ynuXqQlAwBTO9/Zfhdf5ypLhLZDb+LUNWktyuPJutIMdUDQjxyaUQ5Ivv9x72tjzHkUtWrCDZIEIheVc6+f7++rfP/XKhOchoZZIE7hDU/jKda3JgfNyVzAMHwEkg4C6M6r7m+aUAJCgThkCBg4+/mWQ/Kf/zYsRwKNQOgV7Tz0hGQ5V67IyP03jxMxu//sclZ6utE/ZP6KZ38/ayMcuUDRBgdoarGMVoUJ3dVIlRFGpdbOUqgDUdNijFiUyuBI7CpZapJTS2X5uxicksjLZGJFADFVn0sanYzSZWLuFa7z5VEJXyxGSEIDgYw8GbWX3sbuGEZ5Q89SlsO0lwy8BGQgiTxucPGx5/b1k+anSMEZH/82LEXCoDsngU3M9sig+qkktFNbuomiaMBmTgswXhROucOtRnPjppIaExqPkDDzU6KrW+/RSowJZZ2X+utG1UglNf/+eqLZ5jO7Tlp41CopEwPx9GzW/HGKxUACMgbcPH664XbvWrGdHVs3as7b1Lpprhq0H3SPDxyaxzq5ZZZfjh3Gtf7W0vl3wYepOJSaXZ2aaHrWMHLv6A9yKP//NgxEQiw7aA3stLbFEBAgBmt0tklu/qQLTc2MzImm//pc2JMwIRqw7g5xCUzXVzTI5BgfDwiq9Xb9NK1vVigEOP//+rFRv//+5Cf//iIqJGFP/qR5AzAIk5x1lEARkmGBQSsNSfi8yzvRKI0jheHg6azrLuO+ZVvpvr8y/fHWlC0XeC7ceEJcww8/+0eqTjAAsNmOf09M4dO7Kv//NixEgdk7KFlk5UzNP6kTD+zmCqSkmfOVqUcXliMu+caS///9hWL///+d///qhUlnf/6c4iJj1/9QlqFFnMu0wipEYXxHH9EYat7c8ms2wnrLhXJcLklqFN+LYi6rGgS+/1W+uwmiyOacQPiUyh3djfEAQHcoKAxBa6otGRkwm4UgoHjrbR1evqExMSHzO9HtL+3gsIcG/Km8DJP//zYsRhHzpGfNZ5R1A9iZIgJGxZorEbgBNHwvXcKalSTButOprjr//VCIXaNtzxkkIaukPEkDFZFuM7UMZys8v4wFLsv+xJgLWkeigj9ySf1dCuUXY6D6/TaNtAWJ4E1oLYx4/VL9EFlMNFVdSoVEXVlaFiKiQoo1U7/XoHAOIi7uV7VOIAmA2H2Th+JGBYTqKgRZ+O7uhwqRCwk9//82LEdB7p8nSuwwroQ6fvvRpWeJKIQ9H0I6iPkVCJP1QLD85VKnlPMlxJU+lDNAXjTyOgpSE99md5V5vn8+x+t8/TI1Vlr27oujlt7G//+Lli6ta+sds9Vf5NkkBKHBix3/HHEQsCyiobEwvI96+dq7qJvaaZr/e6bypDQUAttjYFxqB54ViVIcTFW//yTP/Cp8xViEnASvdzmlZW//NgxIgfilp0Fn5QzMMiraq5PNBZarUjNXsAMkJUA+JHMTMkGQbX3W9kEBHYjQWJR9TJtoalL000DQYw1h1GMch1OIK5/UhxRxcVT//KYVciiLX96oYaBwEAAVAMWF2dS7Jbbp//29tVbv2r+3///OcPh91GCo58yfSqpOyCgftnIcZxiksAldukl9mhbDCwbYwH+Jlh3V/2Jr0D//NixJgf896A3nzK1eFWf+ws506iXfdYxtrBUmk1Sza9Sr59qT/swwDaNdFNZ7obniRLw3wxXGIrn3NmsYj7aoxGykBjOYvo2eeSKFyBoVhaFYorM/9vNKGHq///6Ke1E01pfUz///YkbHgsAuUiAprihQBkPoVhFQHFegJZcCRCfZEY+0yQPXvWTKkb0MioC5mUrTT60XiYczZ6a//zYsSoIGN6ul5iVL5a1K1GIfwVN0WfVWrPOzmBq5kOoTuboJn5xjhfUYTFaBd1l0gI4iTMGd0alt9TVF4mhfi4yuh/6+eMjImibIon/9Pspqkv/p1oLTdCsi46BYyYPJ6m/0vWnQ+pvSMi8QYgxfIqM4WR2GqZxZkeLJYJ83oIHSbL5RHcM+G2AZyAUYncyKp8vlw8ZGhxFKpBiCD/82DEtiyMDoo+ZiTAqkHl8Wm787nFatSRWMG3eh2LWXKz7uEkoSx4PnZ/U9J6bLXMuZ2t73/9+OJ6Uvcdfhhhrff3+/w/D6Z2mn6nHTlMDPXLJmcxqUV+NUde5AQyEMFJa3QWtBtvTWouEaJuHZb/11a1l1JX1NQekp/UtRgaM90KKLMgiPswKxuw6zg8juAH2AcQ1NFMtS2RW3//82LEki6EBomc1N+33Tf3rT1UXr3YjSsyDJM230VpdQJWRRNuT9Q5sPo3A6jgfO1NC21o1QgMK4FAScqFqQsJCWiSHy0uLVtXjE95SB42uBpeS26kupafefLlNXtZ871KC/pedmpo1sp6KCTpPl4W5iKqKJFVopHTVIsGyJl6jpTGhu/orv1OkkmL0BGTbr+6LN0lsipFI1///9v///NixGgks+6E/GZgyfrQdGUwuiX0G///YcgqL609SLIoKZzEsGBdIqiarZFbKd3QUrSnHuQEtCoDDKAoQMGAvKc/mlgseFmd/M15avIzOk8DdO64SQXVLat+tGs8eXvpMqcLgC8dj5mjavl9lJKUmalwjRnjqZ40MjNjQ6X0TY2P/UiLsRZKvoLWjdq3UiiopBfwUt7NUmpb67KNk//zYsRlKfP2eF5+osVyet9FlKfqZbJ1J+k1rou9RsoxPE0cI8bR1FX//pF8TmLaVjpeWggtBiwiaF+6SMyWRUZMnWTdLeqjTonnRopkVNKWAFAwYtnm30dSRM9gxmT1RuelUtvSy1hIW9ZwGA54SyAiBcsrsc7zvPqavXreHf3ZzZkQDfcnpd6G+qRSpk8PVOA5d7XonJWjmjl17F7/82DETSpr8mhw2uVIHkLtSZa6zU1d0lIubKoSVJoUGR55r/ZlXUhQWaTH///qMG/Vr1OglqQLohIa9//1ThNhq0BnCPKyaRUJkukMJk8jYolUvGzuTRSI4PuZG2rvo5kmigo3IqTpUG91AMBY524PXVY6xylWkv+Z7B9abp5T3GDc2tjARH+t2G4t25d53/zXNe5+rv77dpE0Hmv/82LEMiYb9nByyhVJLvy2nOhRUCbobB4EjWROBzOMuqRNpQuJADYnpcwzaisdMoXGJAIUFpLozI7Z61nOabU/+1P/uSNTpnsx70Y+cQDMRBif/9Hg8ADKGGF6MVKlxeXIt2sZGIyN9ztaMphi1MQ0Wzz0CgYonTwtNErV3cdqG36n6DVuzWsz+GcVtMFVTOY2XND1JjGIdn+Z28Ku//NixCkmC/p09NLbVHhzvP3+peMCIHwVaezr4s34q5i76orMq5qq3Pdv0762uMBREzqiYu///ljU8bxHO3v9vMdtt/FPYjvj7bWz//ZS1+j1PdfoKJckz1v/q9kx3gwjqgtmPl4vLTWyLMtTdRgf20K9S92M0zBA6cJJtdUCBDC4BIQpM3BKbJLLpWRJK3cj5pI00HY+nT0GEtPpcf/zYsQgIHPyfZ5mSs38v13CzS6prPd6w3p22h2ukqqKR6jEJR2QYIqNSwuQzqS5yMtlYYEDCxEb//hAFQz9mks72MRWiRpu3rrs37f/uuofAMPgoiVv//OYaOMavrZn3UgCCIdGP/+m+JAoGUOlyQMMRsqK5KsCBOKidwwaF0FMpL0nNXYIFSg6AaWXfmxzIzEBrd01lQEiWYXJ0fX/82DELhz7hnxeTg6kdUIT7rU4upT0NVru7tn6ETizfRzlKMbNHXEQDg2NRFIMYkfdUSyT92MZH7rmNdEZbv+Zf/61Gp5u3//9FR//+PDYBf8FWAgspFtyaeKksvMuiNw7K5ijs4T1eesVblJSM9CnUAfd7nMtT16kRRZklvjNNFQWFGlXn+0rOOvnMRSs2xCmMn9JStX7Ecx/ogv/82LESR8LknT2wgsJhh/UY6sxpBe52ZzWs9O22t9Nmvu6n0omqCKqt9P/bVkKLi0jd36nqYROUbQcjFLW/7ROVQYdRNuZum+jF4fak/DSMZqW0m4esW53O3KInAYxZm+c9wIeRIEcNk7J5Bu2avgwedSIO8vjqtFcu9p5fKeLHG72uQIAmBH//Xt/RC5TJaXaRBwG4o3A9r7FCsL6//NixFwfKRZwV1gwASjRujlm348Kn/P/P73zaBUrPv9F6lQ+av7Zn8gVv/9O6mBUKggIAwECgIBNl2ZD92oGUKAHMNkgghYDaJsXRQEaOlLhUrxPWQmo0jUbjSAwq8/TjAGzrGOQo/ixW3kv7If7AOmBBTosSuOAlmdjXALy2pRmMpdq5zgqOSZ5NHlVogawdRwtytYp6176CokY5P/zYsRvOcPujl2PeAGsmZFe73COtyVZiLmk6uixXSdr81xT3xSJWPe/xRWxqrplUhyt0SyvWsOSPpInvGta0HMWkS/zjUSWPeBqle4MuMYvD712/jTfNIX3nHzh8wwnv/3ffxr0vm9v/u/pT+tn9q5bZLPI2qSyY2/vSn3nXrnVY3P76FWOCJQcPp6Kcq7b+2tsd6ste1ttYW/scZr/82DEGB9b8oD1z1ABSxDpeo1Oie55U88WiIw0w4ofOUQAaDR2UqPjpATIdpPWag9Gx5tz3dknG0M6SgihsjoTN0/VEPEoUBfC0/ubY+mx1PXREPpuy19H9bf+tShQaFE//////9DlMTo/90dakh5OVPEVNgRwHYVJTgJcZYLbpircg2BDci1afk9aCJNuaHh0KB8cK6tRWnWbUdX/82LEKR1L6oD2YgsNQsDoy+oxRU5o11R9SzYLN9St3JqZMJBEFdTf/nIQaJhQsHvV1xnV15f7orPZ6Io8rP9SJb+ZqGYDB5SZffT////9FKXt3d9G5jCIrir4kx3a5HOg4WMLAOokd/VF84gvSo3AlNDzfgVwsFFN2Z2Go3DFNy0+0RNsUaiyZ9mFpD4sSCGo6Juxax1O3Gv8xNEr//NixEMeafqRFjYQyoKQbUqNKM8RDTH/7bM003/8bXkngVU+7QODsQ7sw6VdygdBQFYTYHTpX//klkXqHkhwMhMNHUVAQaTGsrlIjaGGE0laljMOldNbjFe9F3Ch6PswHU1CHZaIgmLTHbUDtmav06qCRGufHnZNAccULHDYNaUZ8oW0IONOKG77czXrrDgpHU9OjW+o7of0MbvXg//zYMRZHfLWTAzKBRipqdXlkAn9qO+yW7y/2vVv/Wyve5HIBFQ5pWnPf/5FE1SbklOVxXJYR9GUzXzCZrvawaPtQXuGtQ4tCCSjNVT62VVl58NmCo1Lal5Mq/xmY+r+zH3mahRtqpr0BX6z+bNUBlDD3g12Olssjvb9bl6L/9frf///oSIuSAQYwytHqSKxdiAlzLbLU1wuZ+mhDv/zYsRwFfHOSDZ4xRQCRCjEAECJyuHOa0HMUGwWi5k6LAUkFQE3WRaEh4CArCwkAoMkgKzx/CUXIhIkPbhL+si7gUk+akgKRcsy3+FQEdhUz7X/6QmqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqr/82LEqBgImewOeZ5Mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'];
+
+/* v100 — GLUBBBS EVERYWHERE (Alejandro, Dec 3):
+   1) LEVEL GLUBBB has every Glubbb (named ones + the original green GLUBBB + the new GLUBBB ABOMINATION) and about 100 in total.
+      ALL of them chase you. When one reaches you it squeaks "hai am glubbbb" in a random fast squeaky voice (bubble: "hai am glubbbbbbbbb").
+      Only 10 of them are dangerous: if one of those catches you, you are sent back to the start (normal Backrooms respawn, gore-free).
+      They are slower than you, only chase when close, and give you a few safe seconds after a respawn.
+   2) Every Backrooms level gets at least one safe Glubbb with misspelled baby-talk.
+   3) A FAKE GLUBBB (not a real Glubbb: it spells everything correctly and talks creepy) in the Glitch Realm and the Ultraverse.
+   All other Glubbbs everywhere stay safe. */
+(function(){
+  const CATCH_BUB='hai am glubbbbbbbbb', CATCH_SAY='hai am glubbbb';
+  let lastVoice=0, sfxOk=true; const POOL=[];
+  function playClip(rateLo,rateHi,vol){ const L=window.GLUB_SFX; if(!sfxOk||!L||!L.length) return false;
+    try{ let a=POOL.find(x=>x.paused||x.ended); if(!a){ if(POOL.length>=5) a=POOL[0]; else { a=new Audio(); POOL.push(a); } }
+      a.src=L[Math.floor(Math.random()*L.length)]; a.preservesPitch=false; a.mozPreservesPitch=false; a.webkitPreservesPitch=false;
+      a.playbackRate=rateLo+Math.random()*(rateHi-rateLo); a.volume=vol==null?0.9:vol; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); return true; }catch(e){ sfxOk=false; return false; } }
+  function speak(){ try{ if(window.speechSynthesis&&window.SpeechSynthesisUtterance){ const u=new SpeechSynthesisUtterance(CATCH_SAY); u.pitch=1.5+Math.random()*0.5; u.rate=1.7+Math.random()*1.3; u.volume=0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); return true; } }catch(e){} return false; }
+  function chirp(){ if(typeof beep==='function'){ const f=700+Math.random()*500; beep(f,0.05,'square',0.04); setTimeout(()=>beep(f*1.3,0.05,'square',0.04),60); setTimeout(()=>beep(f*1.6,0.06,'square',0.04),120); } }
+  /* catch: the real voice from his video, random pitch/speed. Fallback: speech, then a chirp. */
+  function squeak(){ const now=Date.now(); if(now-lastVoice<350) return; lastVoice=now; if(!playClip(1.05,1.6,0.95)&&!speak()) chirp(); }
+  /* chatter while they swarm you: same voice, throttled so it never piles up */
+  let lastChat=0; function chatter(){ const now=Date.now(); if(now-lastChat<700) return; lastChat=now; if(!playClip(1.3,2.0,0.55)) chirp(); }
+  window.__GLUB100={squeak,CATCH_BUB,CATCH_SAY};
+
+  /* ---------- GLUBBB ABOMINATION sprite: many little Glubbbs stuck together (4 frames, 128x128) ---------- */
+  function makeNation(){ if(typeof IMG==='undefined'||!IMG.glubbb||IMG.glubbb_nation) return; const src=IMG.glubbb; if(!src.width) return;
+    const cv=document.createElement('canvas'); cv.width=768; cv.height=192; const c=cv.getContext('2d'); c.imageSmoothingEnabled=false;
+    const spots=[[64,100,34],[34,104,28],[94,104,28],[48,78,28],[80,78,28],[64,56,30],[22,84,22],[106,84,22],[40,52,22],[88,52,22],[64,32,26],[52,16,18],[78,14,18],[18,110,18],[110,110,18]];
+    for(let f=0;f<4;f++) spots.forEach(([x,y,s],i)=>{ const fr=(f+i)%4, wob=Math.round(Math.sin((f+i)*1.6)*2);
+      const S2=s*3.4, X2=96+(x-64)*1.05, Y2=40+y*1.15; c.drawImage(src,fr*64,0,64,64,f*192+X2-S2/2+wob,Y2-S2*0.8+((i+f)%2),S2,S2); });
+    IMG.glubbb_nation=cv; }
+
+  /* ---------- LEVEL GLUBBB roster: add the original green GLUBBB, the ABOMINATION, and fill to ~100 ---------- */
+  const BABY=['glubbb!! u my fwiend??','me glubbb. me smol. me hapy','hehe glubbb glubbb','u smel liek sun. me liek sun','me lost me shoo. me no hav feets','glubbb!! hug?? hug??','me eated a crayon. it was blu','we is evewywhere hehe'];
+  if(typeof g83Roster==='function'){ const _r=g83Roster;
+    g83Roster=function(){ makeNation(); const list=_r.apply(this,arguments);
+      list.push({id:'orig', name:'GLUBBB', im:'glubbb', fw:64,fh:64, lines:['I am glubbb. Me eat sun. Me pouerful','buai buai frendo'], hh:0.95});
+      list.push({id:'nation', name:'GLUBBB ABOMINATION', im:'glubbb_nation', fw:192,fh:192, lines:['GLUBBB ABOMINATION: we iz glubbb!! mani glubbb!!','GLUBBB ABOMINATION: me an me an me an me... we stik togevver. so warm','GLUBBB ABOMINATION: no be scaredd. we is frendos. ALL of us'], hh:1.9, nation:true, slow:0.55});
+      let k=0; while(list.length<100){ const n=k++; list.push({id:'clone'+n, name:'GLUBBB', im:'glubbb', fw:64,fh:64, lines:['GLUBBB: '+BABY[n%BABY.length]], hh:0.9}); }
+      /* exactly 10 dangerous ones, spread out (they look like the others; tiny tell: a little darker) */
+      const clones=list.filter(p=>/^clone/.test(p.id)); for(let i=0;i<10;i++){ const p=clones[Math.floor(i*clones.length/10)+3]||clones[i]; p.danger=true; }
+      return list; }; }
+  if(typeof g83Spots==='function'){ const _s=g83Spots;
+    g83Spots=function(){ const base=_s.apply(this,arguments).slice(0,24); const out=base.slice();
+      out.push({x:8.5,y:21.5});   /* ABOMINATION gets its own corner */
+      const far=(x,y)=>out.every(p=>Math.hypot(p.x-x,p.y-y)>1.3);
+      for(let y=3.5;y<=23.5;y+=1.6) for(let x=3.5;x<=23.5;x+=1.6){
+        if(x<9&&y<9) continue;                                   /* start corner stays clear */
+        if(x>19.5&&y<9) continue; if(x>20&&y>20) continue;        /* slides + key stay clear */
+        if(far(x,y)) out.push({x,y}); }
+      return out; }; }
+  /* the ABOMINATION should be at the reserved spot (index 25 in roster = after orig) */
+  if(typeof g83BuildList==='function'){ const _b=g83BuildList;
+    g83BuildList=function(){ const L=_b.apply(this,arguments); const n=L.find(p=>p.nation); if(n){ n.x=n.hx=8.5; n.y=n.hy=21.5; } const fl=(x,y)=>walk(x,y), used={};
+      L.forEach(p=>{ let bx=p.hx, by=p.hy;
+        if(!fl(bx,by)||used[Math.floor(bx)+'_'+Math.floor(by)]){ let done=false; for(let r=1;r<=6&&!done;r++) for(let dy=-r;dy<=r&&!done;dy++) for(let dx=-r;dx<=r&&!done;dx++){ const x=Math.floor(p.hx)+dx+0.5, y=Math.floor(p.hy)+dy+0.5; if(fl(x,y)&&!used[Math.floor(x)+'_'+Math.floor(y)]&&Math.hypot(x-4.5,y-4.5)>3){ bx=x; by=y; done=true; } } }
+        used[Math.floor(bx)+'_'+Math.floor(by)]=1; p.x=p.hx=p.sx=bx; p.y=p.hy=p.sy=by; });
+      return L; }; }
+
+  /* ---------- the chase ---------- */
+  function walk(x,y){ const c=(typeof brCell==='function')?brCell(x,y):'#'; return typeof brFloor==='function'?brFloor(c):c!=='#'; }
+  if(typeof g83Tick==='function'){ const _t=g83Tick;
+    g83Tick=function(dt){ _t.apply(this,arguments); if(!g83Z()) return; const S=MCS&&MCS.br; if(!S) return;
+      S._g100grace=Math.max(0,(S._g100grace||0)-dt);
+      const nc=(typeof adminNcOn==='function'&&adminNcOn())||(S.noclip>0);
+      if(dialog||MENU||MCS.cut||S.slideAnim) return;
+      for(const p of g83List()){
+        p.pause=Math.max(0,(p.pause||0)-dt);
+        const dx=S.x-p.hx, dy=S.y-p.hy, d=Math.hypot(dx,dy);
+        if(d<6.5&&p.pause<=0&&S._g100grace<=0){
+          const sp=(p.slow||1)*(p.danger?1.9:3.2)*dt, nx=p.hx+dx/d*sp, ny=p.hy+dy/d*sp;
+          if(walk(nx,p.hy)) p.hx=nx; if(walk(p.hx,ny)) p.hy=ny; p.g=Math.max(p.g||0,0.3);
+          p.chat=(p.chat||Math.random()*1.5)-dt; if(p.chat<=0&&d<4.5){ p.chat=1.2+Math.random()*1.2; if(!p.bub||p.bub.s!==CATCH_BUB) p.bub={s:'hai glubbbbb',t:1}; chatter(); } }
+        else if(d>9){ p.hx+=(p.sx-p.hx)*Math.min(1,dt*0.3); p.hy+=(p.sy-p.hy)*Math.min(1,dt*0.3); }
+        p.x=p.hx; p.y=p.hy;
+        if(d<0.65&&p.pause<=0&&S._g100grace<=0){
+          p.bub={s:CATCH_BUB,t:2.2}; p.g=2; squeak();
+          if(p.danger&&!nc){
+            S._g100grace=3.5; for(const q of g83List()){ q.hx=q.x=q.sx; q.hy=q.y=q.sy; q.pause=1; }
+            if(typeof poiKick==='function') poiKick(['* GLUBBB: '+CATCH_BUB,'* That one was NOT friendly.','* You are back at the start of LEVEL GLUBBB. (Your items are still with you.)']);
+            S._g100caught=(S._g100caught||0)+1; return;
+          }
+          p.pause=1.2; const k=Math.max(d,0.01); const bx=p.hx-dx/k*0.6, by=p.hy-dy/k*0.6; if(walk(bx,by)){ p.hx=bx; p.hy=by; }   /* a harmless one just squeaks and bounces back */
+        } } }; }
+  /* tiny tell on the 10 dangerous ones: drawn a little darker */
+  if(typeof p37Blit==='function'){ const _bl=p37Blit; p37Blit=function(im,wx,wy,hh,opts){ if(window.__g100drawDanger&&opts){ opts=Object.assign({},opts,{bright:false}); } return _bl.call(this,im,wx,wy,hh,opts); }; }
+  if(typeof g83Draw==='function'){ g83Draw=function(){
+      if(!g83Z()) return; const S=MCS&&MCS.br, list=g83List(); if(!S||S.slideAnim||MCS.cut) return;
+      const a=list.map(p=>[(p.x-S.x)**2+(p.y-S.y)**2,p]).filter(q=>q[0]<160); a.sort((u,v)=>v[0]-u[0]);
+      for(const [,p] of a){ const fr=g83Frames(p); if(!fr||!fr.length) continue; const t=typeof T==='number'?T:0;
+        const f=(p.g>0?Math.floor(t*6):Math.floor(t*1.6))%fr.length, hop=p.g>0?Math.abs(Math.sin(t*9))*0.12:0;
+        window.__g100drawDanger=!!p.danger; p37Blit(fr[f],p.x,p.y,p.hh||0.95,{dy:0.08+hop,bright:true}); window.__g100drawDanger=false; } }; }
+
+  /* ---------- a safe Glubbb in EVERY Backrooms level ---------- */
+  const HAS=new Set(['home','grocery','thalasso','froide','glubbb','fun']);
+  const ZLINES={office:'me werk at offis. me pres butons. glubbb',red:'dis hall is red liek ketchup. me no eat it tho',garage:'vroom vroom!! me drive car. me no hav licens',fields:'so much gras!! me roll in it. glubbb',motion:'evewyting moov!! me dizzy glubbb',pits:'me falled in pit. it ok. me bounce',lights:'who turn off da lites?? me scare. glubbb',pipe:'pipes go drip drip. me drink it. bad idea',courtyard:'windos lookin at me. me look bak. glubbb'};
+  function zg(){ const S=MCS&&MCS.br; if(!S||!BR||!BR.M) return null; const z=typeof brZoneId==='function'?brZoneId():'home'; if(HAS.has(z)) return null;
+    if(S._g100Z!==z||S._g100M!==BR.M){ S._g100Z=z; S._g100M=BR.M;
+      const st=(BR._poiStart)||{x:S.x,y:S.y}; const N=BR.M.length, sx=Math.floor(st.x), sy=Math.floor(st.y), seen={}, q=[[sx,sy,0]]; seen[sx+'_'+sy]=1; let pick=null;
+      while(q.length){ const [x,y,d]=q.shift(); if(d>=5&&d<=9){ let n=0; for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) if(walk(x+a+0.5,y+b+0.5)) n++; if(n>=2){ pick={x:x+0.5,y:y+0.5}; break; } }
+        if(d>12) break; for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+a,Y=y+b,k=X+'_'+Y; if(X<1||Y<1||X>=N-1||Y>=N-1||seen[k]||!walk(X+0.5,Y+0.5)) continue; seen[k]=1; q.push([X,Y,d+1]); } }
+      if(!pick) pick={x:st.x+1.5,y:st.y+1.5};
+      const meta=(typeof brZoneMeta==='function'&&brZoneMeta(z))||{name:z};
+      S._g100=[{id:'zone_'+z,x:pick.x,y:pick.y,hx:pick.x,hy:pick.y,f:0,g:0,cool:0,bub:null,glubbb:1,name:'GLUBBB',line:ZLINES[z]||('me visit '+String(meta.name||'here').toLowerCase()+'!! glubbb')}]; }
+    return S._g100; }
+  function zgTarget(){ const L=zg(), S=MCS&&MCS.br; if(!L||!S) return null; const p=L[0]; return Math.hypot(p.x-S.x,p.y-S.y)<1.55?p:null; }
+  { const _bu=typeof brUpdate==='function'?brUpdate:null; if(_bu) brUpdate=function(dt){ const r=_bu.apply(this,arguments); const L=zg(), S=MCS&&MCS.br;
+      if(L&&S) for(const p of L){ p.f+=dt; p.g=Math.max(0,p.g-dt); p.cool=Math.max(0,p.cool-dt); if(p.bub){ p.bub.t-=dt; if(p.bub.t<=0) p.bub=null; } p.x=p.hx+Math.sin(p.f*0.8)*0.18;
+        if(Math.hypot(S.x-p.x,S.y-p.y)<5.2&&p.cool<=0){ p.g=2.4; p.cool=22; p.bub={s:p.line.length>28?p.line.slice(0,28)+'..':p.line,t:3}; if(typeof beep==='function'){ beep(520,0.08,'triangle',0.05); setTimeout(()=>beep(780,0.1,'triangle',0.05),110); } } }
+      return r; }; }
+  { const _pp=typeof brDrawPoolProps==='function'?brDrawPoolProps:null; if(_pp) brDrawPoolProps=function(){ _pp.apply(this,arguments); const L=zg(), S=MCS&&MCS.br; if(!L||!S||S.slideAnim||MCS.cut) return;
+      const fr=typeof poiFrames==='function'?poiFrames('glubbb',64,64):null; if(!fr) return; const t=typeof T==='number'?T:0;
+      for(const p of L){ const f=(p.g>0?Math.floor(t*4):Math.floor(t*1.6))%Math.min(4,fr.length); p37Blit(fr[f],p.x,p.y,0.95,{dy:0.08+(p.g>0?Math.abs(Math.sin(t*7))*0.1:0),bright:true}); } }; }
+  { const _bd=typeof brDraw==='function'?brDraw:null; if(_bd) brDraw=function(){ const r=_bd.apply(this,arguments); const L=zg(), S=MCS&&MCS.br; if(!L||!S||S.slideAnim||MCS.cut) return r;
+      if(typeof partyBubble==='function') for(const p of L) partyBubble(p,0.95,0.1);
+      if(!dialog&&!MENU&&zgTarget()) txt((typeof IS_TOUCH!=='undefined'&&IS_TOUCH?'A: ':'Z: ')+'talk to GLUBBB',200,205,'#ffe9a0',9,'center'); return r; }; }
+  { const _use=typeof brPoolUse==='function'?brPoolUse:null; if(_use) brPoolUse=function(){ const t=zgTarget(); if(t){ t.g=2; t.bub=null; say(['* GLUBBB: '+t.line,'* GLUBBB: glubbb glubbb!! (it waves at you)']); return true; } return _use(); }; }
+  window.__GLUB100.zone=()=>zg();
+
+  /* ---------- FAKE GLUBBB: not a real Glubbb. It spells everything right, and that is the creepy part. ---------- */
+  const FAKE_LINES=[['* GLUBBB?: Hello. I am Glubbb. I am a completely normal Glubbb.','* GLUBBB?: I spell every word correctly. Real Glubbbs do that too. Right?','* GLUBBB?: Please come closer. I would like to be your friend. Forever.','* (It does not blink. Something about it is wrong.)'],
+    ['* GLUBBB?: Glubbb glubbb. That is what we say. I have practiced.','* GLUBBB?: I do not eat sun. I eat... other things.','* GLUBBB?: Do not tell the real ones I am here.'],
+    ['* GLUBBB?: Why are you looking at me like that?','* GLUBBB?: I am smiling. This is a smile.','* (The DNA tracker beeps: NOT GLUBBB.)']];
+  let fakeI=0; const fakeTalk=()=>{ say(FAKE_LINES[fakeI++%FAKE_LINES.length]); };
+  function drawFake(X,Y,t){ if(typeof sprite!=='function') return; const jit=Math.random()<0.08?((Math.random()*4-2)|0):0;
+    sprite('glubbb',Math.floor(t*4)%4,0,X+jit,Y,0.75);
+    /* wrong eyes: two red pin-points that never blink, and a too-wide stitched grin */
+    g.fillStyle='#000'; g.fillRect(X-12+jit,Y-20,5,4); g.fillRect(X-5+jit,Y-20,5,4); g.fillStyle='#ff2030'; g.fillRect(X-11+jit,Y-19,2,2); g.fillRect(X-4+jit,Y-19,2,2);
+    g.fillStyle='#000'; g.fillRect(X-13+jit,Y-13,13,1); g.fillStyle='#fff'; for(let i=0;i<4;i++) g.fillRect(X-12+i*3+jit,Y-14,1,3); }
+  /* Glitch Realm: in GLITCH METROPOLIS */
+  if(window.__GR67){ const R=__GR67.rooms, metro=R.find(r=>r&&/METROPOLIS/i.test(r.name||''));
+    if(metro&&!(metro.objs||[]).some(o=>o.fake100)){ metro.objs=metro.objs||[]; metro.objs.push({k:'fakeglub',fake100:true,x:330,y:200,trad:30,draw:(o)=>drawFake(o.x,o.y,typeof T==='number'?T:0),talk:fakeTalk}); } }
+  /* Ultraverse: in the ERROR FIELD (Galamety solo; the fake just watches and talks when you get close) */
+  const UVL=['GLUBBB?: Hello, Galamety. I am a real Glubbb.','GLUBBB?: Your brother is not here. I checked.','GLUBBB?: I spell correctly. Is that bad?','GLUBBB?: Come closer. I will not do anything.'];
+  let uvBub=null, uvCool=0;
+  if(typeof step==='function'){ const _step=step; step=function(dt){ const r=_step.apply(this,arguments);
+      try{ if(state==='uv'&&window.__UV78){ const U=__UV78.get(); if(U&&U.mode==='area'&&U.room===0){ const fx=340, fy=206, t=typeof T==='number'?T:0;
+            drawFake(fx,fy,t); uvCool-=Math.min(0.1,dt||0.016);
+            if(Math.hypot(U.x-fx,U.y-fy)<60&&uvCool<=0){ uvCool=4; uvBub={s:UVL[Math.floor(Math.random()*UVL.length)],t:3.2}; if(typeof beep==='function') beep(180,0.12,'sine',0.05); }
+            if(uvBub){ uvBub.t-=Math.min(0.1,dt||0.016); if(uvBub.t<=0) uvBub=null; else { const w=uvBub.s.length*5+10, x=Math.max(4,Math.min(396-w,fx-w/2)); g.fillStyle='#000'; g.fillRect(x-1,fy-58,w+2,16); g.fillStyle='#fff'; g.fillRect(x,fy-57,w,14); if(typeof txt==='function') txt(uvBub.s,x+w/2,fy-54,'#000',8,'center'); } } } } }catch(e){}
+      return r; }; }
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='b377b4fa65d6346f';
+const GAME_BUILD='d1f3e5aa68f8c845';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
