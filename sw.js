@@ -1,6 +1,6 @@
 // WORLDS service worker. Network-first for the game page and version.json so the
 // existing NEW UPDATE banner still works when you're online. Cache fallback when offline.
-const CACHE='worlds-2008646a7dc1cfe8';
+const CACHE='worlds-9a038b5bc0df203c';
 const PRECACHE=[
   './',
   './index.html',
