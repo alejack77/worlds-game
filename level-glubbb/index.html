@@ -30034,12 +30034,231 @@ CR.state=()=>({credits:!!CRD,select:!!SEL,sel:SEL&&SEL.sel,rows:SEL&&SEL.rows.ma
 CR.start=startCredits; CR.skip=()=>{ if(CRD){ CRD.t=CRD.dur+2; } };
 })();
 
+// ======================= v124: CHAPTER 7 WOOD WORLD REWORK - THE RIVER VALLEY TREK =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Wood World is no longer the shared template (town -> house -> 3 levers -> tile bridge -> dark cave -> gallery).
+// It is now a trek DOWN A RIVER VALLEY to the Crazy Axe's lumber camp, with its own mechanic: LOG ROLLING
+// (push a log into the river and it floats into place as a bridge; fill the holes in the beavers' dam the same way).
+// Rooms keep their numbers (saves never move): 5-14 get new maps/objects in place, 15-22 are new. 15 -> 23 rooms.
+// Kept: TIMBER TOWN (FILE 2 start), STUMP FOREST, LOG JAM, THE CHOPPING GROUND, THE SAVED FOREST, Lou/Maple/Annie,
+// GRUMBLE TOTEM (existing model), THE CRAZY AXE, the BLUE SHARD, both hidden Glubbbs (HOLLOW TRUNK + HOLLOW LOG).
+// New characters are drawn here in code (no old model reused).
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[7]||MC_CH[7].d124||typeof D98==='undefined') return;
+const C=MC_CH[7]; if(C.rooms.length!==15) return; C.d124=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  forest:{...BASE,floor:'#4a7a34',floor2:'#508238',speck:'#6aa84a',wall:'#3a2a18',wallHi:'#5a4228',wall2:'#24180c',water:'#2a6ab0',waterHi:'#9ad0ff',current:'#1e5a90'},
+  bank:{...BASE,floor:'#5a8a3a',floor2:'#62923f',speck:'#8ac060',wall:'#3a2a18',wallHi:'#5a4228',wall2:'#24180c',water:'#2c74c0',waterHi:'#a8dcff',current:'#2060a0'},
+  bed:{...BASE,floor:'#b89a68',floor2:'#c0a270',speck:'#8a7048',wall:'#6a5030',wallHi:'#8a6a40',wall2:'#4a3820',water:'#3a7ab8',waterHi:'#a0d0f0'},
+  camp:{...BASE,floor:'#c8a868',floor2:'#d0b070',speck:'#a88848',wall:'#5a3a1c',wallHi:'#7a5230',wall2:'#3a2410',water:'#2a5a8a',waterHi:'#6aa0d0'},
+  grove:{...BASE,floor:'#2f5a2a',floor2:'#33602e',speck:'#5a9a48',wall:'#1e2a14',wallHi:'#34462a',wall2:'#10180a',water:'#2a5a8a',waterHi:'#6aa0d0'},
+  lodge:{...BASE,floor:'#8a5a30',floor2:'#925f33',speck:'#6a4020',wall:'#5a3a1c',wallHi:'#8a6038',wall2:'#3a2410'},
+  mush:{...BASE,floor:'#3a4a6a',floor2:'#3e4e70',speck:'#c070e0',wall:'#1e2236',wallHi:'#343a5a',wall2:'#10121e'},
+};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'T', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c='.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*7+y*11)%17===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+// ---------- LOG ROLLING ----------
+function brKey(x,y){ return x+'_'+y; }
+{ const _t=mcTile; mcTile=function(tx,ty){ const c=_t(tx,ty); if(c==='~'&&MCS){ const r=mcRoom(); if(r&&r.logs){ const st=mcRS(); if(st.br&&st.br[brKey(Math.max(0,Math.min(24,tx)),ty)]) return '='; } } return c; }; }
+{ const _p=mcPush; mcPush=function(b,sx,sy){ const r=mcRoom(); if(r&&r.logs){ const st=mcRS(); if(MCS.pushCD>0) return; const i=st.blocks.findIndex(q=>q[0]===b[0]&&q[1]===b[1]);
+      if(i>=0){ const nx=b[0]+sx, ny=b[1]+sy; if(mcTile(nx,ny)==='~'){ st.blocks.splice(i,1); st.br=st.br||{}; st.br[brKey(nx,ny)]=1; MCS.pushCD=0.3; MC_RC=null;
+          try{ beep(220,0.12,'sine',0.07); setTimeout(()=>beep(140,0.18,'sine',0.06),90); }catch(e){} mcToast('* SPLOOSH! The log floats into place.',1.2);
+          if(r.onLog) r.onLog(st); mcSave(); return; }
+        if(mcSolidT(nx,ny,true)) return; st.blocks[i]=[nx,ny]; MCS.pushCD=0.22; try{ beep(180,0.05,'square',0.04); }catch(e){} return; } }
+    return _p(b,sx,sy); }; }
+function drawLogTile(t,X,Y,vert){ const Q=(x,y,w,h,c)=>{ t.fillStyle=c; t.fillRect(X+x,Y+y,w,h); };
+  if(vert){ Q(1,0,14,16,'#000'); Q(2,0,12,16,'#9a6232'); Q(4,0,2,16,'#c88a50'); Q(10,0,1,16,'#6a3e1c'); Q(2,5,12,1,'#6a3e1c'); }
+  else { Q(0,1,16,14,'#000'); Q(0,2,16,12,'#9a6232'); Q(0,4,16,2,'#c88a50'); Q(0,10,16,1,'#6a3e1c'); Q(6,2,1,12,'#6a3e1c'); } }
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); let swap=false; const old=ch.pal;
+    if(r&&r.pal124&&!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0))){ ch.pal=r.pal124; swap=true; }
+    let c; try{ c=_rc(); } finally { if(swap) ch.pal=old; }
+    if(r&&r.logs){ const st=mcRS(); if(st.br){ const t=c.getContext('2d'); for(const k of Object.keys(st.br)){ const [x,y]=k.split('_').map(Number); drawLogTile(t,x*16,y*16,!!r.logVert); } } }
+    return c; }; }
+// logs (blocks) look like logs in Wood World
+{ const _bl=C.block; C.block=function(X,Y){ const r=mcRoom(); if(r&&r.logs){ R('#000',X,Y-3,16,18); R('#9a6232',X+1,Y-2,14,16); R('#c88a50',X+1,Y-2,14,3); R('#6a3e1c',X+1,Y+12,14,2);
+      R('#d8a868',X+4,Y+3,8,7); R('#9a6232',X+6,Y+5,4,3); return; } if(_bl) return _bl(X,Y); g.fillStyle='#000'; g.fillRect(X,Y-4,16,20); g.fillStyle=C.pal.block||'#8a6a4a'; g.fillRect(X+1,Y-3,14,18); g.fillStyle=C.pal.blockHi||'#b08a62'; g.fillRect(X+1,Y-3,14,4); }; }
+function resetStump(x,y){ return {k:'sign',x,y,trad:24,draw:(o,X,Y)=>{ R('#000',X-9,Y-10,18,11); R('#8a5a30',X-8,Y-9,16,9); R('#d8a860',X-8,Y-9,16,3); R('#ffe14a',X-2,Y-17+Math.round(Math.sin(T*4)),4,4); },
+  talk:()=>{ const r=mcRoom(), st=mcRS(); if(st.solved&&r.lockReset){ say(['* A RESET STUMP. The job here is done, so it just sits there being a stump.']); return; }
+    say(['* A RESET STUMP. "Logs stuck? Knock here and the beavers will float new ones back."'],()=>{ st.blocks=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='B') st.blocks.push([x,y]); }));
+      if(!r.keepBridges) st.br={}; MC_RC=null; mcSave(); mcToast('* Knock knock! Fresh logs float back.',1.6); }); }}; }
+// ---------- new characters (drawn here, brand new) ----------
+const CP={'#':'#08060e',b:'#8a5a30',B:'#5a3a1c',n:'#3a2010',w:'#ffffff',y:'#ffd23a',r:'#d83a2a',u:'#2a5ad0',g:'#4aa84a',G:'#2a6a2a',o:'#e07a2a',k:'#20141c',s:'#c8ccd8',S:'#8a8e9a',t:'#a8763a',p:'#f0a0c0',m:'#c070e0',M:'#7a3aa0',l:'#f4f0d8',f:'#3a8ac0',F:'#a0d8ff',e:'#f0e060'};
+const grid=(X,Y,rows,s)=>{ s=s||2.4; const h=rows.length, w=rows[0].length, x0=Math.round(X-w*s/2), y0=Math.round(Y-h*s);
+  for(let r=0;r<h;r++) for(let c=0;c<w;c++){ const ch=rows[r][c]; if(!ch||ch==='.') continue; g.fillStyle=CP[ch]||'#f0f'; g.fillRect(x0+Math.round(c*s),y0+Math.round(r*s),Math.ceil(s),Math.ceil(s)); } };
+const SPR={
+ paddle:["...######...","..#uuuuuu#..",".#uuwwwwuu#.","..########..",".#bbbbbbbb#.","#bb#bbbb#bb#","#bbbbnnbbbb#",".#bbbwwbbb#.","..#rrrrrr#..",".#rrwrrwrr#.",".#rrrrrrrr#.","..#bbbbbb#..","..#bb##bb#..","..###..###.."],
+ otter:["..........","..######..",".#bbbbbb#.","#bb#bb#bb#","#bbbbbbbb#",".#bnnnnb#.","..#bwwb#..",".#bbbbbb#.","#bbbbbbbb#",".#bb##bb#.",".###..###."],
+ hoot:["..#....#..",".#t#..#t#.",".#tttttt#.","#ttwwttwwt#".slice(0,10),"#tw#tt#wt#","#tttyyttt#",".#tttttt#.","#tbtbtbtt#","#tttttttt#",".#tttttt#.","..#y##y#.."],
+ fish:["..........","...####...","..#ffff#..",".#ffwFff#.","#fff#Ffff#","#ffffffff#",".#ffFFff#.","..#ffff#..","...#ff#...","..#f##f#..","..##..##.."],
+ sawyer:["....####....","..##ssss##..",".#ssSSSSss#.","#sS##SS##Ss#","#sSwkSSwkSs#","#sSSSSSSSSs#","#sSSS##SSSs#",".#ssSSSSss#.","..##ssss##..","....#bb#....","...#bbbb#...","...#b##b#...","...##..##..."],
+ mushkid:["...######...","..#mmmmmm#..",".#mmlmmlmm#.","#mmmmmmmmmm#","############","...#llll#...","...#wllw#...","...#llll#...","...#l##l#...","...##..##..."],
+ oak:["....#########....","..##GGGGGGGGG##..",".#GGgGGGGGgGGGG#.","#GGGGGgGGGGGGgGG#","#GgGGGGGGGgGGGGG#",".##GGGGgGGGGGG##.","...###bbbbb###...","....#bBbbbBb#....","....#b#bbb#b#....","....#bwbbbwb#....","....#bbbnbbb#....","....#bBbbbBb#....","...#bbbbbbbbb#...","..#bb#bbbbb#bb#..",".###..#####..###."],
+ sprout:["....##....","...#gg#...","..#gGgg#..","...#gg#...","....#b#...","...#bbb#..","..#bwbwb#.","..#bbbbb#.","...#b#b#..","...##.##.."],
+};
+const who=(x,y,spr,lines,o)=>Object.assign({k:'npc',x,y,solid:10,trad:30,draw:(q,X,Y)=>grid(X,Y+Math.round(Math.sin(T*2.2+x)*1),SPR[spr],(o&&o.s)||2.4),talk:()=>say(typeof lines==='function'?lines():lines.slice())},o||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(lines.slice())});
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }});
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||28,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||7),mc:true},o)});
+const chaser=(x,y,en,sp)=>({k:'chaser',x,y,x0:x,sp:sp||34,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||7),mc:true},o)});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const tent=(x,y,col)=>({k:'deco',x,y,draw:(o,X,Y)=>{ g.fillStyle='#000'; g.beginPath(); g.moveTo(X-18,Y); g.lineTo(X,Y-24); g.lineTo(X+18,Y); g.fill(); g.fillStyle=col; g.beginPath(); g.moveTo(X-15,Y-1); g.lineTo(X,Y-21); g.lineTo(X+15,Y-1); g.fill(); R('#2a1a0a',X-3,Y-10,6,10); }});
+const sawblade=(x,y)=>({k:'deco',x,y,draw:(o,X,Y)=>{ const a=T*2; R('#000',X-9,Y-19,18,18); R('#c8ccd8',X-8,Y-18,16,16); for(let i=0;i<8;i++){ const q=a+i*Math.PI/4; R('#8a8e9a',X+Math.cos(q)*8-1,Y-10+Math.sin(q)*8-1,3,3); } R('#5a3a1c',X-2,Y-12,4,4); }});
+const glowshroom=(x,y,c)=>({k:'deco',x,y,glow:30,draw:(o,X,Y)=>{ R('#000',X-6,Y-12,12,7); R(c||'#c070e0',X-5,Y-11,10,5); R('#ffffff',X-3,Y-10,2,2); R('#000',X-2,Y-6,4,6); R('#f4f0d8',X-1,Y-6,2,6); }});
+// ---------- keep what must stay ----------
+const keepGlub=(r)=>(r.objs||[]).filter(o=>(o.glubbb!==undefined&&o.glubbb!==null&&o.glubbb!==false)||o.k==='hide114');
+const ROOM=C.rooms;
+// new room indices
+const PINES=15, OWL=16, CANYON=17, DAM=18, MUSH=19, CAMP=20, TRACK=21, NURSERY=22;
+const LV=C.lv||7;
+// ---------- 1 STUMP FOREST -> RIVERBANK ----------
+ROOM[1].e=5;
+// ---------- 5 RIVERBANK (log-rolling tutorial) ----------
+Object.assign(ROOM[5],{name:'RIVERBANK',banner:true,enc:false,w:1,e:6,logs:true,keepBlocks:true,pal124:PAL.bank,
+  map:M({w:1,e:1}).rect(13,1,13,13,'~').pts([[9,7],[9,11],[6,3]],'B').pts([[3,2],[4,2],[20,2],[21,12],[18,4],[17,11]],'T').done(),
+  enter:once('w124_bank',['* The wooden floor turns into soft grass. You hear water.','* A river runs across the valley. Too deep to swim.']),
+  objs:[sign(56,92,['* "LOG ROLLING 101" (carved by a beaver)','* "Push a log into the river. SPLOOSH! It floats and you can walk on it."','* "Walk into a log to push it."']),resetStump(56,200),
+   who(300,90,'otter',['* OTTER POP: Hi hi hi! You\'re not a log! You walk funny!','* OTTER POP: The river goes DOWN the valley, all the way to the CRAZY AXE\'s camp.','* OTTER POP: He sends chopped trees down the river. Bonk, bonk, bonk. It\'s too noisy to nap!'])]});
+delete ROOM[5].n; delete ROOM[5].tick;
+// ---------- 6 BEAVER DOCK (2-wide river, HOLLOW TRUNK to the north) ----------
+Object.assign(ROOM[6],{name:'BEAVER DOCK',banner:true,w:5,e:2,n:7,logs:true,keepBlocks:true,pal124:PAL.bank,solvedMsg:null,
+  map:M({w:1,e:1,n:1}).rect(16,1,17,13,'~').pts([[11,7],[10,4],[8,11],[6,10]],'B').rect(19,3,22,3,'T').rect(19,11,22,11,'T').pts([[2,2],[2,12],[7,1],[14,13]],'T').done(),
+  enter:once('w124_dock',['* An old wooden dock. Little boats are tied up... but nobody is rowing them.']),
+  objs:[who(150,200,'paddle',()=>mcFlag('w124_dam')?['* CAPTAIN PADDLE: You fixed our DAM?! Every beaver in the valley is doing a happy tail-slap!']:
+     ['* CAPTAIN PADDLE: Ahoy! Captain Paddle, river beaver, at your service.','* CAPTAIN PADDLE: My ferry is stuck. The CRAZY AXE chopped holes in our BIG DAM downstream.','* CAPTAIN PADDLE: Now the river runs wild and my boats spin in circles.','* CAPTAIN PADDLE: Push logs into the river to make bridges, then follow the water down the valley.','* CAPTAIN PADDLE: (There\'s a hollow tree up north, too. Something giggles in there.)']),
+   resetStump(40,200),sign(280,40,['* NORTH: HOLLOW TRUNK.  EAST: LOG JAM, then SAWMILL SQUARE.'])]});
+delete ROOM[6].tick;
+// ---------- 7 HOLLOW TRUNK (optional, hidden Glubbb stays) ----------
+{ const r=ROOM[7]; const keep=keepGlub(r);
+  Object.assign(r,{name:'HOLLOW TRUNK',banner:true,s:6,w:null,e:null,pal124:PAL.lodge,
+   map:M({s:1,wall:'#'}).rect(1,1,3,13,'T').rect(21,1,23,2,'T').rect(21,12,23,13,'T').pts([[8,3],[16,3],[8,11],[16,11]],'T').done(),
+   objs:[who(150,130,'otter',['* OTTER FIZZ: This is our secret clubhouse! It\'s INSIDE a tree!','* OTTER FIZZ: The tree is hollow because it is super old. Older than my grandma\'s grandma.','* OTTER FIZZ: Something in the barrel keeps saying "glubbb". We pretend not to hear.']),
+     gold(280,160,25,'a shiny river pebble (it\'s worth something!)')].concat(keep)}); }
+// ---------- 2 LOG JAM stays (crate puzzle), east -> SAWMILL SQUARE ----------
+// ---------- 8 SAWMILL SQUARE: a town built on both river banks ----------
+{ const r=ROOM[8]; const keep=(r.objs||[]).filter(o=>o.k!=='deco');
+  Object.assign(r,{name:'SAWMILL SQUARE',banner:true,w:2,e:PINES,n:9,pal124:PAL.forest,
+   map:M({w:1,e:1,n:1}).rect(15,1,16,5,'~').rect(15,9,16,13,'~').rect(2,1,4,2,'T').rect(20,1,22,2,'T').pts([[2,12],[22,12],[7,12],[19,9]],'T').done(),
+   enter:D98.once('d111_town',()=>say(['* A little town built on both sides of the river, joined by a plank bridge.','* Half the trees around it are just stumps.'])),
+   objs:keep.concat([{k:'deco',x:256,y:-20,draw:()=>{ for(let yy=96;yy<144;yy+=6){ R('#000',238,yy,36,6); R('#b07846',239,yy+1,34,4); } R('#5a3a1c',238,94,2,52); R('#5a3a1c',272,94,2,52); }},tent(70,60,'#d83a2a'),tent(340,60,'#3a8ae0'),who(340,200,'otter',['* OTTER POP\'S MOM: My kids keep rolling logs into the river. Thank you for encouraging that.','* OTTER POP\'S MOM: ...Downstream there\'s a forest that whispers. Stay on the path.'])])}); }
+// ---------- 9 BEAVER LODGE (Lou's house, new map) ----------
+{ const r=ROOM[9]; const keep=(r.objs||[]).slice();
+  Object.assign(r,{name:'BEAVER LODGE',banner:true,s:8,w:null,e:null,pal124:PAL.lodge,
+   map:M({s:1,wall:'#'}).rect(1,1,23,1,'T').pts([[1,7],[23,7],[10,4],[14,4]],'T').done(),objs:keep}); }
+// ---------- 15 WHISPERING PINES (encounter forest, OWL'S HOLLOW to the north) ----------
+ROOM[PINES]={name:'WHISPERING PINES',banner:true,enc:true,w:8,e:CANYON,n:OWL,pal124:PAL.forest,
+  map:M({w:1,e:1,n:1}).rect(4,1,5,5,'T').rect(4,9,5,13,'T').rect(9,3,10,11,'T').rect(14,1,15,4,'T').rect(14,9,15,13,'T').rect(19,3,20,5,'T').rect(19,9,20,11,'T').done(),
+  enter:once('w124_pines',['* The pines lean in close. They whisper... "shhhh... shhhh..."','* (It\'s just the wind. Probably.)']),
+  objs:[walker(200,200,170,320,'hootcarving'),walker(120,40,100,200,'plankster'),sign(40,60,['* "WHISPERING PINES. They are NOT talking about you." - the pines'])]};
+// ---------- 16 OWL'S HOLLOW (optional) ----------
+ROOM[OWL]={name:"OWL'S HOLLOW",banner:true,s:PINES,w:null,e:null,pal124:PAL.grove,
+  map:M({s:1}).rect(1,1,6,4,'T').rect(18,1,23,4,'T').pts([[9,9],[15,9],[3,11],[21,11]],'T').done(),
+  objs:[who(200,100,'hoot',()=>{ if(!mcFlag('w124_owl')){ mcSet('w124_owl'); P.gold+=40; mcSave(); return ['* ELDER HOOT: Hooo... a visitor who is not made of wood. How rare.','* ELDER HOOT: Listen, little traveler. The CRAZY AXE was not always crazy.','* ELDER HOOT: He was a woodcutter\'s helper. He chopped ONE tree a year and planted TEN.','* ELDER HOOT: Then a cold blue light fell into his handle... and he started spinning.','* ELDER HOOT: Take this. Owls collect shiny things. I have too many. (+40 G)']; }
+     return ['* ELDER HOOT: The blue light is the other half of your BLUE LEAF. Free it, and he will stop.']; },{s:2.6}),
+   heal(80,200,'a pine-cone pancake'),sign(320,200,['* Scratched into the bark: "WHO? WHO? ...WHOOO took my glasses?" (They are on its head.)'])]};
+// ---------- 17 SPLINTER CANYON (two rivers, log rolling) ----------
+ROOM[CANYON]={name:'SPLINTER CANYON',banner:true,w:PINES,e:DAM,logs:true,keepBlocks:true,pal124:PAL.bank,
+  map:M({w:1,e:1,wall:'#'}).rect(8,1,9,13,'~').rect(15,1,16,13,'~').pts([[6,7],[5,4],[5,10],[3,4],[3,10]],'B').pts([[11,2],[12,2],[11,12],[12,12],[20,3],[21,11]],'T').done(),
+  enter:once('w124_canyon',['* Two rivers crash through a rocky canyon. Splinters float everywhere.','* (Bring logs down to the middle row, then push them east. Logs float across bridges you already built!)']),
+  objs:[resetStump(40,212),sign(40,40,['* "TWO RIVERS. FOUR LOGS. ONE SPARE. GOOD LUCK." - Captain Paddle'])]};
+// ---------- 18 THE BROKEN DAM (story + plug the holes) ----------
+const DAMH=[[14,3],[14,7],[14,11]];
+ROOM[DAM]={name:'THE BROKEN DAM',banner:true,w:CANYON,e:10,logs:true,keepBlocks:true,keepBridges:true,lockReset:true,pal124:PAL.bank,solvedMsg:null,
+  map:(()=>{ const m=M({w:1,e:1,gateE:1,wall:'#'}).rect(14,1,14,13,'T'); for(const [x,y] of DAMH) m.set(x,y,'~'); m.rect(15,1,17,13,'~').rect(15,6,17,8,'.'); return m.pts([[10,3],[10,7],[10,11],[7,5]],'B').done(); })(),
+  enter:once('w124_dam_in',['* WHOOOSH! A huge beaver dam stretches across the valley...','* ...but it has three big CHOPPED HOLES. Water gushes through every one.','* (Push a log into each hole to plug it!)']),
+  onLog:(st)=>{ if(st.solved) return; if(DAMH.every(([x,y])=>st.br&&st.br[brKey(x,y)])){ st.solved=true; mcSet('w124_dam'); MC_RC=null; try{ fanfareSmall(); }catch(e){} mcSave();
+      mcCut([{draw:()=>{ R('#0a1a2a',0,0,VW,VH); for(let i=0;i<14;i++) R('#9a6232',60+i*20,90+Math.round(Math.sin(T*3+i)*2),18,40); R('#2a6ab0',0,140,VW,40); txt('THE DAM IS FIXED!',200,40,'#ffe14a',16,'center'); },
+        lines:['* Plunk. Plunk. PLUNK! The last hole is plugged.','* The water stops gushing. The river downstream goes quiet...','* Beavers pop up everywhere and slap their tails. SLAP SLAP SLAP!','* The lock gate on the east side swings open.']}],null); } },
+  objs:[who(70,210,'paddle',()=>mcFlag('w124_dam')?['* CAPTAIN PADDLE: You did it! The river is calm. Now the valley below is dry enough to walk!']:['* CAPTAIN PADDLE: Our beautiful dam! Three holes, chopped clean.','* CAPTAIN PADDLE: Plug them with logs. Push one into each gushing hole!']),
+   resetStump(40,40)]};
+// ---------- 10 DRY RIVERBED (was THE WATERWHEEL) ----------
+Object.assign(ROOM[10],{name:'DRY RIVERBED',banner:true,enc:true,w:DAM,e:11,pal124:PAL.bed,tick:null,
+  map:M({w:1,e:1,wall:'#'}).rect(1,1,23,2,'#').rect(1,12,23,13,'#').pts([[5,5],[6,5],[12,9],[13,9],[18,4],[19,10],[9,3],[16,11]],'T').done(),
+  enter:once('w124_bed',['* With the dam fixed, the riverbed below is dry. Pebbles, puddles and very surprised fish.']),
+  objs:[who(120,90,'fish',['* FLOPPY FISH: blub? BLUB! Where did my water go?!','* FLOPPY FISH: Oh, the dam is fixed? It comes back slow and gentle? ...okay. I will wait in my puddle.']),
+    who(300,170,'fish',['* GRUMPY CARP: I have lived in this river for 40 years.','* GRUMPY CARP: Logs bonking my head every day. Today: no logs. Just peace. Thank you.']),
+    walker(200,70,140,330,'pinecone'),walker(160,170,80,260,'sawdustpixie'),gold(360,110,30,'a lost fishing lure')]});
+// ---------- 11 THE LOG FLUME (was STEPPING STUMPS): ride the current ----------
+Object.assign(ROOM[11],{name:'THE LOG FLUME',banner:true,w:10,e:12,pal124:PAL.forest,
+  map:(()=>{ const m=M({w:1,e:1,wall:'#'}).rect(1,1,23,13,'~');
+    const path=[[0,7],[1,7],[2,7],[3,7],[4,7],[4,6],[4,5],[4,4],[4,3],[5,3],[6,3],[7,3],[8,3],[9,3],[9,4],[9,5],[9,6],[9,7],[9,8],[9,9],[9,10],[9,11],[10,11],[11,11],[12,11],[13,11],[14,11],[14,10],[14,9],[14,8],[14,7],[14,6],[14,5],[14,4],[14,3],[15,3],[16,3],[17,3],[18,3],[19,3],[19,4],[19,5],[19,6],[19,7],[20,7],[21,7],[22,7],[23,7],[24,7]];
+    for(let i=0;i<path.length-1;i++){ const [x,y]=path[i],[nx,ny]=path[i+1]; m.set(x,y,nx>x?'R':ny<y?'U':'D'); } m.set(24,7,'.');
+    m.rect(1,6,2,8,'.'); m.rect(21,6,23,8,'.'); m.rect(2,9,2,13,'.'); m.rect(22,9,22,13,'.'); m.rect(2,13,22,13,'.'); return m.done(); })(),
+  tick:(dt)=>{ const tx=Math.floor(P.x/16), ty=Math.floor((P.y-3)/16), c=mcTile(tx,ty), cu=MC_CURRENT[c]; if(!cu) return; const k=Math.min(1,dt*10);
+    if(cu[0]){ const ny=P.y+((ty*16+12)-P.y)*k; if(!mcBlocked(P.x,ny)) P.y=ny; } else { const nx=P.x+((tx*16+8)-P.x)*k; if(!mcBlocked(nx,P.y)) P.x=nx; } },
+  enter:once('w124_flume',['* An old log flume! The water still flows... and it carries you along.','* (Step into the current and ride it!)']),
+  objs:[gold(150,52,20,'an acorn coin'),gold(232,180,20,'an acorn coin'),gold(300,52,20,'an acorn coin'),sign(20,92,['* "LOG FLUME. KEEP ARMS AND LEAVES INSIDE THE RIDE."'])]});
+// ---------- 12 HOLLOW LOG (dark; hidden glowing Glubbb stays; MUSHROOM RING to the south) ----------
+{ const r=ROOM[12]; const keep=keepGlub(r);
+  Object.assign(r,{name:'HOLLOW LOG',banner:true,enc:true,dark:true,w:11,e:CAMP,s:MUSH,pal124:PAL.lodge,
+   map:M({w:1,e:1,s:1,wall:'#'}).rect(1,1,23,2,'#').rect(1,12,10,13,'#').rect(14,12,20,13,'#').rect(5,3,6,5,'T').rect(5,9,6,11,'T').rect(17,3,18,6,'T').rect(17,9,18,10,'T').done(),
+   objs:[glowshroom(60,60,'#7ad0ff'),glowshroom(250,200),glowshroom(330,60,'#ffd23a'),sign(90,200,['* Carved inside the log: "BOO!" ...it\'s very old. Nobody is scared anymore.']),
+     walker(150,60,120,240,'knotimp'),walker(290,120,240,340,'woodpecker'),gold(190,200,25,'a glowing acorn')].concat(keep)}); }
+// ---------- 19 MUSHROOM RING (optional, south of HOLLOW LOG) ----------
+ROOM[MUSH]={name:'MUSHROOM RING',banner:true,n:12,w:null,e:null,pal124:PAL.mush,
+  map:M({n:1}).pts([[6,4],[18,4],[4,8],[20,8],[6,11],[18,11]],'T').done(),
+  objs:[glowshroom(200,70),glowshroom(120,110,'#7ad0ff'),glowshroom(280,110,'#ffd23a'),D98.save(200,140,['* A ring of glowing mushrooms. It feels safe here.']),
+    who(110,200,'mushkid',['* MOSSY: Shh! You\'re standing in a FAIRY RING. That means you\'re a guest.','* MOSSY: Guests get free naps. That\'s the rule.','* MOSSY: The saws at the camp are loud. Mushrooms hate loud.']),
+    who(290,200,'mushkid',['* MOSSY\'S BROTHER: I\'m a mushroom. I live in the dark. I glow when I\'m happy.','* MOSSY\'S BROTHER: You make me glow. ...that\'s not weird. That\'s normal mushroom stuff.'])]};
+// ---------- 20 LUMBER CAMP (the Crazy Axe's camp, story) ----------
+ROOM[CAMP]={name:'LUMBER CAMP',banner:true,w:12,e:TRACK,pal124:PAL.camp,
+  map:M({w:1,e:1,wall:'#'}).rect(1,1,23,1,'T').pts([[4,4],[5,4],[19,4],[20,4],[4,11],[20,11],[12,12]],'T').done(),
+  enter:D98.once('w124_camp',()=>mcCut([{draw:()=>{ R('#2a1a0a',0,0,VW,VH); for(let i=0;i<9;i++){ R('#5a3a1c',30+i*40,120,22,30); R('#d8a860',30+i*40,120,22,5); } txt('CHOP . . . CHOP . . . CHOP',200,60,'#ffe14a',12,'center'); },
+     lines:['* The trees end. Stumps. Stumps. Stumps everywhere.','* Tents, piles of logs, saw blades hanging on hooks...','* This is the CRAZY AXE\'s LUMBER CAMP.','* Somewhere ahead, the chopping is getting closer.']}],null)),
+  objs:[tent(90,100,'#c8402a'),tent(310,100,'#c8402a'),tent(200,60,'#8a6a3a'),sawblade(150,200),sawblade(260,200),D98.save(60,200,['* A save star glows between the stumps. Even here, it\'s warm.']),
+   who(200,150,'sawyer',()=>{ const a=['* SAWYER: Eek! Don\'t worry, I\'m a saw, but I\'m a NICE saw.','* SAWYER: I used to work for the CRAZY AXE. I quit!','* SAWYER: He doesn\'t even LOOK at the trees anymore. His eyes just spin and spin.','* SAWYER: There\'s a blue light stuck in his handle. Since it got there, he can\'t stop.'];
+      if(!mcFlag('w124_sawyer')){ mcSet('w124_sawyer'); mcSave(); a.push('* SAWYER: The runaway saw carts on the track ahead will chase you. Just step aside... or fight them.','* SAWYER: And the old GRUMBLE TOTEM guards the last grove. Be nice to it. It\'s grumpy, not mean.'); } return a; }),
+   sign(360,40,['* A wanted poster: "WANTED: MORE TREES. REWARD: MORE TREES." (Signed: THE CRAZY AXE)'])]};
+// ---------- 21 SAW TRACK (runaway saw carts chase you) ----------
+ROOM[TRACK]={name:'SAW TRACK',banner:true,w:CAMP,e:13,pal124:PAL.camp,
+  map:M({w:1,e:1,wall:'#'}).rect(4,1,4,10,'T').rect(8,4,8,13,'T').rect(12,1,12,10,'T').rect(16,4,16,13,'T').rect(20,1,20,10,'T').done(),
+  enter:once('w124_track',['* Rails twist between log walls. Something rumbles. Clack-clack-clack...']),
+  objs:[chaser(160,200,'plankster',30),chaser(300,40,'sawdustpixie',32),sawblade(100,220),sawblade(290,220),gold(345,200,30,'a golden bolt')]};
+// ---------- 13 TOTEM CLEARING (GRUMBLE TOTEM, existing model) ----------
+{ const r=ROOM[13]; Object.assign(r,{w:TRACK,e:14,pal124:PAL.grove,
+   map:M({w:1,e:1,gateE:1}).rect(1,1,5,3,'T').rect(19,1,23,3,'T').rect(1,11,5,13,'T').rect(19,11,23,13,'T').pts([[10,2],[14,2],[10,12],[14,12]],'T').done()}); }
+// ---------- 14 THE LAST GROVE (was CARVING GALLERY): Elder Oak story ----------
+Object.assign(ROOM[14],{name:'THE LAST GROVE',banner:true,last:true,w:13,e:3,s:NURSERY,pal124:PAL.grove,
+  map:M({w:1,e:1,s:1}).rect(1,1,23,2,'T').pts([[3,5],[21,5],[3,10],[21,10],[7,12],[17,12]],'T').done(),
+  enter:D98.once('w124_grove',()=>say(['* One giant old oak stands here. The very last big tree.','* CHOP... CHOP... the sound is right behind the next hill.'])),
+  objs:[who(200,120,'oak',()=>['* ELDER OAK: ...little one. You came all the way down the river.','* ELDER OAK: The beavers, the otters, the owl... they all believe in you.','* ELDER OAK: When the axe is calm again, plant my seeds in the stumps of the forest beyond.','* ELDER OAK: Trees come back. That is what trees do. Go.'],{s:2.8,solid:20,trad:40}),
+   D98.save(320,200,['* The oak\'s roots hum softly. (The last save before THE CHOPPING GROUND.)']),sign(60,200,['* SOUTH: SAPLING NURSERY.  EAST: THE CHOPPING GROUND.'])]});
+// ---------- 22 SAPLING NURSERY (optional; a small Leafy Green World callback) ----------
+ROOM[NURSERY]={name:'SAPLING NURSERY',banner:true,n:14,w:null,e:null,pal124:PAL.forest,
+  map:M({n:1}).pts([[4,4],[8,4],[16,4],[20,4],[4,10],[20,10]],'T').done(),
+  objs:[who(200,130,'sprout',['* LITTLE SPROUT: Hi! I\'m a sapling from LEAFY GREEN WORLD!','* LITTLE SPROUT: SPROUT from the stall sent a whole box of us through a crack in the multiverse.','* LITTLE SPROUT: When the forest is safe, we\'ll grow up big here. Promise!']),
+   heal(100,190,'a sweet maple drop'),gold(300,190,35,'a box of seed money'),sign(200,40,['* "SAPLING NURSERY. PLEASE DO NOT STEP ON THE BABIES."'])]};
+// ---------- LOG JAM east exit already = 8; CHOPPING GROUND west already = 14 ----------
+ROOM[2].w=6;
+// ---------- old save data for reworked rooms: start them fresh with the new maps ----------
+for(let i=5;i<ROOM.length;i++) ROOM[i].v124=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===7){ const room=MC_CH[7].rooms[r];
+      if(room&&room.v124&&!st.v124){ st.v124=1; st.blocks=[]; room.map.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='B') st.blocks.push([x,y]); })); st.br={};
+        if(r!==13){ st.gone={}; st.away={}; st.solved=!room.map.some(r2=>r2.includes('G')); } } } return st; }; }
+// ---------- saves inside a reworked room: never stuck in a new wall ----------
+{ const _c=mcContinue; mcContinue=function(s){ const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===7&&!mcRoom().side&&mcBlocked(P.x,P.y)){ let best=null,bd=1e9;
+      for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } }catch(e){} return r0; }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+window.__W124={rooms:ROOM.map(r=>r.name),DAMH,PINES,OWL,CANYON,DAM,MUSH,CAMP,TRACK,NURSERY};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f62af8295ddde49a';
+const GAME_BUILD='eca7ba18c1b1bc1a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
