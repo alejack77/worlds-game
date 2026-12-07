@@ -29900,12 +29900,164 @@ if(typeof MUS43_DEFS!=='undefined'){
 }
 })();
 
+// ======================= v122: CHAPTER CREDITS + DELTARUNE-STYLE CHAPTER SELECT =======================
+// Alejandro: "when you beat a chapter ... make it play credits, and then you go to the new chapter in the machine area"
+//            "do the chapter select from Deltarune, that you have to go out of the chapter to go do another chapter"
+// - When a chapter's ending happens (final boss beaten / spared, shard in hand), a short credits roll plays (tap to skip).
+// - Then you stand next to that chapter's machine and the CHAPTER SELECT opens: done chapters get a star,
+//   the next chapter is NEW, the ones after it are locked (?????). Leaving a chapter = picking another one at a machine.
+// - Saves: chapters that were already finished when a save is loaded are quietly marked as "credits seen",
+//   so FILE 1 / FILE 2 / complete saves never get surprise credits. Only flags cred_N are added.
+(function(){ if(typeof MC_CH==='undefined'||typeof mcUpdate!=='function') return;
+const CR={}; let CRD=null, SEL=null;
+// how each chapter's ending is detected (the same thing its machine checks)
+CR.done=[
+  ()=>mcFlag('mc_fixed'),
+  ()=>mcFlag('boss_claytron'),
+  ()=>mcFlag('gala_escaped'),
+  ()=>mcFlag('boss_coldshark'),
+  ()=>mcFlag('boss_abomb'),
+  ()=>mcFlag('tbc'),
+  ()=>(MCS.shards.black|0)>0,
+  ()=>(MCS.shards.blue|0)>=2,
+  ()=>(MCS.shards.white|0)>0,
+  ()=>(MCS.shards.green|0)>0,
+  ()=>(MCS.shards.lightblue|0)>0,
+];
+CR.boss=[null,['claytron','boss_claytron'],['galamety','gala_escaped'],['coldshark','boss_coldshark'],['abomb','boss_abomb'],['gameeater','boss_gameeater'],
+  ['distking','boss_distking'],['crazyaxe','boss_crazyaxe'],['giantphone','boss_giantphone'],['glassking','boss_glassking'],['unknown10','boss_unknown']];
+CR.mini=[[],['kilnkeeper'],['todust','kingsnapper'],['bigpuff','abomination'],['rattlebox'],['clawmaster'],['mirrormaw'],['grumbletotem'],['drumbo'],['chandella'],['scribble10','warden10','abomecho10']];
+CR.shard=[null,'shard','shard','shard','shardBl','shardM','shardK','shardB','shardW','shardG','u10shB'];
+function done(c){ try{ return !!(MCS&&CR.done[c]&&CR.done[c]()); }catch(e){ return false; } }
+function title(c){ return (MC_CH[c]&&MC_CH[c].title)||'?????'; }
+function visited(c){ return !!(MCS&&((MCS.visited&&MCS.visited['ch'+c])||MCS.ch===c)); }
+function status(c){ if(!MC_CH[c]) return 'soon'; if(done(c)) return 'done'; if(visited(c)) return 'open';
+  if(c>0&&done(c-1)&&MC_CH[c].ready!==false) return 'new'; return 'locked'; }
+window.__CR122=CR; CR.doneFn=done; CR.status=status;
+// ---- quiet migration: anything already finished in a loaded save counts as "credits seen" ----
+const SEEN=new WeakSet();
+function initSave(){ if(!MCS||SEEN.has(MCS)) return; SEEN.add(MCS); SEL=null; CRD=null; MCS.flags=MCS.flags||{}; MCS.shards=MCS.shards||{};
+  for(let c=0;c<CR.done.length;c++) if(done(c)) MCS.flags['cred_'+c]=1; }
+// ---- the machine that ends a chapter ----
+function exitMachine(c){ const ch=MC_CH[c]; if(!ch) return null;
+  for(let ri=ch.rooms.length-1;ri>=0;ri--){ const r=ch.rooms[ri]; for(const o of (r.objs||[])) if(o.k==='machine'){
+      let vis=true; try{ if(o.show&&!o.show()) vis=false; if(o.hide&&o.hide()) vis=false; }catch(e){}
+      if(vis) return {room:ri,o}; } }
+  return null; }
+// ---- credits ----
+function enemyNames(c){ const out=[]; const pool=(MC_CH[c]&&MC_CH[c].pool)||[];
+  for(const id of pool){ const e=ENEMIES.find(x=>x.id===id); if(e&&!out.some(o=>o.id===id)) out.push(e); } return out; }
+function bossLine(c){ const b=CR.boss[c]; if(!b) return null; const cfg=MC_BOSS[b[0]]; const f=MCS.flags[b[1]];
+  const fate=c===2?'ESCAPED FROM':(f==='spare'?'SPARED':f?'DEFEATED':'BEATEN'); return {cfg,name:(cfg&&cfg.name)||'???',fate}; }
+function fmtTime(s){ s=Math.floor(s||0); const h=Math.floor(s/3600), m=Math.floor(s/60)%60; return (h?h+'h ':'')+m+'m'; }
+function buildCredits(c){ const L=[]; const add=(t,col,size,gap,extra)=>L.push(Object.assign({t,col:col||'#fff',size:size||10,gap:gap||16},extra||{}));
+  add('CHAPTER '+c+' COMPLETE','#ffe14a',18,30); add(title(c),'#ffffff',12,40);
+  const b=bossLine(c); if(b){ add('FINAL BOSS','#8ac8ff',8,14); add(b.name,'#ffffff',12,14); add(b.fate,b.fate==='SPARED'?'#7aff9a':'#ff9a8a',8,12,{boss:b.cfg}); L[L.length-1].gap=86; }
+  const mini=CR.mini[c].map(k=>MC_BOSS[k]).filter(Boolean); if(mini.length){ add('MINI-BOSSES','#8ac8ff',8,14); for(const m of mini) add(m.name,'#fff',10,14); L[L.length-1].gap=30; }
+  const en=enemyNames(c); if(en.length){ add('MONSTERS YOU MET','#8ac8ff',8,14); add('','#fff',8,46,{parade:en}); for(const e of en) add(e.name,'#ddd',9,13); L[L.length-1].gap=30; }
+  add('YOUR RUN','#8ac8ff',8,14); add('LV '+P.lv+'   HP '+P.max,'#fff',10,14); add('SPARED '+(P.spares|0)+'   BEATEN '+(P.kills|0),'#fff',10,14); add('TIME '+fmtTime(MCS.time),'#fff',10,30);
+  if(CR.shard[c]) add('','#fff',8,40,{shard:CR.shard[c]});
+  add('WORLDS','#ffe14a',16,20); add('MULTIVERSE CHAOS','#c8b4ff',10,24);
+  add('CREATED BY','#8ac8ff',8,14); add('ALEJANDRO JACK','#fff',12,24);
+  add('3D, PIXEL ART & CODE HELPER','#8ac8ff',8,14); add('POIO','#fff',12,30);
+  add('THANK YOU FOR PLAYING!','#ffe14a',12,40);
+  const n=c+1; add(MC_CH[n]?('NEXT: CHAPTER '+n+' - '+title(n)):'NEXT: CHAPTER '+n+' IS COMING SOON','#7aff9a',10,20);
+  let h=0; for(const l of L) h+=l.gap; return {lines:L,h}; }
+function startCredits(c){ MCS.flags['cred_'+c]=1; mcSave(); const B0=buildCredits(c);
+  CRD={c,t:0,lines:B0.lines,h:B0.h,dur:20,stars:[...Array(50)].map((_,i)=>[(i*97)%400,(i*61)%240,1+(i%3)])};
+  CRD.speed=(B0.h+240)/CRD.dur; try{ fanfareSmall(); }catch(e){} }
+function endCredits(){ const c=CRD.c; CRD=null; const m=exitMachine(c);
+  if(m){ const o=m.o, r=MC_CH[c].rooms[m.room]; mcEnterRoom(c,m.room,{x:o.x+(r.side?30:0),y:r.side?o.y:o.y+22}); }
+  mcSave(); openSelect(m?m.o._dr122prev:null,c+1); }
+function updCredits(dt){ CRD.t+=dt; if(CRD.t>1.2&&(pressed.a||pressed.b)){ endCredits(); return; } if(CRD.t>=CRD.dur+1.5) endCredits(); }
+function drawCredits(){ const C=CRD; g.fillStyle='#000'; g.fillRect(0,0,VW,VH);
+  for(const s of C.stars){ const y=(s[1]-C.t*6*s[2]+2400)%240; g.fillStyle=s[2]===3?'#8888aa':'#44445a'; g.fillRect(s[0],y,s[2]>2?2:1,s[2]>2?2:1); }
+  let y=240-C.t*C.speed;
+  for(const l of C.lines){ if(y>-120&&y<300){
+      if(l.t) txt(l.t,200,Math.round(y),l.col,l.size,'center');
+      if(l.boss&&l.boss.sheet){ const fr=Math.floor(C.t*4)%4; if(l.boss.fw===128) sprite(l.boss.sheet,fr,0,200,Math.round(y)+80,0.55,128,128,64,124); else sprite(l.boss.sheet,fr,0,200,Math.round(y)+78,1); }
+      if(l.parade){ const n=l.parade.length, w=Math.min(48,340/Math.max(1,n)); for(let i=0;i<n;i++){ const e=l.parade[i]; if(e.sheet) sprite(e.sheet,Math.floor(C.t*4+i)%4,0,200-(n-1)*w/2+i*w,Math.round(y)+40,0.62); } }
+      if(l.shard){ try{ const s=pxSprite(l.shard); g.drawImage(s,200-s.width*3,Math.round(y)+Math.sin(C.t*3)*3,s.width*6,s.height*6); }catch(e){} } }
+    y+=l.gap; }
+  if(C.t>1.2) txt(IS_TOUCH?'tap to skip':'Z: skip',392,230,'#555',7,'right'); }
+// ---- Deltarune-style CHAPTER SELECT ----
+function selRows(){ const rows=[]; const n=MC_CH.length; for(let c=0;c<=n;c++) rows.push({c}); 
+  let other=[]; try{ other=mcTravelList().filter(o=>o.k!=='ch'); }catch(e){} if(other.length) rows.push({other}); rows.push({close:true}); return rows; }
+function openSelect(prev,want){ initSave(); const rows=selRows(); let sel=rows.findIndex(r=>r.c===want); if(sel<0||status(want)==='locked'||status(want)==='soon') sel=rows.findIndex(r=>r.c===MCS.ch);
+  SEL={rows,sel:Math.max(0,sel),prev:prev||null,t:0,msg:null,mt:0}; MCCHSEL=null; try{ SFX.ok(); }catch(e){} }
+CR.open=openSelect;
+function rowY(i){ return 40+i*13; }
+function pick(){ const S=SEL, r=S.rows[S.sel];
+  if(r.close){ SEL=null; try{ SFX.sel(); }catch(e){} return; }
+  if(r.other){ SEL=null; MCCHSEL={travel:true,sel:0,opts:r.other,scroll:0}; try{ SFX.ok(); }catch(e){} return; }
+  const c=r.c, st=status(c), here=c===MCS.ch;
+  const buzz=m=>{ S.msg=m; S.mt=2.2; try{ beep(140,0.2,'square',0.06); }catch(e){} };
+  if(here){ SEL=null; mcToast('* You are already in '+title(c)+'.',1.8); return; }
+  if(st==='locked'||st==='soon'){ if(c===MCS.ch+1&&S.prev){ const p=S.prev; SEL=null; p(); return; }
+    return buzz(st==='soon'?'* Chapter '+c+' is coming in a future update!':'* Finish Chapter '+(c-1)+' first!'); }
+  if(st==='new'){ SEL=null;
+    if(c===MCS.ch+1&&S.prev){ S.prev(); return; }
+    if(c===10&&typeof mcTBC10==='function'){ mcTBC10(); return; }
+    const ch=MC_CH[c]; mcCut(ch.intro||[],()=>{ mcEnterRoom(c,0,null); mcSave(); }); return; }
+  // done or in-progress chapter somewhere else: leave this chapter and warp there
+  SEL=null; if(typeof mcWarpStart==='function') mcWarpStart({k:'ch',ch:c,name:'CHAPTER '+c+': '+title(c)}); else { mcEnterRoom(c,0,null); mcSave(); } }
+function updSelect(dt){ const S=SEL, n=S.rows.length; S.t+=dt; if(S.mt>0) S.mt-=dt;
+  if(pressed.up){ S.sel=(S.sel+n-1)%n; try{ SFX.sel(); }catch(e){} }
+  if(pressed.down){ S.sel=(S.sel+1)%n; try{ SFX.sel(); }catch(e){} }
+  if(pressed.b){ SEL=null; try{ SFX.sel(); }catch(e){} return; }
+  if(pressed.a&&S.t>0.25){
+    if(LASTTAP&&performance.now()-LASTTAP.t<250){ const ty=LASTTAP.y; LASTTAP=null; const i=S.rows.findIndex((r,k)=>ty>=rowY(k)-3&&ty<rowY(k)+11);
+      if(i<0) return; if(i!==S.sel){ S.sel=i; try{ SFX.sel(); }catch(e){} return; } }
+    pick(); } }
+function drawSelect(){ const S=SEL; g.fillStyle='rgba(0,0,0,0.94)'; g.fillRect(0,0,VW,VH);
+  txt('CHAPTER SELECT',200,8,'#ffffff',14,'center'); txt('Pick a chapter. To play another one, you leave this one.',200,25,'#888',7,'center');
+  S.rows.forEach((r,i)=>{ const y=rowY(i), on=S.sel===i; if(on) drawHeart(30,y+5);
+    if(r.close){ txt('CLOSE',44,y,on?'#ff0':'#aaa',10); return; }
+    if(r.other){ txt('OTHER PLACES (Backrooms...)',44,y,on?'#ff0':'#aaa',10); return; }
+    const c=r.c, st=status(c), lab=c===0?'Prologue':'Chapter '+c;
+    if(st==='locked'||st==='soon'){ txt(lab+':',44,y,on?'#776':'#555',10); txt(st==='soon'?'COMING SOON':'? ? ? ? ?',134,y,'#555',10); return; }
+    txt(lab+':',44,y,on?'#ff0':'#fff',10); txt(title(c),134,y,on?'#ff0':'#fff',10);
+    if(c===MCS.ch) txt('YOU ARE HERE',392,y+1,'#8ac8ff',8,'right');
+    else if(st==='done') txt('★ COMPLETE',392,y+1,'#ffe14a',8,'right');
+    else if(st==='new') txt((Math.floor(S.t*3)%2?'▶ ':'  ')+'NEW!',392,y+1,'#7aff9a',8,'right');
+    else txt('IN PROGRESS',392,y+1,'#aaa',8,'right'); });
+  if(S.mt>0&&S.msg) txt(S.msg,200,214,'#f88',8,'center');
+  else txt(IS_TOUCH?'TAP A CHAPTER (tap again to go)    B: BACK':'UP/DOWN  Z: GO  X: BACK',200,228,'#777',8,'center'); }
+// ---- machines open the chapter select (old travel list is folded into it) ----
+if(typeof mcMachineCanTravel==='function') mcMachineCanTravel=function(){ return false; };
+function patch(){ for(const ch of MC_CH) if(ch&&ch.rooms) for(const r of ch.rooms) for(const o of (r.objs||[])){ if(o.k!=='machine'||o._dr122) continue;
+    o._dr122=1; const prev=o.talk; o._dr122prev=prev?function(){ return prev.call(o); }:null;
+    o.talk=function(){ if(!MCS||MCS.br||MCS.lab||!mcFlag('mc_fixed')) return prev&&prev.call(this); openSelect(o._dr122prev,MCS.ch+1); }; } }
+patch(); CR.patch=patch;
+mcOpenChSel=function(){ openSelect(null,MCS?MCS.ch+1:1); };
+// ---- loop hooks ----
+let freeT=0;
+{ const _mu=mcUpdate; mcUpdate=function(dt){ if(!MCS) return _mu(dt); initSave();
+    if(CRD){ MCS.time=(MCS.time||0)+dt; updCredits(dt); return; }
+    if(SEL&&!dialog){ updSelect(dt); return; }
+    const c=MCS.ch;
+    if(c>=1&&!MCS.flags['cred_'+c]&&done(c)&&state==='mc'&&!dialog&&!MCS.cut&&!ENC&&!MENU&&!MCCHSEL&&!MCS.pad&&!MCS.lab&&!MCS.br&&!MCS.warp&&!MCS.cine&&!MCS.foot&&!(typeof CARDSW!=='undefined'&&CARDSW)&&!(typeof LABCAM!=='undefined'&&LABCAM)){
+      freeT+=dt; if(freeT>0.7){ freeT=0; startCredits(c); return; } } else freeT=0;
+    return _mu(dt); }; }
+{ const _md=mcDraw; mcDraw=function(){ if(CRD&&MCS){ drawCredits(); return; } _md(); if(SEL&&MCS&&!dialog) drawSelect(); }; }
+// credits music: a short original Terraria-style "chapter clear" theme
+if(typeof MUS43_DEFS!=='undefined'){
+  MUS43_DEFS.credits122={bpm:96,ch:'C3M:4 G2M:4 A2m:4 F2M:4 C3M:4 E3m:4 F2M:4 G2M:4',
+    lead:{w:'triangle',v:0.11,vib:7,att:0.02,pl:true,notes:'E5:1.5 D5:.5 C5:1 G5:1 E5:2 D5:1 B4:1 C5:1.5 D5:.5 E5:1 A5:1 G5:2 F5:1 A5:1 G5:1.5 E5:.5 C5:1 E5:1 B5:2 G5:1 E5:1 F5:1 A5:1 C6:1 A5:1 G5:3 r:1'},
+    lead2:{w:'sine',v:0.045,vib:5,att:0.06,notes:'r:16 C6:2 B5:2 A5:2 C6:2 E6:2 D6:2 C6:2 B5:2',hold:0.9},
+    pad:{w:'triangle',v:0.035,att:0.4},bass:{w:'triangle',v:0.1,pat:'long'},arp:{w:'sine',v:0.04,step:0.5,pat:'ud',oct:2,rv:0.5},drums:{m:'soft',v:0.7},rev:0.3};
+  if(typeof MUS43_GAIN!=='undefined') MUS43_GAIN.credits122=0.8;
+  if(typeof mus43Wanted==='function'){ const _w=mus43Wanted; mus43Wanted=function(){ if(CRD&&typeof state!=='undefined'&&state==='mc') return 'credits122'; return _w(); }; } }
+CR.state=()=>({credits:!!CRD,select:!!SEL,sel:SEL&&SEL.sel,rows:SEL&&SEL.rows.map(r=>r.c!==undefined?r.c:(r.other?'other':'close'))});
+CR.start=startCredits; CR.skip=()=>{ if(CRD){ CRD.t=CRD.dur+2; } };
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='5d90f66a9ef7a0f6';
+const GAME_BUILD='f62af8295ddde49a';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
