@@ -29476,12 +29476,418 @@ setInterval(musTick,60);
 A.sched=sched; A.S16=S16; A.theme=()=>M.th?'abom117':'v116'; A.musVol=musVol; A.musStart=musStart; A.musStop=musStop; A.mkMinions=mkMinions; A.wallsStart=wallsStart; A.wallsRestore=wallsRestore; A.musState=M;
 })();
 
+// ======================= CHAPTER 10: THE UNKNOWN (the Unknown World) =======================
+// Alejandro: "chapter 10 the unknown, world of the unknown ... everything is unknown, unknown stuff, unknown bosses.
+// The final boss is an unknown creature that gives you the other shards: the light blue shard and the light green shard."
+// A world nobody finished making. Everything is "???": glitchy static, fog, half-drawn things, NPCs named "???", rooms that shift.
+// 15 rooms: THE BLANK -> ??? ROAD -> TOWN OF MAYBE (+ optional ???'S HOUSE) -> HALL OF ? SWITCHES -> THE STILL PATH ->
+//   THE UNFINISHED PAGE (mid-boss THE SCRIBBLE) -> FOG FIELD -> THE SHIFTING ROOM (UNKNOWN GLUBBB slot) -> THE STATIC GATE
+//   (mid-boss STATIC WARDEN) -> GALLERY OF EYES -> THE MEMORY LAB (mid-boss ??? ABOMINATION, the existing b_abomination model)
+//   -> THE EDGE -> ??? (final boss THE UNKNOWN, 3 forms) -> THE KNOWN (shards, RED MYSTERY SWORD stub, machine).
+// All art is new (mc/art_ch10_unknown.py, files *_ch10u.png / en_*10.png). Nothing older is changed.
+// UNKNOWN GLUBBB = PLACEHOLDER: Alejandro designs it. See notes/ch10_unknown.md ("Unknown Glubbb slot") and U10_GLUB below.
+// RED SWORD / MYSTERY SWORD = STUB: a key item you pick up; it does nothing in battle until Alejandro decides what it does.
+(function(){ if(typeof MC_CH==='undefined'||MC_CH[10]) return;
+// ---------------------------------------------------------------- UNKNOWN GLUBBB SLOT (swap here) ----------------
+// To drop in Alejandro's design: save it as newassets/glubbb_unknown_design.png (256x64: 4 frames of 64x64, same layout as
+// the standard Glubbb sheet). If that image exists it is used automatically; otherwise the black-static placeholder is shown.
+// Change name/lines here (keep his exact spelling; Glubbbs talk misspelled baby-talk).
+const U10_GLUB={design:'glubbb_unknown_design', placeholder:'glubbb_unknown_slot_ch10u', name:'???', scale:1.4,
+  lines:['* ???: ...glubbb?','* ???: me no kno wat me iz yet. sumwun is gona draw me.','* ???: wen dey draw me, me be da UNKNOWN GLUBBB. glubbb!!']};
+window.__U10_GLUB=U10_GLUB;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(x,y,w,h); };
+const QG=[" ### ","#   #","    #","   # ","  #  ","     ","  #  "];
+const qm=(x,y,s,c)=>{ g.fillStyle=c; for(let r=0;r<7;r++) for(let k=0;k<5;k++) if(QG[r][k]==='#') g.fillRect(Math.round(x+k*s),Math.round(y+r*s),s,s); };
+const tq=(t,x,y,s,c)=>{ t.fillStyle=c; for(let r=0;r<7;r++) for(let k=0;k<5;k++) if(QG[r][k]==='#') t.fillRect(x+k*s,y+r*s,s,s); };
+const once=(f,fn)=>function(){ if(!mcFlag(f)){ mcSet(f); fn(); } };
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines)});
+const chest=(x,y,item,lines)=>(typeof LNG_chest==='function')?LNG_chest(x,y,item,lines):sign(x,y,lines);
+const save=(x,y,lines)=>D98.save(x,y,lines);
+
+// ---------------------------------------------------------------- shards ----------------
+if(typeof MC_SHARDS!=='undefined'&&!MC_SHARDS.some(s=>s[0]==='lightblue')){ MC_SHARDS.push(['lightblue','#8ad8ff'],['lightgreen','#a8f0a0']); }
+{ const _sc=mcShardCount; mcShardCount=function(s){ const sh=(s&&s.shards)||{}; return _sc(s)+(sh.lightblue|0)+(sh.lightgreen|0); }; }
+if(typeof KEYITEMS!=='undefined') KEYITEMS.mc_redsword={name:'Red Sword',desc:'A KEY ITEM. The RED SWORD, a.k.a. the MYSTERY SWORD. Nobody knows what it does... yet.'};
+
+// ---------------------------------------------------------------- pixel sprites for bullets/icons ----------------
+Object.assign(PXS,{
+ u10q:[{q:'#c8b4ff',d:'#6a4aa8'},[".qqq.","q...q","....q","...q.","..q..",".....","..d.."]],
+ u10qr:[{q:'#ff8ab0',d:'#a83a64'},[".qqq.","q...q","....q","...q.","..q..",".....","..d.."]],
+ u10eye:[{w:'#ffffff',p:'#5a2a90',k:'#1a1026'},[".kkk.","kwwwk","kwpwk","kwwwk",".kkk."]],
+ u10fog:[{f:'#d8dcea',h:'#ffffff'},[".ff.","fhff","ffff",".ff."]],
+ u10st:[{a:'#ffffff',b:'#8a8aa0'},["abab","baba"]],
+ u10er:[{p:'#f0a0b8',w:'#ffffff',b:'#3a64c8'},["wwpp","bbpp","wwpp"]],
+ u10pen:[{y:'#f0c840',t:'#f0d2aa',k:'#2a2a34'},["yyyyttk"]],
+ u10chk:[{a:'#c8c8d4',b:'#6a6a7a'},["abab","baba","abab","baba"]],
+ u10shB:[{g:'#8ad8ff',h:'#ffffff',e:'#2a6a9a'},[".h.","hgg","gge",".g."]],
+ u10shG:[{g:'#a8f0a0',h:'#ffffff',e:'#2a8a3a'},[".h.","hgg","gge",".g."]],
+});
+// ---------------------------------------------------------------- attacks ----------------
+Object.assign(BA,{
+ u10_qrain(b,dt,bx,m=1){ if(T6(b,'uq',dt,0.2)){ SET6(b,'uq',0.36*m); PX(b,{n:'u10q',s:2,x:rnd(L_(bx)+6,R_(bx)-6),y:T_(bx)-4,vy:rnd(44,60),wx:16,wf:3,ph:Math.random()*6,r:3,life:3}); } },
+ u10_qhop(b,dt,bx,m=1){ if(T6(b,'uh',dt,0.3)){ SET6(b,'uh',0.9*m); const l=b.v.uhl=!b.v.uhl; PX(b,{n:'u10q',s:2,x:l?L_(bx)+4:R_(bx)-4,y:T_(bx)+10,vx:(l?1:-1)*rnd(36,52),vy:-20,ay:140,floor:0.75,floorN:3,r:3,life:3.4}); } },
+ u10_stare(b,dt,bx,m=1){ if(T6(b,'us',dt,0.4)){ SET6(b,'us',1.3*m); const w=12, x=clamp(b.soul.x-w/2,L_(bx)+2,R_(bx)-w-2); ZONE(b,{x,y:T_(bx),w,h:bx[3],warn:0.9,act:0.3,col:'#e8e4f4',edge:'#ffffff',wcol:'#c8b4ff'}); } },
+ u10_checker(b,dt,bx,m=1){ if(T6(b,'uc',dt,0.3)){ SET6(b,'uc',1.4*m); const cx=Math.floor(rnd(0,3)), cy=Math.floor(rnd(0,2)), cw=bx[2]/3, ch=bx[3]/2;
+     ZONE(b,{x:L_(bx)+cx*cw+2,y:T_(bx)+cy*ch+2,w:cw-4,h:ch-4,warn:1.0,act:0.35,col:'#8a8aa0',edge:'#c8c8d4',wcol:'#ffffff'}); } },
+ u10_sketch(b,dt,bx,m=1){ if(T6(b,'uk',dt,0.3)){ SET6(b,'uk',0.75*m); const l=b.v.ukl=!b.v.ukl, y=rnd(T_(bx)+8,B_(bx)-8); PX(b,{n:'u10pen',s:2,x:l?L_(bx)-6:R_(bx)+6,y,vx:(l?1:-1)*70,wait:0.35,r:2.5,life:3}); } },
+ u10_fog(b,dt,bx,m=1){ if(T6(b,'uf',dt,0.4)){ SET6(b,'uf',1.0*m); const x=rnd(L_(bx)+8,R_(bx)-8), y=T_(bx)+4; PX(b,{n:'u10fog',s:2,x,y,vx:0,vy:22,hm:1.2,r:3,life:3.2,wait:0.3}); } },
+ u10_static(b,dt,bx,m=1){ if(T6(b,'ut',dt,0.2)){ SET6(b,'ut',0.3*m); const l=Math.random()<0.5; PX(b,{n:'u10st',s:2,x:l?L_(bx)-4:R_(bx)+4,y:rnd(T_(bx)+6,B_(bx)-6),vx:(l?1:-1)*rnd(50,80),r:2.5,life:3}); } },
+ u10_eraser(b,dt,bx,m=1){ if(T6(b,'ue',dt,0.4)){ SET6(b,'ue',1.5*m); const a=rnd(0.5,1.1)*(Math.random()<0.5?1:-1); PX(b,{n:'u10er',s:2,x:(L_(bx)+R_(bx))/2,y:T_(bx)+6,vx:Math.sin(a)*58,vy:Math.cos(Math.abs(a))*58,bnc:3,wait:0.4,r:3,life:4}); } },
+ u10_eyes(b,dt,bx,m=1){ if(T6(b,'uy',dt,0.4)){ SET6(b,'uy',1.1*m); const side=Math.floor(rnd(0,3)); const x=side===0?L_(bx)+6:side===1?R_(bx)-6:rnd(L_(bx)+10,R_(bx)-10), y=side===2?T_(bx)+6:rnd(T_(bx)+10,B_(bx)-10), a=aimA(b,x,y);
+     PX(b,{n:'u10eye',s:2,x,y,vx:Math.cos(a)*62,vy:Math.sin(a)*62,wait:0.7,r:3,life:3}); } },
+ u10_ring(b,dt,bx,m=1){ if(T6(b,'ur',dt,0.5)){ SET6(b,'ur',2.0*m); const x=(L_(bx)+R_(bx))/2, y=(T_(bx)+B_(bx))/2-10, gap=Math.floor(rnd(0,10));
+     for(let i=0;i<10;i++){ if(i===gap||i===(gap+1)%10) continue; const a=i/10*Math.PI*2+b.t; PX(b,{n:'u10q',s:2,x,y,vx:Math.cos(a)*48,vy:Math.sin(a)*48,wait:0.55,r:3,life:3}); } } },
+ u10_shards(b,dt,bx,m=1){ if(T6(b,'ush',dt,0.3)){ SET6(b,'ush',0.7*m); const k=b.v.ushk=!b.v.ushk, x=rnd(L_(bx)+8,R_(bx)-8); PX(b,{n:k?'u10shB':'u10shG',s:2,x,y:T_(bx)-3,vy:58,r:2.5,life:3}); } },
+});
+Object.assign(PATTERNS,{
+ x10qm_a:mix(['u10_qrain']), x10qm_b:mix(['u10_qhop']), x10qm_c:mix(['u10_qrain',1.6],['u10_qhop',1.6]),
+ x10bf_a:mix(['u10_stare']), x10bf_b:mix(['u10_stare',1.3],['u10_qrain',2.2]), x10bf_c:mix(['u10_eyes']),
+ x10nm_a10:mix(['u10_checker']), x10nm_b10:mix(['u10_checker',1.2],['u10_static',2]), x10nm_c10:mix(['u10_static']),
+ x10uc_a:mix(['u10_sketch']), x10uc_b:mix(['u10_eraser']), x10uc_c:mix(['u10_sketch',1.4],['u10_eraser',1.8]),
+ x10fp_a:mix(['u10_fog']), x10fp_b:mix(['u10_fog',1.3],['u10_qrain',2.4]), x10fp_c:mix(['u10_fog',0.8]),
+ x10sc_a:mix(['u10_sketch',0.9],['u10_qrain',2.2]), x10sc_b:mix(['u10_eraser',1.0],['u10_sketch',1.6]), x10sc_c:mix(['u10_eraser',0.8],['u10_qhop',1.4]), x10sc_d:mix(['u10_sketch',0.7],['u10_eraser',1.2],['u10_qrain',2]),
+ x10sw_a:mix(['u10_static',0.8]), x10sw_b:mix(['u10_checker',1.1],['u10_static',1.6]), x10sw_c:mix(['u10_stare',1.1],['u10_static',1.4]), x10sw_d:mix(['u10_checker',0.9],['u10_stare',1.4],['u10_static',1.4]),
+ x10ae_a:mix(['u10_static',1.2],['u10_eyes',1.6]),
+ x10un_a:mix(['u10_eyes',1.0],['u10_qrain',2.0]), x10un_b:mix(['u10_ring',1.0],['u10_fog',1.8]), x10un_c:mix(['u10_stare',1.0],['u10_static',1.8]),
+ x10un_d:mix(['u10_ring',0.9],['u10_eyes',1.4]), x10un_e:mix(['u10_shards',1.0],['u10_checker',1.6]),
+ x10un_rage:mix(['u10_ring',1.1],['u10_eyes',1.3],['u10_shards',1.4],['u10_stare',1.8]),
+});
+// ---------------------------------------------------------------- regular enemies ----------------
+const EN10=[
+ X2({id:'qmite10',name:'Question Mite',hp:30,atk:3,col:'#9678d2',attacks:['x10qm_a','x10qm_b','x10qm_c'],gold:22,exp:20,
+  intros:['* A QUESTION MITE curls up into a "?" and wiggles at you!','* ? ? ? ... it is a QUESTION MITE!'],
+  check:'* QUESTION MITE - ATK 3 DEF 2\n* A little bug shaped like a question mark. It only ever asks. It never answers.',
+  acts:[['Answer it','* You answer its question. It did not ask one. It is thrilled anyway.'],['Ask it back','* You ask it "why?". It thinks so hard its dot bounces.'],['Shrug','* You shrug. It shrugs too. You understand each other.']],
+  flavor:['* The question mite asks "?" again.','* It bounces its tail-dot like a ball.','* Smells like an old dictionary.'],hurt:['* "?!"'],low:['* The question mite is uncurling.'],
+  spare:['* The question mite hops away, still asking things to the grass.'],defeat:['* The question mite turns into a tiny full stop. "."']}),
+ X2({id:'blankface10',name:'Blank Face',hp:34,atk:3,col:'#e8e4f0',attacks:['x10bf_a','x10bf_b','x10bf_c'],gold:24,exp:22,
+  intros:['* A BLANK FACE floats up. It has no face at all.','* A white mask drifts closer. Nothing is drawn on it. BLANK FACE!'],
+  check:'* BLANK FACE - ATK 3 DEF 2\n* A mask that was never given a face. When it gets angry, it scribbles one on.',
+  acts:[['Draw a smile','* You draw a little smile on it with your finger.','* It holds very still... and the smile stays!'],['Make a face','* You make a silly face. It tries to copy you. It has nothing to copy with.'],['Wave','* You wave. It does not know which side is its front, but it waves back.']],
+  flavor:['* The blank face stares. You think. It has no eyes.','* Its cloth tail flutters with no wind.','* It looks like it is waiting for someone to finish it.'],hurt:['* A crack of a frown appears, then fades.'],low:['* The blank face is fading to grey.'],
+  spare:['* The blank face drifts off, wearing the smile you gave it.'],defeat:['* The blank face folds up like a paper mask.']}),
+ X2({id:'nullmoth10',name:'Null Moth',hp:32,atk:3,col:'#c8c8d4',attacks:['x10nm_a10','x10nm_b10','x10nm_c10'],gold:22,exp:20,
+  intros:['* A NULL MOTH flaps in. Its wings are a grey-and-white checkerboard.','* Something is MISSING from its wings. NULL MOTH!'],
+  check:'* NULL MOTH - ATK 3 DEF 2\n* Its wings never got their colours. It flies toward any light, hoping to find some.',
+  acts:[['Shine a light','* You hold up something shiny. It circles it happily.'],['Colour its wings','* You describe the colours you would give it. Pink. Gold. Sky blue.','* Its checkerboard flickers... a little blue shows up!'],['Stay still','* You stay very still. It lands on your shoulder for a second.']],
+  flavor:['* The null moth flutters like a broken screen.','* Flap. Flap. Flicker.','* Grey dust drifts down.'],hurt:['* A checker square flips!'],low:['* The null moth wobbles in the air.'],
+  spare:['* The null moth flutters away toward a lamp it found.'],defeat:['* The null moth folds its wings and drifts down like a leaf.']}),
+ X2({id:'undrawncat10',name:'Undrawn Cat',hp:34,atk:3,col:'#e69650',attacks:['x10uc_a','x10uc_b','x10uc_c'],gold:24,exp:22,
+  intros:['* An UNDRAWN CAT pads in. Only half of it is finished.','* Meow? (The other half of the meow was never drawn.) UNDRAWN CAT!'],
+  check:'* UNDRAWN CAT - ATK 3 DEF 2\n* Someone started drawing this cat and stopped halfway. It is a little grumpy about it.',
+  acts:[['Pet the finished half','* You pet the orange half. It purrs.'],['Pet the sketch half','* You pet the pencil half. It feels like paper. It purrs even louder.'],['Finish the tail','* You trace the rest of its tail in the air. It swishes it proudly.']],
+  flavor:['* The undrawn cat licks its finished paw.','* Pencil lines wiggle on its unfinished side.','* It sits in a half-box. Of course.'],hurt:['* "MRRP!"'],low:['* The cat\'s pencil half is smudging.'],
+  spare:['* The undrawn cat curls up in a sunny spot. It looks a bit more finished now.'],defeat:['* The undrawn cat gets erased into a soft grey smudge.']}),
+ X2({id:'fogpuppy10',name:'Fog Puppy',hp:30,atk:2,col:'#d0d4e2',attacks:['x10fp_a','x10fp_b','x10fp_c'],gold:20,exp:18,
+  intros:['* A FOG PUPPY bounds out of the mist! Its tail is a little cloud.','* Wuff! (It sounds far away even though it is right here.) FOG PUPPY!'],
+  check:'* FOG PUPPY - ATK 2 DEF 1\n* A puppy made of fog. It just wants someone to throw something. Anything.',
+  acts:[['Throw a stick','* You throw a stick into the fog. It brings back... a different stick.'],['Belly rub','* You rub its belly. Your hand goes right through it. It loves it anyway.'],['Call it','* You call "here, boy!". It runs to you so fast it leaves a trail of mist.']],
+  flavor:['* The fog puppy wags. Mist goes everywhere.','* It sniffs at nothing.','* Its eyes are two little buttons in the mist.'],hurt:['* "Yip!"'],low:['* The fog puppy is getting thin.'],
+  spare:['* The fog puppy curls up into a cozy little cloud.'],defeat:['* The fog puppy drifts apart into the air, still wagging.']}),
+];
+for(const e of EN10) if(!ENEMIES.some(q=>q.id===e.id)) ENEMIES.push(e);
+const POOL10=EN10.map(e=>e.id);
+
+// ---------------------------------------------------------------- battle backdrop ----------------
+MC_BG.unknown=['#0c0818','#000',(b)=>{ const t=(b&&b.t)||T; for(let i=0;i<12;i++){ const x=(i*61+t*14)%VW, y=10+(i*37)%90+Math.sin(t*1.3+i)*4; qm(x,y,2,`rgba(200,180,255,${0.14+0.1*Math.sin(t*2+i)})`); }
+  for(let i=0;i<60;i++){ g.fillStyle=Math.random()<0.5?'rgba(255,255,255,.18)':'rgba(140,120,200,.18)'; g.fillRect(Math.floor(Math.random()*VW),Math.floor(Math.random()*112),2,1); } }];
+
+// ---------------------------------------------------------------- MID-BOSSES ----------------
+MC_BOSS.scribble10=mkBoss({id:'scribble10',name:'THE SCRIBBLE',sheet:'b_scribble_ch10u',fw:128,hp:120,atk:3,col:'#e8e4d0',mc:true,mcBoss:'mb_scribble10',bg:'unknown',gold:90,spareGold:72,exp:70,
+  attacks:['x10sc_a','x10sc_b','x10sc_c'],attacks2:['x10sc_d','x10sc_b','x10sc_c'],pattern:'x10sc_a',spareAfter:3,
+  intros:['* THE SCRIBBLE tangles itself up and points its giant pencil at you!'],
+  check:'* THE SCRIBBLE - ATK 3 DEF 3\n* A big knot of pencil lines. Someone started drawing a monster here... and never finished.',
+  acts:[['Finish its drawing','* You help it draw a few more lines. Now it has a nice round tummy.','* THE SCRIBBLE: ...oh. OH. I have a TUMMY now!'],['Hand it the eraser','* You hand back the eraser it dropped. It tries to rub out its scary lines.'],['Say it looks great','* You tell it it looks AMAZING. It goes all wobbly.','* THE SCRIBBLE: Nobody ever looked at me long enough to say that.']],
+  flavor:['* THE SCRIBBLE scratch-scratch-scratches.','* Pencil shavings float in the air.','* It smells like a brand new pencil box.'],hurt:['* Some lines get smudged!'],low:['* THE SCRIBBLE is coming untangled.'],
+  taunts:['THE SCRIBBLE: Scritch! Scratch! I will draw you into a CORNER!','THE SCRIBBLE: Nobody finishes ANYTHING here!','THE SCRIBBLE: ...am I a monster? I don\'t even know what I am.'],
+  spareLines:['* You spared THE SCRIBBLE.','* It draws itself a little hat and tips it to you.','* THE SCRIBBLE: Go on. The page is open now.'],defeatLines:['* THE SCRIBBLE unravels into a pile of loose pencil lines.'],
+  onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say([k==='spare'?'* THE SCRIBBLE scribbles a door into the wall. It opens!':'* The lines blocking the door fall loose.','* (The way east is open!)']); }});
+MC_BOSS.warden10=mkBoss({id:'warden10',name:'STATIC WARDEN',sheet:'b_warden_ch10u',fw:128,hp:135,atk:3,col:'#c8c8d8',mc:true,mcBoss:'mb_warden10',bg:'unknown',gold:96,spareGold:76,exp:76,
+  attacks:['x10sw_a','x10sw_b','x10sw_c'],attacks2:['x10sw_d','x10sw_c','x10sw_b'],pattern:'x10sw_a',spareAfter:3,
+  intros:['* KSSSSHHH! The STATIC WARDEN switches on. Its screen shows a big "?".'],
+  check:'* STATIC WARDEN - ATK 3 DEF 4\n* An old TV that guards the gate. It has shown nothing but static for a very, very long time.',
+  acts:[['Change the channel','* You turn its dial. Click. Click. Click...','* For one second, its screen shows a sunny picture. It gasps.'],['Fix the antennae','* You bend its rabbit ears just right. The static calms down.'],['Watch with it','* You sit down and watch the static with it. It is... kind of relaxing.','* STATIC WARDEN: kssh... nobody... ever watched... with me...']],
+  flavor:['* The static warden hums: kssssh.','* Its screen flickers "? ? ?".','* Tiny sparks crackle on its antennae.'],hurt:['* KSSHK! The picture rolls!'],low:['* The static warden\'s screen is going fuzzy.'],
+  taunts:['STATIC WARDEN: kssh... NO SIGNAL... NO ENTRY...','STATIC WARDEN: kssh... beyond this gate... is the THING nobody knows...','STATIC WARDEN: kssh... I forgot what show I was supposed to play...'],
+  spareLines:['* You spared the STATIC WARDEN.','* Its screen shows a picture of you, waving. It waves too.','* STATIC WARDEN: kssh... signal found. Go ahead, viewer.'],defeatLines:['* The STATIC WARDEN switches off with a little "blip".'],
+  onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say([k==='spare'?'* The STATIC WARDEN steps aside and turns its screen into a light.':'* The static gate fizzles out.','* (The way east is open!)']); }});
+SPARE_NEED.abomecho10={steps:[['Don\'t look away',2],['Hum a whale song',2],['Tell it it\'s real',2]],mercy:4,hint:['It is only a memory of THE ABOMINATION. Don\'t look away.','It remembers being a whale. Hum a whale song.','Tell it that it is real, even here.']};
+MC_BOSS.abomecho10=mkBoss({id:'abomecho10',name:'??? ABOMINATION',sheet:'b_abomination',fw:128,hp:140,atk:3,col:'#b8a8ff',mc:true,mcBoss:'mb_abomecho10',bg:'unknown',gold:110,spareGold:88,exp:80,
+  attacks:['ab_a','x10ae_a','ab_b'],attacks2:['ab_c','x10ae_a','ab_a'],pattern:'ab_a',spareAfter:3,
+  intros:['* The static clears. Eight legs. Too many eyes. It looks like THE ABOMINATION...','* ...but its outline keeps flickering. It is a MEMORY of it, made of "???".'],
+  check:'* ??? ABOMINATION - ATK 3 DEF 3\n* The Unknown World remembered THE ABOMINATION and tried to make a copy. It came out... unknown.',
+  acts:[['Don\'t look away','* You keep looking at it. Its flickering slows down.'],['Hum a whale song','* You hum a long, low note.','* From far away, it answers with a fuzzy, static whale sound.'],['Tell it it\'s real','* You tell it: "You are real. Even here."','* ??? ABOMINATION: ...r... e... a... l...?']],
+  flavor:['* The ??? ABOMINATION flickers in and out.','* Its legs make a sound like a TV between channels.','* Its eyes all blink at different times.'],hurt:['* Static sprays out!'],low:['* The ??? ABOMINATION is fading like an old photo.'],
+  taunts:['??? ABOMINATION: ...bzzt... who... am... I...','??? ABOMINATION: ...the... UNKNOWN... made... me...','??? ABOMINATION: ...whale... song...?'],
+  spareLines:['* You spared the ??? ABOMINATION.','* It sings one last fuzzy whale song and dissolves into gentle snow.','* (Somehow, it feels like it went somewhere happy.)'],defeatLines:['* The ??? ABOMINATION breaks into harmless static and blows away.'],
+  onEnd:(k)=>{ const st=mcRS(); st.solved=true; MC_RC=null; mcSave(); say(['* The memory fades. The lab door behind it slides open.','* (The way east is open!)']); }});
+
+// ---------------------------------------------------------------- FINAL BOSS: THE UNKNOWN ----------------
+SPARE_NEED.unknown10={steps:[['Ask what it is',3],['Give it a name',3],['Say "I see you"',3]],mercy:6,
+  hint:['Nobody ever asked it what it is. Ask.','Everything here is "???". Give it a name.','It just wants to be seen. Tell it.']};
+MC_BOSS.unknown10=mkBoss({id:'unknown10',name:'THE UNKNOWN',sheet:'b_unknown_ch10u',fw:128,hp:230,atk:4,col:'#b496ff',mc:true,mcBoss:'boss_unknown',bg:'unknown',gold:220,spareGold:180,
+  // its own attacks first, then attacks BORROWED from every earlier chapter (clay, tropic, sea, toy, game, distortion, wood, music, light)
+  attacks:['x10un_a','x10un_b','x10un_c'],attacks2:['x10un_d','ct_b','td_b','sk_b','x10un_e','bm_b','ge_b','dk_b','x10un_d','ax_b','ph_b','gk_b'],rage:'x10un_rage',pattern:'x10un_a',
+  intros:['* ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ?','* THE UNKNOWN opens its eye.'],
+  check:'* THE UNKNOWN - ATK ? DEF ?\n* An UNKNOWN CREATURE. Nobody knows what it is. Not even itself.\n* Deep inside, two shards are glowing: LIGHT BLUE and LIGHT GREEN.',
+  acts:[['Ask what it is','* You ask: "What are you?"','* THE UNKNOWN: ...? ...I... do not... know. Nobody... ever... asked.'],
+   ['Give it a name','* You think of a name for it. A nice one.','* THE UNKNOWN: ...a... name... (Its shape stops shifting for a moment.)'],
+   ['Say "I see you"','* You look right at it and say: "I see you."','* THE UNKNOWN: ...you... SEE... me...?']],
+  hurt:['* Its shape scrambles!','* "???!"','* The fog around it shivers!'],low:['* THE UNKNOWN is flickering. Two lights inside it shine brighter.'],
+  thresholds:[[0.66,['* THE UNKNOWN changes shape!','* It turns into a tall dark silhouette... it looks a little like YOU.']],
+              [0.33,['* THE UNKNOWN changes shape again!','* Eyes. So many eyes open all over it. Every pupil is a question mark.']]],
+  taunts:['THE UNKNOWN: ? ? ?','THE UNKNOWN: ...what... are... YOU?','THE UNKNOWN: Everything... here... is unfinished... like me...','THE UNKNOWN: I copied... every world... you saw... but I am... still... nothing...','THE UNKNOWN: ...do not... look at me...','THE UNKNOWN: ...or... do...?'],
+  spareLines:['* You spared THE UNKNOWN.','* THE UNKNOWN: ...I am... still unknown. But I am... not alone... anymore.','* It opens its eyes one by one... and two shards float out of it.'],
+  defeatLines:['* THE UNKNOWN unravels like fog in the morning sun.','* Two little lights float out of the mist.'],
+  onEnd:(k)=>{ mcRS().solved=true; MC_RC=null; mcSet('unknown_fate_'+(k==='spare'?'spare':'win')); MCS.shards.lightblue=1; MCS.shards.lightgreen=1; mcSave();
+    mcCut([{img:'mcp_shards_ch10u',lines:[k==='spare'?'* THE UNKNOWN floats quietly next to you, small and calm now. It looks a bit like a friend.':'* The fog clears. Where THE UNKNOWN was, the floor is drawn in for the first time.','* Two shards hang in the air, spinning slowly.']},
+      {img:'mcp_shards_ch10u',draw:()=>{ g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(0,96,VW,64); const a=pxSprite('u10shB'), b2=pxSprite('u10shG'); g.drawImage(a,140-a.width*4,100,a.width*8,a.height*8); g.drawImage(b2,260-b2.width*4,100,b2.width*8,b2.height*8);
+         txt('LIGHT BLUE SHARD',140,146,'#8ad8ff',10,'center'); txt('LIGHT GREEN SHARD',260,146,'#a8f0a0',10,'center'); },
+       lines:['* You got the LIGHT BLUE SHARD!','* You got the LIGHT GREEN SHARD!','* (The door to the east is drawn in. Something is waiting there.)']}],null); }});
+// it changes shape each phase: shapeless fog -> tall silhouette -> the many-eyed true form
+{ const _d0=drawBattle0; drawBattle0=function(){ const b=B; if(b&&b.cfg&&b.cfg.id==='unknown10'){ const r=b.hp/b.max; b.cfg.sheet=r>0.66?'b_unknown_ch10u':r>0.33?'b_unknown2_ch10u':'b_unknown3_ch10u'; } return _d0.apply(this,arguments); }; }
+
+// ---------------------------------------------------------------- overworld look ----------------
+const PAL_U={floor:'#1e1830',floor2:'#241c3a',wall:'#3a2e58',wallHi:'#6a5a96',wall2:'#140e24',speck:'#8a7ab8',water:'#05030a',waterHi:'#3a2e58',plate:'#8a7ab8',block:'#4a3a70',blockHi:'#8a7ab8',gate:'#6a5a96',pads:['#c8b4ff','#8ad8ff','#a8f0a0','#ff8ab0'],crumb:'#4a3a70',crumbHi:'#8a7ab8'};
+const PAL_BLANK={floor:'#f4f4f8',floor2:'#ececf2',wall:'#d8d8e2',wallHi:'#ffffff',wall2:'#b8b8c8',speck:'#d0d0dc',water:'#ffffff',waterHi:'#ffffff',plate:'#c8c8d4',block:'#e0e0ea',blockHi:'#fff',gate:'#b8b8c8',pads:['#c8b4ff','#8ad8ff','#a8f0a0','#ff8ab0']};
+const PAL_PAPER={floor:'#e8e2cc',floor2:'#e0d8bf',wall:'#7a7488',wallHi:'#a8a2b8',wall2:'#4a4658',speck:'#9a96a8',water:'#2a2834',waterHi:'#6a6878',plate:'#c8c0a0',block:'#d8d0b8',blockHi:'#fff',gate:'#5a5668',pads:['#c8b4ff','#8ad8ff','#a8f0a0','#ff8ab0']};
+const PAL_KNOWN={floor:'#2a3a5a',floor2:'#2e4062',wall:'#5a7ab0',wallHi:'#a8d8ff',wall2:'#1a2440',speck:'#a8f0a0',water:'#1a2440',waterHi:'#8ad8ff',plate:'#8ad8ff',block:'#4a6a9a',blockHi:'#a8d8ff',gate:'#8ad8ff',pads:['#c8b4ff','#8ad8ff','#a8f0a0','#ff8ab0']};
+function u10Prop(t,X,Y,v){ const Q=(x,y,w,h,c)=>{ t.fillStyle=c; t.fillRect(X+x,Y+y,w,h); }; const r=mcRoom(), k=r&&r.look;
+  if(k==='blank'){ Q(2,2,12,13,'#b8b8c8'); Q(3,3,10,11,'#ffffff'); tq(t,X+5,Y+4,1,'#c8c8d8'); return; }
+  if(k==='paper'){ Q(1,0,14,16,'#4a4658'); Q(2,1,12,14,'#f8f4e4'); for(let i=0;i<4;i++) Q(3,3+i*3,10,1,'#c8c0a8'); return; }
+  // "???" crate / static pillar
+  if(v<0.5){ Q(1,1,14,15,'#0c0818'); Q(2,2,12,13,'#4a3a70'); Q(2,2,12,2,'#6a5a96'); tq(t,X+5,Y+5,1,'#c8b4ff'); }
+  else { Q(3,0,10,16,'#0c0818'); for(let y=1;y<15;y++) for(let x=4;x<12;x++){ const n=Math.sin(x*12.9+y*78.2+v*99)*43758.5; t.fillStyle=(n-Math.floor(n))<0.5?'#8a8aa0':'#2a2a3a'; t.fillRect(X+x,Y+y,1,1); } } }
+function u10Deco(t,X,Y,v){ const r=mcRoom(), k=r&&r.look; tq(t,X+5,Y+4,1,k==='blank'?'#e0e0ea':k==='paper'?'#d0c8b0':k==='known'?'#3a5a80':'#3a2e58'); }
+function u10Overlay(r){ const t=T;
+  // static speckle everywhere (soft), fog bands in fog rooms, fade-to-nothing at THE EDGE
+  if(r.look!=='known'){ for(let i=0;i<(r.look==='blank'?18:40);i++){ g.fillStyle=r.look==='blank'?'rgba(120,110,160,.18)':'rgba(220,210,255,.14)'; g.fillRect(Math.floor(Math.random()*VW),12+Math.floor(Math.random()*(VH-12)),2,1); } }
+  if(r.fog){ for(let i=0;i<5;i++){ const y=30+i*44+Math.sin(t*0.6+i)*8; g.fillStyle=`rgba(200,200,220,${0.10+0.05*Math.sin(t+i)})`; g.fillRect(0,y,VW,22); }
+    const gr=g.createRadialGradient(P.x,P.y-10,30,P.x,P.y-10,150); gr.addColorStop(0,'rgba(190,190,210,0)'); gr.addColorStop(1,'rgba(190,190,210,0.55)'); g.fillStyle=gr; g.fillRect(0,12,VW,VH-12); }
+  if(r.edge){ const gr=g.createLinearGradient(220,0,VW,0); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0.92)'); g.fillStyle=gr; g.fillRect(220,12,VW-220,VH-12);
+    for(let i=0;i<14;i++){ const x=240+((i*29+t*10)%160), y=20+(i*53)%200; R(`rgba(255,255,255,${0.1+0.1*Math.sin(t*3+i)})`,x,y,2,2); } }
+  if(r.look==='known'){ g.fillStyle=`rgba(168,240,160,${0.04+0.02*Math.sin(t*2)})`; g.fillRect(0,12,VW,VH-12); } }
+
+// ---------------------------------------------------------------- NPCs: "???" people (drawn big so they read on iPad) ----------------
+const SIL=[ // a "???" person: a soft dark silhouette with a white question mark for a face
+ "....######....","...#ssssss#...","..#ssssssss#..","..#sssqqsss#..","..#ssqssqss#..","..#sssssqss#..","..#ssssqsss#..","..#sssssss##..",
+ "...#ssqsss#...","....######....","...#ssssss#...","..#ssssssss#..",".#ssssssssss#.",".#ssssssssss#.","..#ss#..#ss#..","..####..####.."];
+const grid=(X,Y,rows,pal,s)=>{ const h=rows.length, w=rows[0].length, x0=Math.round(X-w*s/2), y0=Math.round(Y-h*s);
+  for(let r=0;r<h;r++) for(let c=0;c<w;c++){ const ch=rows[r][c]; if(ch==='.') continue; g.fillStyle=ch==='#'?'#08060e':pal[ch]; g.fillRect(x0+c*s,y0+r*s,s,s); } };
+const who=(x,y,lines,o={})=>({k:'npc',x,y,solid:12,trad:34,draw:(q,X,Y)=>{ const fl=Math.sin(T*7+x)>0.93; const pal={s:fl?'#5a4a80':(o.col||'#2e2448'),q:'#f4f0ff'};
+    if(fl){ g.globalAlpha=0.6; grid(X+2,Y,SIL,pal,2.4); g.globalAlpha=1; } else grid(X,Y+Math.round(Math.sin(T*2.2+x)),SIL,pal,2.4); txt('???',X,Y-46,'#c8b4ff',7,'center'); },
+  talk:()=>say(typeof lines==='function'?lines():lines)});
+const qbox=(x,y,lines)=>({k:'npc',x,y,solid:12,trad:28,draw:(o,X,Y)=>{ R('#000',X-12,Y-22,24,23); R('#4a3a70',X-11,Y-21,22,21); R('#6a5a96',X-11,Y-21,22,3); qm(X-5,Y-17,2,'#c8b4ff'); },talk:()=>say(lines)});
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||28,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],MC_CH[10].lv),mc:true,bg:'unknown'},o)});
+// the HIDDEN normal green GLUBBB: peeks out from behind a "???" crate in the lit town (not a dark room)
+const hidGlub={k:'npc',x:360,y:210,solid:8,trad:30,glubbb:1,hidden103:true,draw:(o,X,Y)=>{ const pk=22+Math.max(0,Math.sin(T*1.2))*5;
+    g.save(); g.beginPath(); g.rect(X-30,Y-70,60,52); g.clip(); sprite('glubbb',Math.floor(T*4)%4,0,X+2,Y+2-Math.round(pk),1); g.restore();
+    R('#000',X-15,Y-22,30,23); R('#4a3a70',X-14,Y-21,28,21); R('#6a5a96',X-14,Y-21,28,3); qm(X-5,Y-17,2,'#c8b4ff'); },
+  talk:()=>say(['* GLUBBB: oh!! u fownd me!! me hidin behin da ??? box','* GLUBBB: me no kno wat dis plase iz. me scard. glubbb','* GLUBBB: evry body heer iz cald ??? ... me iz cald GLUBBB. dats wat me kno.'])};
+// the UNKNOWN GLUBBB slot (placeholder until Alejandro designs it)
+const unkGlub={k:'npc',x:200,y:150,solid:10,trad:34,unknownGlubbbSlot:true,draw:(o,X,Y)=>{ const sh=(IMG[U10_GLUB.design]?U10_GLUB.design:U10_GLUB.placeholder);
+    g.fillStyle=`rgba(200,180,255,${0.12+0.08*Math.sin(T*3)})`; g.fillRect(X-26,Y-62,52,64);
+    sprite(sh,Math.floor(T*4)%4,0,X,Y+Math.round(Math.sin(T*2)*1.5),U10_GLUB.scale); if(!IMG[U10_GLUB.design]) txt(U10_GLUB.name,X,Y-70,'#c8b4ff',8,'center'); },
+  talk:()=>say(U10_GLUB.lines)};
+
+// ---------------------------------------------------------------- puzzles ----------------
+// HALL OF ? SWITCHES: three "?" switches. Each one hums a note when you flip it. Flip them from the LOWEST hum to the HIGHEST.
+const SW_ORDER=['b','c','a'], SW_TONE={a:880,b:330,c:550};
+const qlever=(x,y,id)=>({k:'npc',x,y,solid:8,trad:24,draw:(o,X,Y)=>{ const st=mcRS(), on=!!(st.lev10&&st.lev10.includes(id));
+    R('#000',X-8,Y-7,16,8); R('#4a3a70',X-7,Y-6,14,6); R(on?'#a8f0a0':'#c8b4ff',X-2,Y-5,4,3); g.fillStyle='#000'; const tx=on?X+6:X-6; for(let k=0;k<10;k++){ const u=k/9; g.fillRect(Math.round(X+(tx-X)*u)-1,Math.round(Y-4-u*10)-1,3,3); }
+    g.fillStyle='#c8c8d8'; for(let k=0;k<10;k++){ const u=k/9; g.fillRect(Math.round(X+(tx-X)*u),Math.round(Y-4-u*10),1,1); } qm(X-5,Y-34,2,'#c8b4ff'); },
+  talk:()=>{ const st=mcRS(); if(st.solved){ say(['* The "?" switch hums its note. The gate is already open.']); beep(SW_TONE[id],0.25,'triangle',0.06); return; }
+    st.lev10=st.lev10||[]; beep(SW_TONE[id],0.35,'triangle',0.07);
+    if(st.lev10.includes(id)){ mcToast('* (That one is already on. Its hum: '+(id==='b'?'low':id==='c'?'middle':'high')+'.)',1.6); return; }
+    const want=SW_ORDER[st.lev10.length]; if(id===want){ st.lev10.push(id); if(st.lev10.length===3){ st.solved=true; MC_RC=null; setTimeout(()=>fanfareSmall(),350); mcToast('* Low... middle... HIGH! The gate opens!'); mcSave(); } }
+    else { st.lev10=[]; setTimeout(()=>beep(140,0.25,'square',0.06),250); mcToast('* Bzzt! The switches all flip back. (Lowest hum first!)',2); } }});
+// THE STILL PATH: the safe tiles only show up while you STAND STILL. Step off and you go back to the start.
+const SP_CELLS=(()=>{ const c=[]; const seg=(x0,y0,x1,y1)=>{ const dx=Math.sign(x1-x0), dy=Math.sign(y1-y0); let x=x0,y=y0; c.push([x,y]); while(x!==x1||y!==y1){ x+=dx; y+=dy; c.push([x,y]); } };
+  const K=[[4,7],[6,7],[6,4],[9,4],[9,10],[12,10],[12,6],[15,6],[15,11],[18,11],[18,3],[20,3],[20,7]]; for(let i=0;i<K.length-1;i++) seg(K[i][0],K[i][1],K[i+1][0],K[i+1][1]); return c; })();
+const SP_KEY=new Set(SP_CELLS.map(c=>c[0]+','+c[1])), SP_ZONE=[4,1,20,13], SP_START=[40,124];
+let spStill=0, spLast=null;
+const stillObj={k:'deco',x:0,y:-999,draw:()=>{ const st=mcRS(); const a=st.pathDone?1:clamp((spStill-0.25)*2.2,0,1);
+  for(let ty=SP_ZONE[1];ty<=SP_ZONE[3];ty++) for(let tx=SP_ZONE[0];tx<=SP_ZONE[2];tx++){ const X=tx*16,Y=ty*16, safe=SP_KEY.has(tx+','+ty);
+    if(st.pathDone){ R(safe?'#6a5a96':'#1e1830',X,Y,16,16); continue; }
+    R('#0c0818',X,Y,16,16); if(((T*3+tx*7+ty*3)|0)%11===0) R('rgba(200,180,255,.25)',X+6,Y+6,3,3);
+    if(safe&&a>0){ g.globalAlpha=a; R('#c8b4ff',X+1,Y+1,14,14); R('#f4f0ff',X+3,Y+3,10,2); qm(X+5,Y+5,1,'#6a4aa8'); g.globalAlpha=1; } } }};
+function stillTick(dt){ const st=mcRS(); const moving=held.left||held.right||held.up||held.down; spStill=moving?0:spStill+dt; if(st.pathDone) return;
+  const tx=Math.floor(P.x/16), ty=Math.floor((P.y-3)/16);
+  if(tx>SP_ZONE[2]){ st.pathDone=true; MC_RC=null; fanfareSmall(); mcToast('* You made it! The whole path lights up and stays.'); mcSave(); return; }
+  if(tx>=SP_ZONE[0]&&tx<=SP_ZONE[2]&&ty>=SP_ZONE[1]&&ty<=SP_ZONE[3]&&!SP_KEY.has(tx+','+ty)){ P.x=SP_START[0]; P.y=SP_START[1]; spStill=0; beep(140,0.2,'square',0.06); mcToast('* Whoops! You fell into the ???. Back to the start. (Stand still to see the path.)',2.2); } }
+// THE SHIFTING ROOM: small harmless changes every time you walk in (props move, the sign says something new)
+const SHIFT_SIGNS=[['* The sign says: "THIS ROOM WAS DIFFERENT A MOMENT AGO."'],['* The sign says: "YOU HAVE BEEN HERE BEFORE. OR HAVE YOU?"'],['* The sign says: "???"'],['* The sign says: "THE DOOR IS WHERE IT ALWAYS IS. EAST. PROBABLY."'],['* The sign is upside down today.']];
+function shiftMap(seed){ const m=D98.room('#',{}); const spots=[[4,3],[8,11],[12,3],[16,11],[20,3],[6,8],[18,5],[10,5],[14,9],[20,11],[4,11]]; const out=m.map(r=>r.split(''));
+  let s=seed*9301+49297; const rnd2=()=>{ s=(s*9301+49297)%233280; return s/233280; };
+  for(const [x,y] of spots) if(rnd2()<0.55&&!(x>=11&&x<=13&&y>=8)) out[y][x]='T'; return out.map(r=>r.join('')); }
+
+// ---------------------------------------------------------------- rooms ----------------
+const ROOM=D98.room;
+const EYE_PICS=(x,y,lines,panel)=>({k:'sign',x,y,draw:(o,X,Y)=>{ R('#000',X-13,Y-22,26,20); R('#6a5a96',X-12,Y-21,24,18); R('#0c0818',X-10,Y-19,20,14); R('#f4f0ff',X-6,Y-15,12,6); R('#5a2a90',X-2+Math.round(Math.sin(T*0.7+X)*2),Y-14,4,4); },talk:()=>mcCut([{draw:()=>{ R('#05030a',0,0,VW,VH); R('#6a5a96',40,10,320,140); R('#0c0818',44,14,312,132); panel&&panel(); },lines}],null)});
+const eyesPanel=(n,big)=>{ for(let i=0;i<n;i++){ const x=70+((i*67)%260), y=30+((i*41)%100), r=big?7:4; g.fillStyle='#f4f0ff'; g.beginPath(); g.ellipse(x,y,r*1.6,r,0,0,7); g.fill(); g.fillStyle='#5a2a90'; g.beginPath(); g.arc(x+Math.sin(T+i)*2,y,r*0.6,0,7); g.fill(); } };
+const MASH='jb.snkhd,vnbff,,,,,,jblqfwjgxaqb.vefkh3';   // the Observers' line, exact
+const rooms=[
+ // 0
+ {name:'THE BLANK',banner:true,look:'blank',pal:PAL_BLANK,start:[110,124],w:null,map:ROOM('#',{w:false,put:[[4,3,'T'],[20,3,'T'],[4,11,'T'],[20,11,'T']]}),
+  enter:once('u10_blank',()=>say(['* Everything is white. There is no ground... but you are standing on something.','* There is no sky... but something is up there, watching.'])),
+  objs:[mcMachineObj(64,124,()=>{ if((MCS.shards.lightblue|0)>0){ say(['* The machine hums. The shards are already yours! It came to meet you in THE KNOWN, at the far end.']); return; }
+      say(['* The machine goes "bzzt?". Even its screen just says "???".','* It needs a shard\'s power... the LIGHT BLUE and LIGHT GREEN shards must be somewhere in here.']); }),
+   {k:'sign',x:200,y:100,draw:(o,X,Y)=>{ const yy=Y+Math.round(Math.sin(T*1.5)*2); R('#2a2040',X-1,yy-6,2,14); R('#2a2040',X-12,yy-26,24,20); R('#ffffff',X-11,yy-25,22,18); qm(X-5,yy-23,2,'#2a2040'); },
+    talk:()=>say(['* A floating sign. It just says:','* "???"','* ...','* (On the back, in tiny letters: "this world is not finished yet. please be kind to it.")'])},
+   save(300,124,['* A save star. Even here it shines the same.','* That is the only thing here you know for sure.'])]},
+ // 1
+ {name:'??? ROAD',banner:true,enc:true,map:ROOM('#',{put:[[3,2,'T'],[9,3,'T'],[15,2,'T'],[21,3,'T'],[5,12,'T'],[12,11,'T'],[19,12,'T']]}),
+  objs:[sign(60,100,['* A road sign. NORTH: ???  SOUTH: ???  EAST: TOWN OF MAYBE.','* WEST: "THE BLANK (do not stare at it too long)".']),
+   walker(200,200,120,320,'qmite10',30),walker(240,70,160,330,'fogpuppy10',24)]},
+ // 2
+ {name:'TOWN OF MAYBE',banner:true,n:3,e:4,map:ROOM('#',{n:true,put:[[2,2,'T'],[22,2,'T'],[2,12,'T'],[22,12,'T'],[7,2,'T'],[17,2,'T']]}),
+  enter:once('u10_town',()=>say(['* A little town. The houses are only outlines. The people have no faces, only "?".','* They all seem to be trying to remember something.'])),
+  objs:[who(100,100,['* ???: Oh! A visitor! I think. Are you a visitor? I THINK you are.','* ???: I used to have a name. It started with... a letter. One of the letters.','* ???: Nobody finished making this world, you see. So nobody finished making US.']),
+   who(300,100,['* ???: Long ago, someone started drawing everything here. The town. The road. Us.','* ???: Then they stopped. Right in the middle. And something came out of the unfinished part...','* ???: We call it THE UNKNOWN. Because... well. You know. We don\'t.'],{col:'#3a2a50'}),
+   who(140,200,['* ???: Two little lights fell into THE UNKNOWN. One sky blue, one leaf green.','* ???: It holds them so tight. Maybe it thinks they will make it into something.','* ???: Maybe they will. Maybe it just needs someone to look at it.'],{col:'#2a2a48'}),
+   who(260,200,()=>mcFlag('boss_unknown')?['* ???: The fog is thinner today. I remembered the first letter of my name! It is... "?"','* ???: ...hm. Still working on it.']:['* ???: North is the empty house. East is the switch hall.','* ???: The switches hum. Low, middle, high. I hum them in my sleep.'],{col:'#34264e'}),
+   qbox(60,170,['* A box labelled "???". Inside: another, smaller box labelled "???".']),
+   sign(200,44,['* A town sign: "WELCOME TO MAYBE. POPULATION: ???"']), hidGlub]},
+ // 3
+ {name:"???'S HOUSE",banner:true,s:2,w:null,e:null,map:ROOM('#',{s:true,w:false,e:false,put:[[3,3,'T'],[21,3,'T'],[3,11,'T'],[21,11,'T']]}),
+  objs:[who(200,90,['* ???: This is my house. I think. The walls are only lines, but it is cozy.','* ???: I hid some snacks from THE UNKNOWN. It does not eat, but it LOOKS at food very hard.','* ???: Take them. You need them more than a "?" does.'],{col:'#3a2e58'}),
+   chest(90,180,'pie',['* You found a BERRY PIE. It is fully drawn! It even smells real.']),
+   chest(310,180,'tea',['* You found a LEAF TEA in a cup labelled "???".']),
+   sign(200,200,['* A diary, open on the table. Every page says the same thing:','* "Today I almost remembered."'])]},
+ // 4
+ {name:'HALL OF ? SWITCHES',banner:true,w:2,map:ROOM('#',{gateE:true,put:[[5,3,'T'],[19,3,'T'],[5,11,'T'],[19,11,'T']]}),
+  objs:[sign(60,124,['* "THREE SWITCHES. THREE HUMS."','* "FLIP THEM FROM THE LOWEST HUM TO THE HIGHEST."','* (Talk to a switch to hear it. If you get it wrong, they all flip back. No harm done!)']),
+   qlever(120,190,'a'),qlever(200,190,'b'),qlever(280,190,'c')]},
+ // 5
+ {name:'THE STILL PATH',banner:true,map:ROOM('#',{}),tick:stillTick,objs:[stillObj,
+   sign(24,90,['* "THE PATH ONLY SHOWS ITSELF TO THOSE WHO STAND STILL."','* (Stop walking and wait a moment to see the safe tiles. Step only on them.)'])]},
+ // 6
+ {name:'THE UNFINISHED PAGE',banner:true,look:'paper',pal:PAL_PAPER,map:ROOM('#',{gateE:true,put:[[20,4,'T'],[20,10,'T'],[21,4,'T'],[21,10,'T']]}),enter:D98.miniEnter('mb_scribble10'),
+  objs:[save(60,120,['* A save star, drawn in pencil. It still works!','* Ahead, something is going scritch... scratch... scritch...']),
+   {k:'boss',x:300,y:124,cfg:'scribble10',solid:16,rad:34,hide:()=>mcFlag('mb_scribble10'),
+    touch:(o)=>{ P.x-=24; mcCut([{img:'mcp_scribble_ch10u',lines:['* The floor turns into paper. A huge tangle of pencil lines rolls in front of the door.','* It opens two big round eyes.','* THE SCRIBBLE: Scritch! Scratch! You are NOT FINISHED! Nobody here is FINISHED!']}],()=>mcFight(MC_BOSS.scribble10,o)); }}]},
+ // 7
+ {name:'FOG FIELD',banner:true,enc:true,fog:true,map:ROOM('#',{put:[[4,4,'T'],[10,10,'T'],[16,4,'T'],[20,10,'T']]}),
+  enter:once('u10_fog',()=>say(['* A thick fog rolls in. You can only see a little way.','* Somewhere in it, something goes "wuff".'])),
+  objs:[walker(200,180,100,330,'fogpuppy10',22),walker(180,70,90,300,'nullmoth10',30),
+   who(320,200,['* ???: Shh. I am hiding from the fog. Or the fog is hiding from me.','* ???: The room after this one moves around when you are not looking. Do not worry. It never moves the door.'],{col:'#4a4060'}),
+   chest(60,200,'dew',['* You found a DEW DROP. It is the only thing in the fog that is not grey.'])]},
+ // 8
+ {name:'THE SHIFTING ROOM',banner:true,shift:true,map:shiftMap(0),
+  enter:function(){ MCS.u10shift=((MCS.u10shift|0)+1)%5; this.map=shiftMap(MCS.u10shift); MC_RC=null; if(!mcFlag('u10_shift')){ mcSet('u10_shift'); say(['* This room looks different from how it looked a second ago.','* ...and in the middle of it, a little shape is waiting. It looks like a Glubbb... but nobody has drawn it yet.']); } },
+  objs:[{k:'sign',x:60,y:80,talk:()=>say(SHIFT_SIGNS[(MCS.u10shift|0)%SHIFT_SIGNS.length])}, unkGlub,
+   walker(300,200,220,360,'undrawncat10',26)]},
+ // 9
+ {name:'THE STATIC GATE',banner:true,map:ROOM('#',{gateE:true,put:[[20,4,'T'],[20,10,'T'],[21,4,'T'],[21,10,'T'],[6,3,'T'],[6,11,'T']]}),enter:D98.miniEnter('mb_warden10'),
+  objs:[save(60,124,['* A save star. The air buzzes like a TV left on all night.']),
+   {k:'boss',x:300,y:124,cfg:'warden10',solid:16,rad:34,hide:()=>mcFlag('mb_warden10'),
+    touch:(o)=>{ P.x-=24; mcCut([{img:'mcp_warden_ch10u',lines:['* KSSSSSHHHH...','* A tall old TV on long legs blocks the gate. Its screen shows a big "?".','* STATIC WARDEN: kssh... NO SIGNAL... NO ENTRY... beyond here is... THE UNKNOWN...']}],()=>mcFight(MC_BOSS.warden10,o)); }}]},
+ // 10
+ {name:'GALLERY OF EYES',banner:true,map:ROOM('#',{put:[[6,2,'T'],[10,2,'T'],[14,2,'T'],[18,2,'T'],[6,12,'T'],[18,12,'T']]}),
+  enter:once('u10_gal',()=>say(['* Frames line the walls. Every picture is full of eyes.','* They are not scary eyes, exactly. They just... watch.'])),
+  objs:[EYE_PICS(100,40,['* Picture 1: Hundreds of eyes in the sky, watching all the worlds at once.','* A little card says: "THE OBSERVERS."'],()=>eyesPanel(18,false)),
+   EYE_PICS(200,40,['* Picture 2: The eyes are looking at a half-drawn world. This one.','* A pencil hangs in the air. Nobody is holding it.'],()=>{ eyesPanel(8,true); R('#f0c840',180,110,40,6); R('#f0d2aa',220,110,8,6); }),
+   EYE_PICS(300,40,['* Picture 3: A dark shape with ONE eye, curled up and alone, holding two little lights.','* It is labelled "???".'],()=>{ g.fillStyle='#2a1a40'; g.beginPath(); g.arc(200,90,40,0,7); g.fill(); R('#ffffff',192,74,16,12); R('#5a2a90',197,77,6,6); R('#8ad8ff',188,110,6,10); R('#a8f0a0',206,110,6,10); }),
+   {k:'sign',x:200,y:180,draw:(o,X,Y)=>{ R('#000',X-26,Y-34,52,34); R('#3a3a4a',X-25,Y-33,50,32); R('#0a1420',X-22,Y-30,44,24); for(let i=0;i<20;i++) R(Math.random()<0.5?'#3a6a8a':'#1a3040',X-22+Math.floor(Math.random()*44),Y-30+Math.floor(Math.random()*24),2,1); R('#5a5a6a',X-3,Y,6,4); },
+    talk:()=>say(['* An old screen. Words type themselves across it:','* "'+MASH+'"','* ...the Observers are trying to say something. Nobody can read it.'])},
+   save(200,124,['* A save star. The eyes in the pictures all look at it too.'])]},
+ // 11
+ {name:'THE MEMORY LAB',banner:true,map:ROOM('#',{gateE:true,put:[[20,4,'T'],[20,10,'T'],[21,4,'T'],[21,10,'T'],[4,3,'T'],[4,11,'T']]}),enter:D98.miniEnter('mb_abomecho10'),
+  objs:[sign(60,190,['* A lab sign, flickering: "BUNKER ... LAB ... ???"','* It looks like the lab from the Deep Sea... but made of static.']),
+   save(60,110,['* A save star. You hear a faraway whale sound, made of static.']),
+   {k:'boss',x:300,y:124,cfg:'abomecho10',solid:22,rad:40,hide:()=>mcFlag('mb_abomecho10'),
+    draw:(o,X,Y)=>{ if(Math.sin(T*9)>0.85) g.globalAlpha=0.45; sprite('b_abomination',Math.floor(T*4)%4,0,X,Y,0.5,128,128,64,124); g.globalAlpha=1; for(let i=0;i<10;i++) R('rgba(220,210,255,.35)',X-30+Math.floor(Math.random()*60),Y-60+Math.floor(Math.random()*60),3,1); },
+    touch:(o)=>{ P.x-=26; mcCut([{img:'mcp_unknown_ch10u',lines:['* The static in the room pulls together into a shape you know.','* Eight legs. Too many eyes. THE ABOMINATION?','* ...no. Its outline flickers. It is a MEMORY of it. The Unknown World made a copy.']}],()=>mcFight(MC_BOSS.abomecho10,o)); }}]},
+ // 12
+ {name:'THE EDGE',banner:true,edge:true,map:ROOM('#',{}),
+  enter:once('u10_edge',()=>say(['* The floor just... stops being drawn. Past here, there is nothing at all.','* But you can still walk. Somehow, the nothing holds you up.'])),
+  objs:[who(120,110,['* ???: This is the edge of the map. Nobody drew any further.','* ???: THE UNKNOWN lives out there. In the part nobody finished.','* ???: Be brave. And maybe... be nice to it.'],{col:'#2a2040'}),
+   save(80,200,['* The last save star before the nothing.','* (HP fully restored. You feel ready.)'].slice(0,1))]},
+ // 13
+ {name:'???',banner:true,edge:true,map:ROOM('#',{gateE:true,put:[[3,3,'T'],[21,3,'T'],[3,11,'T'],[21,11,'T']]}),
+  objs:[{k:'boss',x:250,y:124,cfg:'unknown10',solid:24,rad:46,hide:()=>mcFlag('boss_unknown'),
+    touch:(o)=>{ P.x-=30; mcCut([{img:'mcp_unknown_ch10u',lines:['* The nothing ripples. Something huge and shapeless rises out of it.','* It has no shape. Then it has every shape. Then ONE giant eye opens and looks at you.','* Inside it, two little lights are glowing: light blue and light green.','* THE UNKNOWN: ? ? ? ? ?']}],()=>mcFight(MC_BOSS.unknown10,o)); }},
+   {k:'sign',x:200,y:200,show:()=>mcFlag('boss_unknown'),talk:()=>say(mcFlag('unknown_fate_spare')?['* THE UNKNOWN is curled up here, small and calm. One eye blinks at you, friendly.','* THE UNKNOWN: ...thank... you... for seeing... me.']:['* Where THE UNKNOWN was, the floor is finally drawn in.']),
+    draw:(o,X,Y)=>{ if(!mcFlag('unknown_fate_spare')) return; const p=Math.sin(T*2)*2; g.fillStyle='#22163a'; g.beginPath(); g.arc(X,Y-14+p,12,0,7); g.fill(); g.fillStyle='#ffffff'; g.beginPath(); g.arc(X,Y-16+p,5,0,7); g.fill(); g.fillStyle='#7a4ab8'; g.fillRect(X-2,Y-18+p,3,4); }}]},
+ // 14
+ {name:'THE KNOWN',banner:true,look:'known',pal:PAL_KNOWN,e:null,map:ROOM('#',{e:false,put:[[3,3,'T'],[21,3,'T'],[3,11,'T'],[21,11,'T']]}),
+  enter:once('u10_known',()=>say(['* This room is fully drawn. Every line. Every colour.','* It is the first finished place in the whole Unknown World.'])),
+  objs:[{k:'npc',x:200,y:110,solid:12,trad:30,hide:()=>mcFlag('got_redsword'),draw:(o,X,Y)=>{ R('#000',X-14,Y-10,28,12); R('#5a7ab0',X-13,Y-9,26,10); R('#a8d8ff',X-13,Y-9,26,2);
+      const yy=Y-12+Math.round(Math.sin(T*2)*2); R('#000',X-3,yy-36,6,30); R('#e03040',X-2,yy-35,4,26); R('#ff8a90',X-1,yy-34,1,22); R('#000',X-8,yy-10,16,4); R('#ffd23a',X-7,yy-9,14,2); R('#5a3a20',X-2,yy-6,4,7);
+      g.fillStyle=`rgba(255,80,100,${0.15+0.1*Math.sin(T*4)})`; g.fillRect(X-10,yy-40,20,40); qm(X+10,yy-44,1,'#ffb0b8'); },
+    talk:()=>{ if(!P.keys.includes('mc_redsword')) P.keys.push('mc_redsword'); mcSet('got_redsword'); mcSave(); fanfareSmall();
+      say(['* A red sword floats above a pedestal. It hums a note you have never heard before.','* You got the RED SWORD! (a.k.a. the MYSTERY SWORD)','* ...what does it do? Nobody knows. Not yet.','* (Key item. Its power is still a mystery.)']); }},
+   {k:'machine',x:300,y:150,solid:14,trad:34,hide:()=>!(MCS.shards.lightblue>0),draw:(o,X,Y)=>sprite('mc_npc',Math.floor(T*3)%2,1,X,Y,1),talk:()=>u10TBC11()},
+   sign(100,190,['* A note, in neat handwriting:','* "Thank you for finishing this room. - ???"'])]},
+];
+// THE EDGE's star should still heal & save normally (keep default lines)
+rooms[12].objs[1]=save(80,200,['* The last save star before the nothing.']);
+function u10TBC11(){ mcSet('tbc11'); mcSave(); mcCut([
+  {img:'mcp_shards_ch10u',lines:['* You put the LIGHT BLUE SHARD and the LIGHT GREEN SHARD into the machine.','* Pink. Blue. Black. White. Green. Light blue. Light green. They all glow together.','* The machine\'s screen stops saying "???"... for the first time.']},
+  {draw:()=>{ g.fillStyle='#000'; g.fillRect(0,0,VW,VH); for(let i=0;i<36;i++){ g.fillStyle=['#ff78c8','#325ae6','#b8a8d8','#f4f4ff','#38c050','#8ad8ff','#a8f0a0'][i%7]; g.fillRect((i*67+T*80)%VW,(i*41)%150+10,2,2); } txt('CHAPTER 11',200,60,'#c8c8d8',18,'center'); txt('L O A D I N G . . .',200,84,'#8888a0',10,'center'); },
+   lines:['* MACHINE: ...NEXT DESTINATION... ???','* MACHINE: ...even I do not know where it is.']},
+  {draw:()=>{ g.fillStyle='#000'; g.fillRect(0,0,VW,VH); txt('TO BE CONTINUED',200,70,'#ffffff',20,'center'); txt('...in CHAPTER 11',200,96,'#c8c8d8',10,'center'); },
+   lines:['* TO BE CONTINUED...']}],()=>mcNextChapter()); }
+window.u10TBC11=u10TBC11;
+
+MC_CH[10]={title:'THE UNKNOWN',ready:true,pool:POOL10,lv:9,bg:'unknown',prop:u10Prop,deco:u10Deco,overlay:u10Overlay,
+ get pal(){ const r=(typeof MCS!=='undefined'&&MCS&&MCS.ch===10)?rooms[MCS.room]:null; return (r&&r.pal)||PAL_U; },
+ intro:[{img:'mcp_blank_ch10u',title:'CHAPTER 10',sub:'THE UNKNOWN',lines:['* The machine lands with no sound at all.','* You look around. Everything is white. Then grey. Then... nothing you have a word for.','* A world nobody finished making.']},
+  {img:'mcp_unknown_ch10u',lines:['* Somewhere far away, something with ONE eye wakes up.','* ? ? ?']}],
+ rooms};
+window.__CH10={rooms:rooms.map(r=>r.name),boss:'unknown10',mid:['scribble10','warden10','abomecho10'],enemies:POOL10,glubSlot:U10_GLUB};
+if(window.__HIDE114) window.__HIDE114.push({ch:10,room:'TOWN OF MAYBE',ri:2,cover:'??? crate',x:360,y:210,dark:false,moved:false,from:'TOWN OF MAYBE'});
+
+
+// ---------------------------------------------------------------- hooks: ch9 -> ch10, chapter select, travel ----------------
+// After the Glass King, the Light World machine now takes you INTO Chapter 10 (it used to say TO BE CONTINUED).
+{ const _tbc=typeof mcTBC10==='function'?mcTBC10:null;
+  mcTBC10=function(){ const go=()=>{ mcSet('tbc10'); mcSave(); mcCut([
+      {img:'mcp_25',lines:['* You put the GREEN SHARD into the machine.','* Pink. Blue. Black. White. Green. They all start glowing at once.','* The machine shakes. Its screen flickers... "???"']},
+      {draw:()=>{ g.fillStyle='#000'; g.fillRect(0,0,VW,VH); for(let i=0;i<40;i++){ g.fillStyle=i%2?'#c8b4ff':'#ffffff'; g.fillRect(Math.floor(Math.random()*VW),Math.floor(Math.random()*VH),2,1); } txt('CHAPTER 10',200,60,'#c8c8d8',18,'center'); txt('? ? ? ? ? ? ?',200,84,'#c8b4ff',10,'center'); },
+       lines:['* MACHINE: ...NEXT DESTINATION FOUND. ...or... NOT found?','* MACHINE: CHAPTER 10. Location: UNKNOWN.']}],()=>mcCut(MC_CH[10].intro,()=>{ mcEnterRoom(10,0,null); mcSave(); })); };
+    if(window.__MEET92&&typeof __MEET92.play==='function') __MEET92.play(go); else go(); };
+  window.__U10_TBC_PREV=_tbc; }
+// chapter select (when the whole campaign is done): 11 chapters now (CH0..CH10)
+{ const _o=mcOpenChSel; mcOpenChSel=function(){ _o(); if(MCCHSEL&&!MCCHSEL.travel) MCCHSEL.sel=Math.max(0,Math.min(10,(MCS&&MCS.ch)|0)); };
+  const _u=mcUpdateChSel, _d=mcDrawChSel;
+  mcUpdateChSel=function(){ const M=MCCHSEL; if(!M||M.travel) return _u(); const n=11;
+    if(pressed.up){ M.sel=(M.sel+n-1)%n; SFX.sel(); } if(pressed.down){ M.sel=(M.sel+1)%n; SFX.sel(); }
+    if(pressed.b){ MCCHSEL=null; SFX.sel(); return; }
+    if(pressed.a){ const ch=M.sel, title=(MC_CH[ch]&&MC_CH[ch].title)||('CHAPTER '+ch); MCCHSEL=null; SFX.ok(); mcEnterRoom(ch,0,null); mcSave(); mcToast('* The machine jumps to '+title+'.',2.2); } };
+  mcDrawChSel=function(){ const M=MCCHSEL; if(!M||M.travel) return _d(); g.fillStyle='rgba(0,0,0,0.84)'; g.fillRect(0,0,VW,VH);
+    txt('CHAPTER SELECT',200,6,'#ffe14a',14,'center'); txt('The machine can jump anywhere now.',200,22,'#ccc',8,'center');
+    for(let i=0;i<11;i++){ const y=34+i*16, on=M.sel===i, t=(MC_CH[i]&&MC_CH[i].title)||('CHAPTER '+i); if(on) drawHeart(54,y+5); txt((i===0?'CH0  ':'CH'+i+'  ')+t,72,y,on?'#ff0':'#fff',10); }
+    txt(IS_TOUCH?'TAP A CHAPTER    B: BACK':'Z / ENTER: GO    X: BACK',200,224,'#888',8,'center'); }; }
+// travel machine: list CH10 once you have been there
+if(typeof mcTravelList==='function'){ const _tl=mcTravelList; mcTravelList=function(){ const l=_tl(); if(MCS&&MCS.visited&&MCS.visited.ch10&&!l.some(o=>o.k==='ch'&&o.ch===10)){ const i=l.findIndex(o=>o.k==='ch'&&o.ch===9); l.splice(i>=0?i+1:l.length,0,{k:'ch',ch:10,name:'CH10  THE UNKNOWN'}); } return l; }; }
+if(typeof mcPatchMachines==='function') mcPatchMachines();
+
+// ---------------------------------------------------------------- music: original eerie Terraria-style tracks ----------------
+// Hooks into the v117 Terraria-style engine (music43.js) if it is there: 'unknown' for the chapter, 'unknown_boss' for THE UNKNOWN.
+if(typeof MUS43_DEFS!=='undefined'){
+  MUS43_DEFS.unknown={bpm:70,ch:'D3m:8 Bb2M7:8 G2m:8 A2sus4:4 A2M:4',
+    lead:{w:'sine',v:0.1,vib:14,vr:3.2,att:0.08,pl:true,rel:0.6,notes:'D5:2 F5:1 E5:1 A4:3 r:1 Bb4:2 D5:1 C5:1 A4:4 G4:2 Bb4:1 A4:1 D5:3 r:1 E5:2 C#5:2 A4:4'},
+    lead2:{w:'triangle',v:0.04,att:0.004,pl:true,rel:0.5,notes:'r:3.5 A6:.25 r:4.25 F6:.25 r:3.75 D7:.25 r:3.75 G6:.25 r:3.75 Bb6:.25 r:3.75 E6:.25 r:3.75 C#7:.25 r:3.5 E7:.25 r:.75'},
+    pad:{w:'sawtooth',v:0.024,lp:620,att:1.2,rel:1.4,det:12,rv:0.7},bass:{w:'sine',v:0.1,pat:'long'},drums:{m:'heart',v:0.55},
+    extra:[{w:'square',v:0.018,notes:'r:7.5 A7:.08 r:.42 Eb7:.08 r:15.92 D7:.08 r:.42 G#6:.08 r:7.5',rel:0.08,rv:0.8,lp:3200}],rev:0.62};
+  MUS43_DEFS.unknown_boss={bpm:150,ch:'D3m:4 Bb2M:4 C3M:4 A2M:4 D3m:4 Eb3M:4 C3M:4 A2M:4',
+    lead:{w:'sawtooth',v:0.06,vib:10,lp:2600,att:0.006,notes:'D5:.5 F5:.5 A5:1 G5:.5 F5:.5 E5:1 D5:.5 F5:.5 Bb5:1 A5:1 F5:1 C5:.5 E5:.5 G5:1 A5:.5 G5:.5 E5:1 C#5:1 E5:1 A5:1 G5:1 D6:.5 C6:.5 A5:1 F5:.5 G5:.5 A5:1 Bb5:1 G5:.5 Eb5:.5 G5:1 Bb5:1 C6:1 G5:.5 E5:.5 C6:1 E6:1 C#6:1 A5:1 E5:1 A5:1'},
+    lead2:{w:'sine',v:0.05,vib:8,att:0.05,notes:'r:16 A5:2 G5:2 F5:2 E5:2 D6:2 Eb6:2 E6:2 C#6:2'},
+    pad:{w:'sawtooth',v:0.02,lp:1100,att:0.3,det:10},bass:{w:'sawtooth',v:0.07,pat:'rock',lp:600},arp:{w:'square',v:0.022,step:0.25,pat:'up',oct:1},drums:{m:'rock',v:0.95},rev:0.22};
+  if(typeof MUS43_GAIN!=='undefined'){ MUS43_GAIN.unknown=MUS43_GAIN.unknown||0.62; MUS43_GAIN.unknown_boss=MUS43_GAIN.unknown_boss||0.86; }
+  if(typeof MUS43_CH!=='undefined') MUS43_CH[10]='unknown';
+  if(typeof mus43Wanted==='function'){ const _w=mus43Wanted; mus43Wanted=function(){ try{ if(typeof B!=='undefined'&&B&&B.cfg&&B.cfg.id==='unknown10'&&typeof MCS!=='undefined'&&MCS&&MCS.ch===10) return 'unknown_boss';
+        if(typeof state!=='undefined'&&state==='mc'&&MCS&&MCS.ch===10&&!MCS.br&&!MCS.lab&&!(typeof B!=='undefined'&&B)){ return 'unknown'; } }catch(e){} return _w(); }; }
+}
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f891fcbed5276312';
+const GAME_BUILD='5473a057afb31fee';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
