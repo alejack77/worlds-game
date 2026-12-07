@@ -5842,7 +5842,7 @@ function brImpulse(sec,decay){ const n=Math.floor(AC.sampleRate*sec), b=AC.creat
 function brAudioStart(){ if(!AC||BRAU) return; try{ const t=AC.currentTime, m=AC.createGain(); m.gain.setValueAtTime(0,t); m.gain.linearRampToValueAtTime(1,t+3); m.connect(AC.destination);
     const rv=AC.createConvolver(); rv.buffer=brImpulse(4.5,2.6); const wet=AC.createGain(); wet.gain.value=0.3; rv.connect(wet); wet.connect(m); const dry=AC.createGain(); dry.gain.value=0.8; dry.connect(m); dry.connect(rv); const nodes=[];
     // drone pad: detuned low saws through a slow-moving lowpass
-    const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=300; lp.Q.value=4; const pg=AC.createGain(); pg.gain.value=0.05; pg.connect(lp); lp.connect(dry);
+    const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=300; lp.Q.value=4; const pg=AC.createGain(); pg.gain.value=0.02; pg.connect(lp); lp.connect(dry);
     for(const [ty,f] of [['sawtooth',55],['sawtooth',55.35],['triangle',82.4],['sine',110.6]]){ const o=AC.createOscillator(); o.type=ty; o.frequency.value=f; o.connect(pg); o.start(); nodes.push(o); }
     const lfo=AC.createOscillator(), lg=AC.createGain(); lfo.frequency.value=0.045; lg.gain.value=160; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); nodes.push(lfo);
     // fluorescent buzz: 120 Hz mains + harmonics, flutters
@@ -5859,7 +5859,7 @@ function brStep(wet){ if(!AC||!BRAU) return; const A=BRAU, t=AC.currentTime, s=A
 function brAudioTick(){ if(!AC) return; if(!MCS||!MCS.br){ if(BRAU) brAudioStop(); return; } if(!BRAU) brAudioStart(); const A=BRAU; if(!A||!MCS.br) return; A.last=performance.now(); const t=AC.currentTime, pool=brPool(MCS.br.x,MCS.br.y);
   if(pool!==A.pool){ A.pool=pool; A.wet.gain.setTargetAtTime(pool?0.95:0.3,t,0.8); A.dry.gain.setTargetAtTime(pool?0.55:0.8,t,0.8); A.hg.gain.setTargetAtTime(pool?0.007:0.018,t,0.8); A.lp.frequency.setTargetAtTime(pool?520:300,t,1.2); }
   if(dialog) return;
-  if(t>A.next){ A.next=t+(pool?5:7)+Math.random()*7; const f=[146.8,174.6,207.7,220,261.6,311.1][Math.floor(Math.random()*6)]*(Math.random()<0.3?2:1); brTone(f,pool?4:2.6,pool?0.05:0.035,'sine',A.rv); if(Math.random()<0.5) setTimeout(()=>BRAU&&brTone(f*1.498,3,0.025,'triangle',BRAU.rv),700); }   // sparse far-away tones
+  if(t>A.next){ A.next=t+(pool?5:7)+Math.random()*7; if(window.__MUS43&&__MUS43.id()) return; const f=[146.8,174.6,207.7,220,261.6,311.1][Math.floor(Math.random()*6)]*(Math.random()<0.3?2:1); brTone(f,pool?4:2.6,pool?0.05:0.035,'sine',A.rv); if(Math.random()<0.5) setTimeout(()=>BRAU&&brTone(f*1.498,3,0.025,'triangle',BRAU.rv),700); }   // sparse far-away tones
   if(pool&&t>A.drip){ A.drip=t+0.6+Math.random()*2.4; brTone(1400+Math.random()*1600,0.12,0.05,'sine',A.rv); } }      // drips echoing off the tiles
 setInterval(()=>{ if(BRAU&&performance.now()-BRAU.last>700) brAudioStop(); },400);
 // ---- hooks: lab exit -> BACKROOMS -> coral maze ----
@@ -8550,6 +8550,7 @@ function poiFunMusic(dt){
   if(!AC||!poiFun()||dialog) return;
   const S=MCS.br; S.poi=S.poi||{};
   if(S.poi._mus) return;
+  if(window.__MUS43&&__MUS43.tracks&&__MUS43.tracks.indexOf('fun')>=0){ S.poi._mus={g:null,nodes:[],on:1,v117:1}; return; } // v117: the composed FUN theme (mus43) replaces this drone
   try{
     const t=AC.currentTime, g1=AC.createGain(); g1.gain.value=0.04; g1.connect(AC.destination);
     const notes=[392,494,587,698];
@@ -8561,7 +8562,7 @@ function poiFunMusic(dt){
 }
 function poiFunMusicStop(){
   const S=MCS&&MCS.br, m=S&&S.poi&&S.poi._mus; if(!m) return;
-  try{ m.nodes.forEach(n=>{ try{n.stop();}catch(e){} }); m.g.disconnect(); }catch(e){}
+  try{ m.nodes.forEach(n=>{ try{n.stop();}catch(e){} }); if(m.g) m.g.disconnect(); }catch(e){}
   S.poi._mus=null;
 }
 
@@ -13236,16 +13237,35 @@ function s43Overlay(){
   };
 }
 
-// ======================= v43: original chiptune for the normal (non-Backrooms) game =======================
-// Tracks: leafy, overworld, hub, sea, town, battle. WebAudio, looping, clean crossfades.
-// Backrooms audio is forced off whenever you are not in the Backrooms (every exit, including the sea).
+// ======================= v117: TERRARIA-STYLE music for the whole game (ALL ORIGINAL compositions) =======================
+// Replaces the v43 chiptune loops (archived in model_archive/music_pre_terraria/music43.js). Same entry points (mus43Wanted/Start/Stop/Tick/Pump)
+// so the boss-song (music/boss.m4a), Void-song (music/void.m4a) and Abomination phase-2 hooks keep working untouched.
+// Style: bright melodic overworld leads, mellow cave pads, eerie corruption-style horror, driving rock for battles (lead synth + drums + bass).
+// Nothing here is copied from any real game; every melody and chord loop was written for WORLDS.
+// Engine: per-part buses (volume -> optional lowpass -> dry + reverb send), vibrato LFO, pulse-wave leads, pads, plucks, arps, synthesized drums.
 let MUS43=null;
 function mus43Hz(m){ return 440*Math.pow(2,(m-69)/12); }
 
+// ---------- what should play right now ----------
+const MUS43_AREA={'FROSTROOT HILLS':'frost','ICECAP PEAKS':'frost','SOGGY MARSH':'swamp','ROTWOOD SWAMP':'swamp','EMBER WASTES':'ember','HONEY MEADOW':'honey','GREAT OAK GROVE':'oak','PAPER FACTORY':'factory'};
+const MUS43_CH=['leafy','clay','tropic','sea','toy','game','distort','wood','music','light'];
 function mus43Wanted(){
   try{
-    if(typeof MCS!=='undefined'&&MCS&&MCS.br) return null;
-    if(typeof MCS!=='undefined'&&MCS&&MCS.lab) return null;
+    if(typeof MCS!=='undefined'&&MCS&&MCS.br){
+      if(typeof CARDSW!=='undefined'&&CARDSW) return null;
+      const z=(typeof brZoneId==='function')?brZoneId():'home';
+      if(z==='fun') return 'fun';
+      if(z==='red') return 'br_red';
+      if(z==='fields') return 'br_fields';
+      if(z==='garage') return 'cave';
+      if(z==='pool'||z==='office') return 'br_pool';
+      try{ if(typeof brPool==='function'&&brPool(MCS.br.x,MCS.br.y)) return 'br_pool'; }catch(e){}
+      return 'br_home';
+    }
+    if(typeof MCS!=='undefined'&&MCS&&MCS.lab){
+      if(MCS.lab.boss||(typeof CARDSW!=='undefined'&&CARDSW)) return null;
+      return 'lab';
+    }
     if(typeof CARDSW!=='undefined'&&CARDSW) return null;
     if(typeof state==='undefined'||!state) return null;
     if(state==='battle'||(typeof B!=='undefined'&&B)) return 'battle';
@@ -13256,171 +13276,253 @@ function mus43Wanted(){
       const room=(typeof mcRoom==='function')?mcRoom():null;
       const nm=(room&&room.name)||'';
       if(/TOWN|VILLAGE|SHOP|MARKET|PLAZA/i.test(nm)) return 'town';
-      if(ch===3) return 'sea';
-      if(ch===0) return 'leafy';
-      return 'overworld';
+      if(room&&room.dark&&ch!==6&&ch!==3) return 'cave';
+      return MUS43_CH[ch]||'overworld';
     }
     if(state==='overworld'){
       if(typeof curA==='number'&&curA===0) return 'leafy';
+      try{ const a=AREAS[curA-1]; const id=a&&MUS43_AREA[a.name]; if(id) return id; }catch(e){}
       return 'overworld';
     }
-    if(state==='dungeon'||state==='ending'||state==='finale'||state==='reveal'||state==='soon') return 'overworld';
+    if(state==='dungeon') return 'cave';
+    if(state==='ending'||state==='reveal'||state==='soon') return 'hub';
+    if(state==='finale') return 'overworld';
     return null;
   }catch(e){ return null; }
 }
 
-// Each track: {bpm, beats, parts:[{wave, vol, notes:[[beat, lenBeats, midi], ...]}]}
-// Notes may use midi 0 as a rest (skipped).
-function mus43Track(id){
-  const m=(beats,notes)=>({beats,notes});
-  if(id==='leafy'){
-    // warm G major walk, Undertale-ruins-but-greener
-    return {bpm:112, beats:16, parts:[
-      {wave:'triangle', vol:0.07, notes:[
-        [0,1.5,67],[1.5,0.5,64],[2,1,62],[3,1,64],
-        [4,1,67],[5,1,69],[6,1,71],[7,1,74],
-        [8,1,71],[9,1,69],[10,1.5,67],[11.5,0.5,64],
-        [12,1,62],[13,1,64],[14,2,67]
-      ]},
-      {wave:'square', vol:0.035, notes:[
-        [0,2,55],[2,2,50],[4,2,53],[6,2,50],
-        [8,2,55],[10,2,52],[12,2,50],[14,2,55]
-      ]},
-      {wave:'triangle', vol:0.03, notes:[
-        [0,0.5,59],[0.5,0.5,62],[1,0.5,67],[1.5,0.5,62],
-        [4,0.5,60],[4.5,0.5,64],[5,0.5,67],[5.5,0.5,64],
-        [8,0.5,59],[8.5,0.5,62],[9,0.5,67],[9.5,0.5,71],
-        [12,0.5,57],[12.5,0.5,62],[13,0.5,66],[13.5,0.5,69]
-      ]}
-    ]};
+// ---------- tiny score language ----------
+const MUS43_PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function mus43Nm(s){ const m=/^([A-G])([#b]?)(-?\d)$/.exec(s); if(!m) return 0; return 12*(+m[3]+1)+MUS43_PC[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0); }
+// "E5:1 G5:.5 r:.5 ..." -> [[beat,len,midi],...]; a missing length repeats the last one
+function mus43Mel(str,at,tr){ let b=at||0,last=1; const out=[]; for(const tok of String(str).trim().split(/\s+/)){ if(!tok) continue; const p=tok.split(':'); const l=p[1]!==undefined?+p[1]:last; last=l; if(p[0]!=='r') out.push([b,l,mus43Nm(p[0])+(tr||0)]); b+=l; } out.end=b; return out; }
+const MUS43_Q={M:[0,4,7],m:[0,3,7],M7:[0,4,7,11],m7:[0,3,7,10],'7':[0,4,7,10],sus2:[0,2,7],sus4:[0,5,7],dim:[0,3,6],'5':[0,7,12],cl:[0,1,6],m9:[0,3,7,10,14]};
+function mus43Chords(str){ let b=0; const out=[]; for(const tok of String(str).trim().split(/\s+/)){ const m=/^([A-G][#b]?)(\d)([A-Za-z0-9]*):([\d.]+)$/.exec(tok); if(!m) continue; const root=mus43Nm(m[1]+m[2]); out.push({b,len:+m[4],root,iv:MUS43_Q[m[3]]||MUS43_Q.M}); b+=+m[4]; } out.end=b; return out; }
+
+function mus43Drums(mode,total,bar,v){
+  const K=[],S=[],H=[],C=[],T=[],X=[], bars=Math.round(total/bar);
+  for(let i=0;i<bars;i++){ const o=i*bar;
+    if(mode==='soft'){ K.push([o,0.3,0,0.7]); if(bar>=4) K.push([o+2,0.3,0,0.5]); for(let h=0.5;h<bar;h+=1) H.push([o+h,0.1,0,0.35]); if(bar>=4) S.push([o+3,0.2,0,0.25]); }
+    else if(mode==='rock'){ K.push([o,0.3,0,1],[o+2,0.3,0,0.9],[o+2.5,0.3,0,0.6]); S.push([o+1,0.2,0,1],[o+3,0.2,0,1]); for(let h=0;h<bar;h+=0.5) H.push([o+h,0.1,0,h%1?0.5:0.8]); }
+    else if(mode==='fast'){ K.push([o,0.3,0,1],[o+1.5,0.3,0,0.8],[o+2,0.3,0,1],[o+3.5,0.3,0,0.8]); S.push([o+1,0.2,0,1],[o+3,0.2,0,1],[o+3.75,0.1,0,0.5]); for(let h=0;h<bar;h+=0.5) H.push([o+h,0.1,0,h%1?0.55:0.9]); if(i%4===0) C.push([o,1.5,0,0.8]); }
+    else if(mode==='half'){ K.push([o,0.3,0,1],[o+1.5,0.3,0,0.7]); S.push([o+2,0.2,0,1]); for(let h=0;h<bar;h+=0.5) H.push([o+h,0.1,0,h%1?0.45:0.7]); if(i%4===0) C.push([o,1.5,0,0.7]); }
+    else if(mode==='march'){ K.push([o,0.3,0,1],[o+2,0.3,0,1]); S.push([o+1,0.2,0,0.9],[o+3,0.2,0,0.9],[o+3.5,0.12,0,0.5]); for(let h=0;h<bar;h+=1) H.push([o+h,0.1,0,0.4]); }
+    else if(mode==='tribal'){ T.push([o,0.4,50,1],[o+0.75,0.3,57,0.7],[o+1.5,0.3,55,0.8],[o+2,0.4,50,1],[o+2.75,0.3,57,0.7],[o+3.25,0.3,53,0.8],[o+3.5,0.3,57,0.7]); for(let h=0.5;h<bar;h+=1) X.push([o+h,0.08,0,0.5]); K.push([o,0.3,0,0.6]); }
+    else if(mode==='heart'){ K.push([o,0.3,0,1],[o+0.5,0.3,0,0.65]); if(bar>=4) K.push([o+2,0.3,0,0.9],[o+2.5,0.3,0,0.55]); if(i%2===1) H.push([o+3.5,0.2,0,0.3]); }
+    else if(mode==='ind'){ K.push([o,0.3,0,1],[o+1.5,0.3,0,0.8],[o+2,0.3,0,0.9]); S.push([o+3,0.25,0,0.9]); for(let h=0;h<bar;h+=0.25) H.push([o+h,0.06,0,h%0.5?0.25:0.5]); }
+    else if(mode==='waltz'){ K.push([o,0.3,0,0.7]); for(let h=1;h<bar;h+=1) H.push([o+h,0.1,0,0.45]); }
+    else if(mode==='snow'){ for(let h=1;h<bar;h+=2) X.push([o+h,0.1,0,0.45]); K.push([o,0.3,0,0.5]); }
   }
-  if(id==='overworld'){
-    // brighter, slightly heroic D mixolydian hop (hub of the normal game)
-    return {bpm:124, beats:16, parts:[
-      {wave:'square', vol:0.06, notes:[
-        [0,0.75,74],[0.75,0.25,76],[1,1,78],[2,1,81],[3,1,78],
-        [4,0.75,76],[4.75,0.25,74],[5,1,73],[6,1,74],[7,1,76],
-        [8,0.75,78],[8.75,0.25,81],[9,1,83],[10,1,81],[11,1,78],
-        [12,1,76],[13,1,74],[14,2,73]
-      ]},
-      {wave:'triangle', vol:0.05, notes:[
-        [0,1,50],[1,1,57],[2,1,50],[3,1,57],
-        [4,1,53],[5,1,57],[6,1,53],[7,1,57],
-        [8,1,50],[9,1,57],[10,1,50],[11,1,57],
-        [12,1,45],[13,1,52],[14,1,49],[15,1,52]
-      ]},
-      {wave:'square', vol:0.02, notes:[
-        [0.5,0.25,81],[2.5,0.25,81],[4.5,0.25,78],[6.5,0.25,81],
-        [8.5,0.25,83],[10.5,0.25,81],[12.5,0.25,78],[14.5,0.25,76]
-      ]}
-    ]};
-  }
-  if(id==='hub'){
-    // same world, quieter and slower — title / file / travel select
-    return {bpm:100, beats:16, parts:[
-      {wave:'triangle', vol:0.05, notes:[
-        [0,2,74],[2,2,78],[4,2,76],[6,2,73],
-        [8,2,74],[10,2,81],[12,2,78],[14,2,73]
-      ]},
-      {wave:'sine', vol:0.04, notes:[
-        [0,4,50],[4,4,53],[8,4,50],[12,4,45]
-      ]}
-    ]};
-  }
-  if(id==='sea'){
-    // slow E-minor tide, detuned watery fifths
-    return {bpm:88, beats:16, parts:[
-      {wave:'triangle', vol:0.06, notes:[
-        [0,2,64],[2,2,67],[4,2,71],[6,2,69],
-        [8,2,67],[10,2,66],[12,2,64],[14,2,62]
-      ]},
-      {wave:'sine', vol:0.045, notes:[
-        [0,4,40],[4,4,43],[8,4,40],[12,4,38]
-      ]},
-      {wave:'triangle', vol:0.025, detune:8, notes:[
-        [0,2,71],[2,2,74],[4,2,76],[6,2,74],
-        [8,2,71],[10,2,69],[12,2,67],[14,2,71]
-      ]},
-      {wave:'sine', vol:0.02, notes:[
-        [1,0.4,76],[3,0.4,79],[5,0.4,83],[7,0.4,79],
-        [9,0.4,76],[11,0.4,74],[13,0.4,71],[15,0.4,76]
-      ]}
-    ]};
-  }
-  if(id==='town'){
-    // cozy C major shop / village, soft "Home Town" feel
-    return {bpm:96, beats:16, parts:[
-      {wave:'triangle', vol:0.06, notes:[
-        [0,1,64],[1,1,67],[2,1,72],[3,1,69],
-        [4,1,67],[5,1,64],[6,1,62],[7,1,60],
-        [8,1,64],[9,1,67],[10,1,69],[11,1,72],
-        [12,1,76],[13,1,72],[14,2,67]
-      ]},
-      {wave:'sine', vol:0.045, notes:[
-        [0,2,48],[2,2,52],[4,2,53],[6,2,47],
-        [8,2,48],[10,2,45],[12,2,43],[14,2,48]
-      ]},
-      {wave:'square', vol:0.018, notes:[
-        [0.5,0.5,72],[2.5,0.5,76],[4.5,0.5,72],[6.5,0.5,71],
-        [8.5,0.5,72],[10.5,0.5,76],[12.5,0.5,79],[14.5,0.5,76]
-      ]}
-    ]};
-  }
-  if(id==='battle'){
-    // punchy A minor, off-beat stabs — beginner-friendly, not harsh
-    return {bpm:152, beats:16, parts:[
-      {wave:'square', vol:0.07, notes:[
-        [0,0.5,72],[0.5,0.5,75],[1,1,79],[2,0.5,77],[2.5,0.5,75],[3,1,72],
-        [4,0.5,70],[4.5,0.5,72],[5,1,75],[6,0.5,74],[6.5,0.5,72],[7,1,70],
-        [8,0.5,72],[8.5,0.5,75],[9,1,79],[10,0.5,84],[10.5,0.5,79],[11,1,77],
-        [12,1,75],[13,1,74],[14,0.5,72],[14.5,0.5,70],[15,1,69]
-      ]},
-      {wave:'square', vol:0.05, notes:[
-        [0,0.5,45],[0.5,0.5,45],[1,0.5,52],[1.5,0.5,45],
-        [2,0.5,45],[2.5,0.5,45],[3,0.5,52],[3.5,0.5,45],
-        [4,0.5,41],[4.5,0.5,41],[5,0.5,48],[5.5,0.5,41],
-        [6,0.5,43],[6.5,0.5,43],[7,0.5,50],[7.5,0.5,43],
-        [8,0.5,45],[8.5,0.5,45],[9,0.5,52],[9.5,0.5,45],
-        [10,0.5,45],[10.5,0.5,45],[11,0.5,52],[11.5,0.5,45],
-        [12,0.5,41],[12.5,0.5,41],[13,0.5,48],[13.5,0.5,41],
-        [14,0.5,38],[14.5,0.5,43],[15,0.5,45],[15.5,0.5,43]
-      ]},
-      {wave:'square', vol:0.018, notes:[
-        [0.5,0.15,96],[1.5,0.15,96],[2.5,0.15,96],[3.5,0.15,96],
-        [4.5,0.15,96],[5.5,0.15,96],[6.5,0.15,96],[7.5,0.15,96],
-        [8.5,0.15,96],[9.5,0.15,96],[10.5,0.15,96],[11.5,0.15,96],
-        [12.5,0.15,96],[13.5,0.15,96],[14.5,0.15,96],[15.5,0.15,96]
-      ]}
-    ]};
-  }
-  return mus43Track('overworld');
+  const P=[]; const add=(k,notes,vol)=>{ if(notes.length) P.push({k,vol:vol*(v||1),notes}); };
+  add('kick',K,0.5); add('snare',S,0.28); add('hat',H,0.12); add('crash',C,0.18); add('tom',T,0.42); add('shaker',X,0.2);
+  return P;
 }
 
-function mus43Note(dest, midi, start, dur, type, vol, detune){
+// def: {bpm, ch:'chords', lead:{w,v,vib,notes,...}, lead2, pad:{w,v}, bass:{w,v,pat}, arp:{w,v,step,pat,oct}, riff:{w,v}, drums:{m,v}, extra:[{w,v,notes,pl}], rev}
+function mus43Build(d){
+  const cs=mus43Chords(d.ch), total=cs.end, parts=[];
+  if(d.pad){ const notes=[]; for(const c of cs) for(const iv of c.iv) notes.push([c.b,c.len,c.root+iv+(d.pad.oct||0),d.pad.vel||0.8]); parts.push({wave:d.pad.w||'triangle',vol:d.pad.v,att:d.pad.att||0.35,rel:d.pad.rel||0.6,hold:0.98,lp:d.pad.lp,rv:d.pad.rv,detune:d.pad.det||0,notes}); }
+  if(d.bass){ const notes=[]; const pat=d.bass.pat||'rf'; for(const c of cs){ let r=c.root-12; if(r<36) r+=12; const fifth=r+7, third=r+(c.iv[1]||4);
+      const bars=Math.max(1,Math.round(c.len/ (d.bar||4)));
+      if(pat==='long') notes.push([c.b,c.len,r]);
+      else for(let k=0;k<c.len;){
+        if(pat==='root'){ notes.push([c.b+k,1,r]); k+=1; }
+        else if(pat==='rf'){ const s=[r,r,fifth,r][Math.floor(k)%4]; notes.push([c.b+k,0.9,s]); k+=1; }
+        else if(pat==='eighth'){ notes.push([c.b+k,0.45,r]); k+=0.5; }
+        else if(pat==='rock'){ const q=k%4; notes.push([c.b+k,0.45,(q===3||q===1.5)?r+12:r]); k+=0.5; }
+        else if(pat==='off'){ notes.push([c.b+k+0.5,0.45,r]); notes.push([c.b+k,0.45,k%2?fifth:r]); k+=1; }
+        else if(pat==='walk'){ const s=[r,third,fifth,third][Math.floor(k)%4]; notes.push([c.b+k,0.95,s]); k+=1; }
+        else if(pat==='gallop'){ notes.push([c.b+k,0.22,r],[c.b+k+0.5,0.22,r],[c.b+k+0.75,0.22,r]); k+=1; }
+        else if(pat==='pulse'){ notes.push([c.b+k,0.4,r]); k+=1; }
+        else { notes.push([c.b+k,c.len,r]); k+=c.len; }
+      } }
+    parts.push({wave:d.bass.w||'triangle',vol:d.bass.v,att:0.008,rel:0.05,hold:0.9,lp:d.bass.lp,rv:0,notes}); }
+  if(d.arp){ const notes=[], step=d.arp.step||0.5, oc=(d.arp.oct==null?1:d.arp.oct)*12; for(const c of cs){ const t=c.iv.concat(c.iv.map(x=>x+12)); const n=Math.min(4,t.length>4?4:t.length); const seq=d.arp.pat==='ud'?[0,1,2,1]:d.arp.pat==='down'?[2,1,0,1]:[0,1,2,3];
+      let i=0; for(let k=0;k<c.len-1e-6;k+=step){ const idx=seq[i%seq.length]%t.length; notes.push([c.b+k,step*0.9,c.root+oc+t[idx]]); i++; } }
+    parts.push({wave:d.arp.w||'square',vol:d.arp.v,pl:d.arp.pl!==false,att:0.005,rel:0.08,lp:d.arp.lp,rv:d.arp.rv,notes}); }
+  if(d.riff){ const notes=[]; for(const c of cs){ let r=c.root-12; if(r<38) r+=12; for(let k=0;k<c.len;k+=0.5){ notes.push([c.b+k,0.42,r],[c.b+k,0.42,r+7]); } }
+    parts.push({wave:d.riff.w||'sawtooth',vol:d.riff.v,att:0.006,rel:0.04,hold:0.8,lp:d.riff.lp||900,rv:0.05,notes}); }
+  for(const key of ['lead','lead2','lead3']){ const L=d[key]; if(!L) continue; let notes=mus43Mel(L.notes,L.at||0,L.tr||0); if(L.rep&&notes.end>0){ const base=notes.slice(), len=notes.end; for(let o=len;o<total-1e-6;o+=len) for(const n of base) notes.push([n[0]+o,n[1],n[2]]); notes.end=total; }
+    parts.push({wave:L.w||'pulse25',vol:L.v,vib:L.vib||0,vibRate:L.vr||5.4,att:L.att==null?0.012:L.att,rel:L.rel==null?0.06:L.rel,hold:L.hold||0.82,pl:!!L.pl,lp:L.lp,rv:L.rv,detune:L.det||0,notes,_end:notes.end}); }
+  for(const E of (d.extra||[])){ parts.push({wave:E.w||'sine',vol:E.v,pl:E.pl!==false,att:E.att||0.004,rel:E.rel||0.2,rv:E.rv==null?0.6:E.rv,lp:E.lp,notes:mus43Mel(E.notes,0,E.tr||0)}); }
+  if(d.drums&&d.drums.m!=='none') for(const p of mus43Drums(d.drums.m,total,d.bar||4,d.drums.v)) parts.push(p);
+  return {bpm:d.bpm,beats:total,rev:d.rev==null?0.2:d.rev,gain:d.gain==null?1:d.gain,parts,name:d.id};
+}
+
+// ---------- the score (all original) ----------
+const MUS43_DEFS={
+ // --- normal-game areas ---
+ leafy:{bpm:104,ch:'D3M:4 A2M:4 B2m:4 G2M:4 D3M:4 A2M:4 G2M:4 A2M:4',
+   lead:{w:'pulse25',v:0.075,vib:10,notes:'F#5:1 A5:.5 G5:.5 F#5:1 D5:1 E5:1.5 C#5:.5 E5:1 A4:1 D5:1 F#5:1 B5:1.5 A5:.5 G5:2 F#5:1 D5:1 F#5:1 A5:.5 B5:.5 D6:1 B5:1 A5:1.5 G5:.5 E5:1 C#5:1 B4:1 D5:1 G5:1 B5:1 A5:2 E5:1 r:1'},
+   lead2:{w:'sine',v:0.05,vib:6,att:0.05,notes:'r:16 D6:2 C#6:2 B5:2 A5:2 B5:2 G5:2 E5:2 A5:2',hold:0.9},
+   pad:{w:'triangle',v:0.035},bass:{w:'triangle',v:0.1,pat:'rf'},arp:{w:'triangle',v:0.04,step:0.5,pat:'ud',oct:1},drums:{m:'soft',v:0.9},rev:0.22},
+ overworld:{bpm:124,ch:'A2m:4 F2M:4 C3M:4 G2M:4 A2m:4 F2M:4 G2M:4 E3M:4',
+   lead:{w:'pulse25',v:0.08,vib:12,notes:'A4:1 C5:1 E5:1.5 D5:.5 C5:1 F5:1 A5:2 G5:1.5 E5:.5 C5:1 E5:1 D5:1 G5:1 B5:1.5 A5:.5 A5:1 C6:1 B5:1 A5:1 A5:1.5 G5:.5 F5:1 C5:1 B4:1 D5:1 G5:1 F5:1 E5:1.5 G#5:.5 B5:1 G#5:1'},
+   lead2:{w:'square',v:0.03,att:0.01,notes:'r:16 E5:.5 r:.5 E5:.5 r:.5 F5:2 E5:.5 r:.5 E5:.5 r:.5 D5:2 C5:.5 r:.5 C5:.5 r:.5 D5:2 B4:.5 r:.5 B4:.5 r:.5 G#4:2'},
+   pad:{w:'triangle',v:0.03},bass:{w:'triangle',v:0.11,pat:'rock'},arp:{w:'square',v:0.022,step:0.25,pat:'up',oct:2},drums:{m:'rock',v:0.85},rev:0.16},
+ hub:{bpm:88,ch:'F3M:4 C3M:4 D3m:4 Bb2M:4 F3M:4 C3M:4 Bb2M:4 C3M:4',
+   lead:{w:'triangle',v:0.1,vib:9,att:0.03,notes:'A4:2 C5:1 A4:1 G4:1 C5:1 E5:2 D5:1.5 C5:.5 A4:1 F4:1 D5:2 F5:1 D5:1 C5:1 F5:1 A5:1.5 G5:.5 E5:2 G5:1 E5:1 D5:1 F5:1 Bb5:1 A5:1 G5:3 r:1'},
+   pad:{w:'sine',v:0.05,att:0.5},bass:{w:'sine',v:0.11,pat:'long'},arp:{w:'sine',v:0.045,step:0.5,pat:'ud',oct:2,rv:0.5},drums:{m:'snow',v:0.8},rev:0.34},
+ town:{bpm:116,ch:'G3M:4 D3M:4 E3m:4 C3M:4 G3M:4 E3m:4 C3M:4 D3M:4',
+   lead:{w:'triangle',v:0.12,vib:5,att:0.008,pl:true,notes:'B4:.5 D5:.5 G5:1 F#5:.5 E5:.5 D5:1 A4:1 D5:1 F#5:1 A5:1 G5:1 E5:.5 G5:.5 B5:1 G5:1 E5:1 G5:1 C6:2 B5:.5 A5:.5 G5:1 D5:1 B4:1 E5:1 G5:1 B5:1 G5:1 C6:1.5 B5:.5 A5:1 G5:1 F#5:1 A5:1 D6:2'},
+   lead2:{w:'pulse25',v:0.025,att:0.01,notes:'r:16 D5:.5 r:.5 D5:.5 r:.5 B4:1 r:1 A4:1 B4:2 r:1 C5:.5 r:.5 D5:.5 r:.5 E5:1 r:1 D5:1 F#4:1 A4:2'},
+   pad:{w:'triangle',v:0.028},bass:{w:'triangle',v:0.1,pat:'off'},drums:{m:'soft',v:0.8},rev:0.18},
+ battle:{bpm:168,ch:'D3m:4 Bb2M:4 C3M:4 A2M:4 D3m:4 Bb2M:4 G2m:4 A2M:4',
+   lead:{w:'sawtooth',v:0.07,vib:10,lp:3800,notes:'D5:.5 D5:.5 F5:.5 A5:.5 G5:1 F5:1 Bb4:.5 Bb4:.5 D5:.5 F5:.5 D5:1 C5:1 C5:.5 C5:.5 E5:.5 G5:.5 A5:1 G5:1 A4:.5 C#5:.5 E5:.5 A5:.5 G5:1 E5:1 A5:1 A5:.5 G5:.5 F5:1 D5:1 F5:1 F5:.5 D5:.5 Bb4:1 D5:1 G5:1 Bb5:1 D6:1 C6:.5 Bb5:.5 A5:1 G5:.5 F5:.5 E5:1 C#5:1'},
+   lead2:{rep:1,w:'square',v:0.03,att:0.008,det:6,notes:'D4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 Bb3:.5 r:.5 Bb3:.5 r:.5 Bb3:.5 r:.5 Bb3:.5 r:.5 C4:.5 r:.5 C4:.5 r:.5 C4:.5 r:.5 C4:.5 r:.5 A3:.5 r:.5 A3:.5 r:.5 C#4:.5 r:.5 E4:.5 r:.5',at:0,lp:2500},
+   riff:{w:'sawtooth',v:0.05,lp:1100},bass:{w:'square',v:0.07,pat:'rock',lp:900},drums:{m:'fast',v:1},rev:0.1},
+ sea:{bpm:72,ch:'D3M7:8 A2M7:8 B2m7:8 E3M:8',
+   lead:{w:'sine',v:0.11,vib:12,vr:4.2,att:0.08,notes:'F#5:3 E5:1 A5:2 F#5:2 E5:3 C#5:1 B5:2 A5:2 D5:2 F#5:2 A5:3 G5:1 G#5:3 B5:1 A5:2 E5:2'},
+   pad:{w:'sine',v:0.075,att:0.9,rel:1.2,rv:0.7},bass:{w:'sine',v:0.1,pat:'long'},arp:{w:'sine',v:0.04,step:1,pat:'ud',oct:2,rv:0.8},
+   extra:[{w:'sine',v:0.05,notes:'r:2.5 D6:.25 r:10.25 A6:.25 r:5 F#6:.25 r:6 E6:.25 r:5.5',rel:0.35}],rev:0.55},
+ clay:{bpm:120,ch:'C3M:4 A2m:4 F2M:4 G2M:4 C3M:4 F2M:4 G2M:4 C3M:4',
+   lead:{w:'triangle',v:0.14,vib:0,att:0.004,pl:true,notes:'E5:.5 r:.5 G5:.5 E5:.5 C5:1 D5:1 C5:.5 r:.5 E5:.5 C5:.5 A4:1 C5:1 A4:.5 r:.5 C5:.5 A4:.5 F5:1 E5:1 D5:.5 r:.5 G5:.5 D5:.5 B4:1 G4:1 E5:.5 G5:.5 C6:.5 G5:.5 E5:1 C5:1 F5:.5 A5:.5 C6:.5 A5:.5 F5:1 A4:1 G5:.5 B5:.5 D6:.5 B5:.5 G5:1 D5:1 C6:2 G5:1 E5:1'},
+   lead2:{rep:1,w:'square',v:0.02,pl:true,att:0.004,notes:'r:0.5 C4:.5 r:.5 C4:.5 r:1 C4:1',hold:0.5},
+   bass:{w:'triangle',v:0.1,pat:'off'},arp:{w:'sine',v:0.045,step:1,pat:'ud',oct:2},drums:{m:'soft',v:0.9},rev:0.2},
+ tropic:{bpm:132,ch:'A3M:4 D3M:4 E3M:4 A3M:4 F#2m:4 D3M:4 E3M:4 E3M:4',
+   lead:{w:'triangle',v:0.15,vib:6,att:0.004,pl:true,notes:'C#5:.5 E5:.5 A5:1 G#5:.5 A5:.5 B5:1 A5:.5 F#5:.5 D5:1 F#5:.5 A5:.5 F#5:1 G#5:.5 B5:.5 E6:1 D6:.5 B5:.5 G#5:1 A5:1 E5:1 C#5:1 A4:1 C#5:.5 F#5:.5 A5:1 F#5:.5 C#5:.5 A4:1 D5:.5 F#5:.5 A5:1 D6:1 A5:1 B5:.5 G#5:.5 E5:1 G#5:1 B5:1 E6:1 B5:1 G#5:1 E5:1'},
+   lead2:{rep:1,w:'pulse25',v:0.022,att:0.005,pl:true,notes:'r:.5 E4:.5 r:.5 E4:.5 r:.5 E4:.5 r:.5 E4:.5',hold:0.5},
+   bass:{w:'triangle',v:0.1,pat:'off'},arp:{w:'triangle',v:0.03,step:0.5,pat:'up',oct:1},drums:{m:'rock',v:0.65},rev:0.16},
+ toy:{bpm:112,bar:3,ch:'C3M:3 G2M:3 A2m:3 E3m:3 F3M:3 C3M:3 D3m:3 G27:3',
+   lead:{w:'sine',v:0.15,vib:0,att:0.004,pl:true,rel:0.3,notes:'E5:1 G5:1 C6:1 B5:1 G5:1 D5:1 C5:1 E5:1 A5:1 G5:1.5 E5:.5 B4:1 A5:1 F5:1 C5:1 E5:1 G5:1 E5:1 F5:1 A5:1 D6:1 B5:1 D6:1 F6:1'},
+   lead2:{w:'triangle',v:0.035,pl:true,att:0.004,notes:'C4:1 E4:1 G4:1 G3:1 B3:1 D4:1 A3:1 C4:1 E4:1 E3:1 G3:1 B3:1 F3:1 A3:1 C4:1 C4:1 E4:1 G4:1 D4:1 F4:1 A4:1 G3:1 B3:1 D4:1'},
+   bass:{w:'triangle',v:0.07,pat:'long'},arp:{w:'sine',v:0.05,step:0.5,pat:'up',oct:2,rv:0.5},drums:{m:'waltz',v:0.8},rev:0.3},
+ game:{bpm:150,ch:'G3M:4 E3m:4 C3M:4 D3M:4 G3M:4 B2m:4 C3M:4 D3M:4',
+   lead:{w:'pulse12',v:0.075,vib:0,att:0.005,notes:'G5:.5 B5:.5 D6:.5 B5:.5 G5:.5 B5:.5 D6:1 E5:.5 G5:.5 B5:.5 G5:.5 E5:.5 G5:.5 B5:1 C6:.5 G5:.5 E5:.5 G5:.5 C6:1 E6:1 D6:.5 C6:.5 B5:.5 A5:.5 F#5:1 A5:1 G5:.5 D6:.5 G6:1 F#6:.5 D6:.5 B5:1 B5:.5 D6:.5 F#6:1 D6:.5 B5:.5 F#5:1 C6:.5 E6:.5 G6:1 E6:.5 C6:.5 G5:1 A5:.5 B5:.5 C6:.5 D6:.5 E6:1 D6:1'},
+   arp:{w:'square',v:0.026,step:0.25,pat:'up',oct:0},bass:{w:'triangle',v:0.1,pat:'eighth'},drums:{m:'rock',v:0.85},rev:0.08},
+ distort:{bpm:78,ch:'E2m:8 F2M:8 E2m:8 Bb2M:8',
+   lead:{w:'sawtooth',v:0.055,vib:30,vr:3.1,att:0.12,lp:1500,det:-14,notes:'B4:2 C5:1 B4:1 G4:2 F#4:2 C5:2 E5:2 F5:1 E5:1 C#5:2 B4:2 E5:2 D#5:1 E5:1 B4:2 F5:2 E5:1 Bb4:1 B4:2 F5:2'},
+   lead2:{w:'square',v:0.025,att:0.02,det:40,lp:900,pl:true,notes:'r:6 E6:.25 r:.25 Bb5:.25 r:9.25 F6:.25 r:.25 B5:.25 r:7.75 E6:.25 r:.25 Bb5:.25 r:6.75'},
+   pad:{w:'sawtooth',v:0.03,lp:700,att:0.8,rel:1,det:9},bass:{w:'sawtooth',v:0.06,pat:'long',lp:300},drums:{m:'heart',v:0.8},rev:0.45},
+ wood:{bpm:112,ch:'D3m:4 C3M:4 D3m:4 G2M:4 D3m:4 C3M:4 G2M:4 A2m:4',
+   lead:{w:'triangle',v:0.15,vib:10,att:0.03,notes:'D5:1 F5:.5 G5:.5 A5:2 G5:1 E5:1 C5:2 D5:.5 F5:.5 A5:1 C6:1 A5:1 B5:1.5 A5:.5 G5:2 A5:1 D6:1 C6:.5 A5:.5 F5:1 E5:1 G5:1 C6:1 G5:1 G5:1 B5:1 D6:1.5 B5:.5 A5:2 E5:1 C5:1'},
+   lead2:{w:'pulse12',v:0.025,att:0.004,pl:true,notes:'r:16 A4:.5 r:.5 A4:.5 r:.5 A4:1 G4:.5 r:.5 G4:.5 r:.5 G4:1 F4:.5 r:.5 F4:.5 r:.5 F4:1 E4:2 r:2',hold:0.5},
+   pad:{w:'triangle',v:0.03},bass:{w:'triangle',v:0.1,pat:'rf'},drums:{m:'tribal',v:0.9},rev:0.2},
+ music:{bpm:126,ch:'F3M7:4 D3m7:4 G2m7:4 C37:4 F3M7:4 A2m7:4 Bb2M7:4 C37:4',
+   lead:{w:'pulse25',v:0.08,vib:6,att:0.006,notes:'A5:.5 r:.5 C6:.5 A5:.5 G5:1 F5:1 F5:.5 A5:.5 D6:1 C6:.5 A5:.5 F5:1 G5:.5 Bb5:.5 D6:1 F6:.5 D6:.5 Bb5:1 E5:.5 G5:.5 Bb5:1 C6:2 C6:1 A5:.5 F5:.5 A5:1 C6:1 E5:.5 G5:.5 C6:1 A5:1 E5:1 D6:1 F6:1 A5:1 D6:1 G5:.5 Bb5:.5 C6:1 E6:2'},
+   lead2:{w:'triangle',v:0.05,att:0.01,pl:true,notes:'r:16 C5:.5 r:1.5 A4:.5 r:1.5 D5:.5 r:1.5 Bb4:.5 r:1.5 A4:.5 r:1.5 C5:.5 r:1.5 D5:.5 r:1.5 E5:.5 r:1.5'},
+   pad:{w:'triangle',v:0.028},bass:{w:'triangle',v:0.11,pat:'walk'},drums:{m:'rock',v:0.8},rev:0.18},
+ light:{bpm:100,ch:'A3M7:4 B3M:4 G#2m:4 C#3m:4 A3M7:4 B3M:4 E3M:4 E3sus4:4',
+   lead:{w:'pulse25',v:0.07,vib:12,att:0.02,notes:'E5:1 G#5:1 B5:1.5 A5:.5 F#5:1 B5:1 D#6:2 B5:1.5 G#5:.5 D#5:1 G#5:1 E5:1 G#5:1 C#6:2 A5:1 C#6:1 E6:1.5 C#6:.5 B5:1 D#6:1 F#6:2 G#5:1 B5:1 E6:1 B5:1 A5:2 B5:1 G#5:1'},
+   lead2:{w:'sine',v:0.06,vib:8,att:0.06,notes:'r:16 E6:2 D#6:2 C#6:2 B5:2 E6:2 D#6:2 B5:2 E6:2'},
+   pad:{w:'sawtooth',v:0.022,lp:1400,att:0.6,rel:0.9,rv:0.5},bass:{w:'triangle',v:0.1,pat:'rf'},arp:{w:'sine',v:0.045,step:0.25,pat:'ud',oct:2,rv:0.55},drums:{m:'half',v:0.75},rev:0.42},
+ cave:{bpm:64,ch:'D3m:8 Bb2M7:8 G2m7:8 A2sus4:4 A2M:4',
+   lead:{w:'sine',v:0.1,vib:8,vr:4,att:0.12,notes:'A4:3 r:1 F4:1 G4:1 A4:2 D5:2 C5:2 A4:4 Bb4:3 A4:1 G4:4 E5:2 D5:2 C#5:2 E5:2'},
+   pad:{w:'triangle',v:0.07,att:1.0,rel:1.2,lp:900,rv:0.7},bass:{w:'sine',v:0.1,pat:'long'},
+   extra:[{w:'sine',v:0.055,notes:'r:3.5 D6:.2 r:7.3 A5:.2 r:5.3 F6:.2 r:6.3 C6:.2 r:4.3 E6:.2 r:4.5',rel:0.4}],rev:0.6},
+ frost:{bpm:84,ch:'E3m:4 C3M7:4 G3M:4 D3M:4 E3m:4 C3M7:4 A2m:4 B2M:4',
+   lead:{w:'sine',v:0.13,vib:5,att:0.01,pl:true,rel:0.5,notes:'B5:1.5 G5:.5 E5:1 G5:1 E5:1 G5:1 B5:2 D6:1.5 B5:.5 G5:1 D5:1 F#5:1 A5:1 D6:2 E6:1.5 D6:.5 B5:1 G5:1 G5:1 C6:1 E6:2 C6:1 A5:1 E5:1 A5:1 F#5:1 B5:1 D#6:1 B5:1'},
+   lead2:{w:'triangle',v:0.04,pl:true,att:0.004,notes:'r:16 B6:.25 r:3.75 G6:.25 r:3.75 E6:.25 r:3.75 D#6:.25 r:3.75',rel:0.5},
+   pad:{w:'sine',v:0.06,att:0.7,rel:1,rv:0.6},bass:{w:'sine',v:0.1,pat:'long'},arp:{w:'sine',v:0.03,step:0.5,pat:'ud',oct:2,rv:0.6},drums:{m:'snow',v:0.7},rev:0.45},
+ swamp:{bpm:76,ch:'C3m:8 Ab2M7:4 G2M:4 C3m:4 F2m:4 Db3M:4 G2M:4',
+   lead:{w:'triangle',v:0.14,vib:12,att:0.06,notes:'G4:2 Eb4:1 F4:1 G4:3 r:1 Eb5:2 C5:1 Ab4:1 D5:2 B4:1 G4:1 C5:1 Eb5:1 G5:1 Eb5:1 F5:2 Ab4:1 C5:1 Db5:2 F5:1 Ab4:1 B4:1 D5:1 G5:1 F5:1'},
+   lead2:{w:'sawtooth',v:0.03,att:0.1,lp:800,det:-10,notes:'r:8 Eb3:4 D3:4 C3:4 Ab3:4 Db3:4 D3:4',hold:0.95},
+   pad:{w:'triangle',v:0.05,att:0.7,lp:700,rv:0.5},bass:{w:'square',v:0.07,pat:'pulse',lp:500},drums:{m:'heart',v:0.7},
+   extra:[{w:'sine',v:0.06,notes:'r:3 C3:.18 r:.3 Eb3:.18 r:9.3 G3:.18 r:6 C3:.18 r:.3 F3:.18 r:5.5',rel:0.15,rv:0.3}],rev:0.4},
+ ember:{bpm:112,ch:'D3m:4 Eb3M:4 C3M:4 D3m:4 D3m:4 Eb3M:4 F3M:4 A2M:4',
+   lead:{w:'sawtooth',v:0.065,vib:14,lp:3200,notes:'A4:1 D5:.5 E5:.5 F5:1 E5:1 Eb5:1 G5:.5 Bb5:.5 G5:1 Eb5:1 E5:1 G5:.5 C6:.5 B5:1 G5:1 A5:1.5 F5:.5 D5:1 A4:1 D5:.5 F5:.5 A5:1 D6:1 A5:1 Eb6:1 D6:.5 Bb5:.5 G5:1 Bb5:1 F5:1 A5:.5 C6:.5 F6:1 C6:1 A5:1 C#6:1 E6:1 C#6:1'},
+   lead2:{rep:1,w:'square',v:0.022,att:0.01,pl:true,notes:'r:.5 D4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 D4:.5',hold:0.5},
+   pad:{w:'sawtooth',v:0.018,lp:900,att:0.4},bass:{w:'triangle',v:0.11,pat:'rock'},drums:{m:'rock',v:0.9},rev:0.14},
+ honey:{bpm:118,ch:'Bb2M:4 F3M:4 G2m:4 Eb3M:4 Bb2M:4 F3M:4 Eb3M:4 F3M:4',
+   lead:{w:'pulse25',v:0.075,vib:6,att:0.006,notes:'D5:.5 F5:.5 Bb5:1 A5:.5 Bb5:.5 C6:1 A5:1 C6:1 F5:1 A5:1 G5:.5 Bb5:.5 D6:1 C6:.5 Bb5:.5 G5:1 G5:1 Bb5:1 Eb6:2 F5:.5 Bb5:.5 D6:1 C6:.5 Bb5:.5 F5:1 C6:1 A5:.5 C6:.5 F6:2 Eb6:1 D6:.5 C6:.5 Bb5:1 G5:1 A5:1 C6:1 E6:1 C6:1'},
+   lead2:{w:'sine',v:0.045,vib:6,notes:'r:16 F6:.25 E6:.25 F6:.25 E6:.25 F6:.25 E6:.25 F6:.25 E6:.25 r:3.5',pl:true},
+   pad:{w:'triangle',v:0.03},bass:{w:'triangle',v:0.1,pat:'off'},arp:{w:'triangle',v:0.032,step:0.5,pat:'ud',oct:1},drums:{m:'rock',v:0.6},rev:0.18},
+ oak:{bpm:92,ch:'C3M:4 G3M:4 A2m:4 E3m:4 F3M:4 C3M:4 D3M:4 G3sus4:2 G3M:2',
+   lead:{w:'sawtooth',v:0.08,vib:8,att:0.08,lp:1700,notes:'G4:2 C5:1 E5:1 D5:2 G5:2 E5:2 C5:1 A4:1 G4:1 B4:1 E5:2 A4:2 C5:1 F5:1 E5:2 G5:1 E5:1 F#5:2 A5:1 D6:1 C6:1 B5:1 G5:2'},
+   lead2:{w:'triangle',v:0.05,att:0.1,notes:'r:16 C5:2 D5:2 E5:2 G5:2 A5:2 G5:2 F#5:2 G5:2',hold:0.95},
+   pad:{w:'sawtooth',v:0.02,lp:1000,att:0.5,rel:0.8},bass:{w:'triangle',v:0.11,pat:'root'},drums:{m:'march',v:0.8},rev:0.4},
+ factory:{bpm:132,ch:'F#2m:4 D3M:4 A2M:4 E3M:4 F#2m:4 D3M:4 A2M:4 E3M:4',
+   lead:{w:'square',v:0.06,att:0.003,notes:'F#5:.5 F#5:.5 A5:.5 F#5:.5 C#6:.5 A5:.5 F#5:1 D5:.5 D5:.5 F#5:.5 D5:.5 A5:.5 F#5:.5 D5:1 A4:.5 A4:.5 C#5:.5 A4:.5 E5:.5 C#5:.5 A4:1 G#5:.5 G#5:.5 B5:.5 G#5:.5 E6:.5 B5:.5 G#5:1 F#5:1 A5:1 C#6:1 A5:1 D6:1 A5:1 F#5:1 D5:1 E5:1 A5:1 C#6:2 B5:1 G#5:1 E5:1 G#5:1'},
+   lead2:{w:'pulse12',v:0.025,att:0.003,pl:true,notes:'r:16 F#4:.5 r:.5 F#4:.5 r:.5 F#4:.5 r:.5 F#4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 D4:.5 r:.5 A3:.5 r:.5 A3:.5 r:.5 A3:.5 r:.5 A3:.5 r:.5 E4:.5 r:.5 E4:.5 r:.5 E4:.5 r:.5 E4:.5 r:.5',hold:0.5},
+   bass:{w:'square',v:0.07,pat:'eighth',lp:700},drums:{m:'ind',v:0.8},rev:0.1},
+ // --- Backrooms / lab: eerie "corruption-style" horror and cave pads ---
+ br_home:{bpm:60,ch:'A2m:8 Bb2m:8 F2dim:8 E2m:8',
+   lead:{w:'sine',v:0.08,vib:16,vr:3.4,att:0.5,rel:0.8,det:-18,notes:'E5:5 F5:2 r:1 F5:4 E5:2 Eb5:2 Gb5:3 F5:3 E5:2 E5:6 r:2'},
+   lead2:{w:'triangle',v:0.04,att:0.4,rel:0.8,lp:1400,notes:'r:7.5 B5:.4 r:.1 C6:.4 r:15.6 Bb5:.4 r:.1 B5:.4 r:7.1'},
+   pad:{w:'sawtooth',v:0.026,lp:520,att:1.4,rel:1.6,det:12,rv:0.6},bass:{w:'sine',v:0.11,pat:'long'},rev:0.55},
+ br_pool:{bpm:68,ch:'F3M7:8 E3m7:8 D3m7:8 C3M7:8',
+   lead:{w:'sine',v:0.1,vib:6,att:0.05,pl:true,rel:0.6,notes:'C6:3 A5:1 G5:2 r:2 B5:3 G5:1 E5:4 A5:3 F5:1 D5:2 r:2 E5:3 G5:1 B5:4'},
+   pad:{w:'sine',v:0.075,att:1.2,rel:1.5,rv:0.8},bass:{w:'sine',v:0.09,pat:'long'},arp:{w:'sine',v:0.035,step:1,pat:'ud',oct:2,rv:0.9},
+   extra:[{w:'sine',v:0.05,notes:'r:1.5 G6:.15 r:5.8 E6:.15 r:8.3 C6:.15 r:6.8 B6:.15 r:7.3',rel:0.5}],rev:0.75},
+ br_red:{bpm:100,ch:'E2m:4 Bb2M:4 E2m:4 F2M:4',
+   lead:{w:'sawtooth',v:0.05,vib:5,lp:2200,att:0.01,det:-8,notes:'E5:.5 r:.5 E5:.5 r:.5 B5:1 Bb5:1 Bb5:.5 r:.5 Bb5:.5 r:.5 F5:1 E5:1 E5:.5 r:.5 E5:.5 r:.5 G5:1 F#5:1 F5:.5 r:.5 F5:.5 r:.5 C6:1 B5:1'},
+   pad:{w:'sawtooth',v:0.022,lp:600,att:0.5,det:14},bass:{w:'sawtooth',v:0.07,pat:'pulse',lp:380},drums:{m:'heart',v:1},rev:0.3,
+   extra:[{w:'square',v:0.02,notes:'r:3.5 E7:.1 r:.4 Bb6:.1 r:11.9',rel:0.1,rv:0.8,lp:3000}]},
+ br_fields:{bpm:66,ch:'A2sus2:8 G2M:8 D3M:8 A2sus2:8',
+   lead:{w:'triangle',v:0.12,vib:10,vr:4.6,att:0.15,rel:0.5,notes:'E5:3 D5:1 B4:2 A4:2 D5:4 B4:2 G4:2 F#5:3 E5:1 D5:4 E5:6 r:2'},
+   pad:{w:'sine',v:0.06,att:1.1,rel:1.3,rv:0.7},bass:{w:'sine',v:0.09,pat:'long'},
+   extra:[{w:'sine',v:0.025,notes:'r:6 A6:.2 r:10 E6:.2 r:15.8',rel:0.6}],rev:0.6},
+ lab:{bpm:84,ch:'C2m:4 Db2M:4 C2m:4 G2dim:4',
+   lead:{w:'sawtooth',v:0.045,vib:22,vr:3.6,att:0.15,lp:1300,det:-12,notes:'G4:1 Gb4:1 G4:2 C5:2 Db5:1 C5:1 G5:1 Eb5:1 C5:2 Gb5:2 F5:2'},
+   pad:{w:'sawtooth',v:0.022,lp:600,att:0.6,rel:0.8,det:10},bass:{w:'square',v:0.06,pat:'pulse',lp:260},drums:{m:'heart',v:0.8},rev:0.4,
+   extra:[{w:'triangle',v:0.04,notes:'r:7.5 Gb6:.3 r:.2 G6:.3 r:7.7',rel:0.4,rv:0.9}]},
+ fun:{bpm:120,ch:'C3M:4 F3M:4 G2M:4 C3M:4',
+   lead:{w:'square',v:0.055,vib:20,vr:6.5,att:0.008,det:-25,notes:'E5:.5 E5:.5 G5:.5 E5:.5 C6:1 G5:1 F5:.5 F5:.5 A5:.5 F5:.5 C#6:1 A5:1 G5:.5 G5:.5 B5:.5 G5:.5 D6:1 B5:1 C6:1 E6:1 G5:1 C5:1'},
+   bass:{w:'triangle',v:0.09,pat:'off'},drums:{m:'march',v:0.75},rev:0.28}
+};
+// loudness calibration (offline-rendered with the real engine, see pt/v117_render.js): normal themes ~-23 dB RMS, caves/horror ~-25, lab -28 (under its SFX), battle -21
+const MUS43_GAIN={leafy: 0.91, overworld: 0.83, hub: 0.65, town: 0.99, battle: 0.87, sea: 0.41, clay: 0.93, tropic: 0.89, toy: 0.95, game: 0.94, distort: 1.06, wood: 0.61, music: 0.82, light: 0.9, cave: 0.46, frost: 0.57, swamp: 0.6, ember: 0.89, honey: 0.95, oak: 0.86, factory: 0.86, br_home: 0.6, br_pool: 0.6, br_red: 1.06, br_fields: 0.47, lab: 0.77, fun: 0.97};
+const MUS43_CACHE={};
+function mus43Track(id){
+  if(!MUS43_DEFS[id]) id='overworld';
+  if(!MUS43_CACHE[id]){ const d=MUS43_DEFS[id]; d.id=id; d.gain=MUS43_GAIN[id]||1; MUS43_CACHE[id]=mus43Build(d); }
+  return MUS43_CACHE[id];
+}
+
+// ---------- synth ----------
+function mus43Ctx(){
+  if(!AC) return null;
+  if(AC.__m43) return AC.__m43;
+  const C={};
+  const sr=AC.sampleRate, nb=AC.createBuffer(1,sr*2,sr), ch=nb.getChannelData(0); let s=12345; for(let i=0;i<ch.length;i++){ s=(s*1664525+1013904223)>>>0; ch[i]=(s/4294967296)*2-1; } C.noise=nb;
+  const pw=(d)=>{ const N=48, re=new Float32Array(N+1), im=new Float32Array(N+1); for(let n=1;n<=N;n++) re[n]=2/(n*Math.PI)*Math.sin(n*Math.PI*d); return AC.createPeriodicWave(re,im); };
+  try{ C.pulse25=pw(0.25); C.pulse12=pw(0.125); }catch(e){ C.pulse25=null; C.pulse12=null; }
+  const L=Math.floor(sr*2.0), ib=AC.createBuffer(2,L,sr); for(let c=0;c<2;c++){ const d=ib.getChannelData(c); for(let i=0;i<L;i++){ s=(s*1664525+1013904223)>>>0; d[i]=((s/4294967296)*2-1)*Math.pow(1-i/L,2.6); } } C.imp=ib;
+  AC.__m43=C; return C;
+}
+function mus43Note(dest,midi,start,dur,part,vel,vib){
   if(!AC||!midi||dur<=0) return;
-  const o=AC.createOscillator(), g=AC.createGain();
-  o.type=type||'square';
-  o.frequency.setValueAtTime(mus43Hz(midi), start);
-  if(detune) o.detune.setValueAtTime(detune, start);
-  g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol), start+0.018);
-  const hold=Math.max(0.03, dur*0.72);
-  g.gain.setValueAtTime(Math.max(0.0002,vol), start+hold);
-  g.gain.exponentialRampToValueAtTime(0.0001, start+dur);
+  if(typeof part==='string') part={wave:part};
+  const C=mus43Ctx(), o=AC.createOscillator(), g=AC.createGain(), w=part.wave||'square';
+  if((w==='pulse25'||w==='pulse12')&&C&&C[w]) o.setPeriodicWave(C[w]); else o.type=(w==='pulse25'||w==='pulse12')?'square':w;
+  o.frequency.setValueAtTime(mus43Hz(midi),start);
+  if(part.detune) o.detune.setValueAtTime(part.detune,start);
+  if(vib){ try{ vib.connect(o.detune); }catch(e){} }
+  const att=part.att==null?0.012:part.att, rel=part.rel==null?0.05:part.rel, pk=Math.max(0.0003,vel==null?1:vel);
+  g.gain.setValueAtTime(0.0001,start);
+  g.gain.exponentialRampToValueAtTime(pk,start+att);
+  if(part.pl){ g.gain.exponentialRampToValueAtTime(Math.max(0.0002,pk*0.3),start+Math.max(att+0.02,Math.min(dur,0.3))); g.gain.exponentialRampToValueAtTime(0.0001,start+dur+rel); }
+  else { const hold=start+Math.max(att+0.01,dur*(part.hold||0.8)); g.gain.setValueAtTime(pk,hold); g.gain.exponentialRampToValueAtTime(0.0001,start+dur+rel); }
   o.connect(g); g.connect(dest);
-  o.start(start); o.stop(start+dur+0.03);
-  if(MUS43) MUS43.nodes.push(o);
+  o.start(start); o.stop(start+dur+rel+0.05);
+  mus43Track_nodes(o);
+}
+function mus43Track_nodes(o){ if(MUS43&&MUS43.nodes){ const a=MUS43.nodes; a.push(o); o.onended=function(){ const i=a.indexOf(o); if(i>=0) a.splice(i,1); }; } }
+function mus43Drum(dest,k,st,dur,midi,vel){
+  const C=mus43Ctx(); if(!C) return; vel=vel==null?1:vel;
+  const g=AC.createGain(); g.connect(dest);
+  const noise=(f,type,len,pk,q)=>{ const s=AC.createBufferSource(); s.buffer=C.noise; s.loop=true; const fl=AC.createBiquadFilter(); fl.type=type; fl.frequency.value=f; if(q) fl.Q.value=q; const gg=AC.createGain(); gg.gain.setValueAtTime(pk*vel,st); gg.gain.exponentialRampToValueAtTime(0.0001,st+len); s.connect(fl); fl.connect(gg); gg.connect(dest); s.start(st,Math.random()*1.5); s.stop(st+len+0.03); mus43Track_nodes(s); };
+  const tone=(f0,f1,len,pk,type)=>{ const o=AC.createOscillator(), gg=AC.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f0,st); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),st+len*0.7); gg.gain.setValueAtTime(pk*vel,st); gg.gain.exponentialRampToValueAtTime(0.0001,st+len); o.connect(gg); gg.connect(dest); o.start(st); o.stop(st+len+0.03); mus43Track_nodes(o); };
+  if(k==='kick'){ tone(150,42,0.22,1); }
+  else if(k==='snare'){ noise(1500,'highpass',0.16,0.9); tone(210,120,0.1,0.5,'triangle'); }
+  else if(k==='hat'){ noise(7500,'highpass',dur>0.35?0.14:0.045,0.7); }
+  else if(k==='shaker'){ noise(5500,'bandpass',0.07,0.6,1.2); }
+  else if(k==='crash'){ noise(3500,'highpass',1.3,0.55); }
+  else if(k==='tom'){ const f=mus43Hz(midi||50); tone(f*1.6,f,0.3,1); }
+  try{ g.disconnect(); }catch(e){}
 }
 
 function mus43SchedLoop(at){
   if(!MUS43||!MUS43.spec) return;
-  const spec=MUS43.spec, beat=60/spec.bpm;
-  for(const part of spec.parts){
+  const spec=MUS43.spec, beat=60/spec.bpm, bus=MUS43.bus||[];
+  spec.parts.forEach((part,i)=>{
+    const dest=(bus[i]&&bus[i].in)||MUS43.master, vib=bus[i]&&bus[i].vib||null;
     for(const n of part.notes){
-      const [b,len,midi]=n;
-      mus43Note(MUS43.master, midi, at+b*beat, len*beat, part.wave, part.vol, part.detune||0);
+      const st=at+n[0]*beat;
+      if(part.k) mus43Drum(dest,part.k,st,n[1]*beat,n[2],n[3]);
+      else mus43Note(dest,n[2],st,n[1]*beat,part,n[3],vib);
     }
-  }
+  });
 }
 
 function mus43Pump(){
@@ -13428,9 +13530,9 @@ function mus43Pump(){
   const dur=+MUS43.loopDur||0;
   /* loopDur 0 used to spin forever and freeze the whole game (iPad boss-theme fallback). */
   if(!(dur>0) || !MUS43.spec) return;
-  const now=AC.currentTime, horizon=now+dur+0.15;
+  const now=AC.currentTime, horizon=now+dur*0.5+0.4;
   let n=0;
-  while(MUS43.next<horizon && n++<64){ mus43SchedLoop(MUS43.next); MUS43.next+=dur; }
+  while(MUS43.next<horizon && n++<8){ mus43SchedLoop(MUS43.next); MUS43.next+=dur; }
 }
 
 function mus43Stop(fade){
@@ -13443,19 +13545,37 @@ function mus43Stop(fade){
       A.master.gain.cancelScheduledValues(t);
       A.master.gain.setValueAtTime(A.master.gain.value||0.0001,t);
       A.master.gain.linearRampToValueAtTime(0,t+Math.max(0.05,f));
-      const nodes=A.nodes||[];
-      setTimeout(()=>{ for(const n of nodes) try{ n.stop(); }catch(e){} try{ A.master.disconnect(); }catch(e){} }, Math.max(200, f*1000+80));
+      const nodes=(A.nodes||[]).concat(A.lfos||[]);
+      setTimeout(()=>{ for(const n of nodes) try{ n.stop(); }catch(e){} try{ A.master.disconnect(); }catch(e){} try{ A.out&&A.out.disconnect(); }catch(e){} }, Math.max(200, f*1000+80));
     }
   }catch(e){}
+}
+
+// build the signal chain: parts -> (lowpass) -> master -> compressor -> out, plus a reverb send
+function mus43Chain(spec,t){
+  const C=mus43Ctx(), master=AC.createGain(); master.gain.setValueAtTime(0.0001,t); master.gain.linearRampToValueAtTime(1,t+0.45);
+  const comp=AC.createDynamicsCompressor(); comp.threshold.value=-4; comp.knee.value=4; comp.ratio.value=12; comp.attack.value=0.002; comp.release.value=0.12; // safety limiter only (Chrome adds makeup gain, so the level is set by part volumes)
+  const out=AC.createGain(); out.gain.value=0.9*(spec.gain==null?1:spec.gain);
+  if(typeof window!=='undefined'&&window.__M43NOCOMP){ master.connect(out); } else { master.connect(comp); comp.connect(out); } out.connect(AC.destination);
+  const rv=AC.createConvolver(); rv.buffer=C.imp; const wet=AC.createGain(); wet.gain.value=1; rv.connect(wet); wet.connect(master);
+  const bus=[], lfos=[];
+  spec.parts.forEach(p=>{
+    const inp=AC.createGain(); inp.gain.value=p.vol==null?0.05:p.vol; let last=inp;
+    if(p.lp){ const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=p.lp; f.Q.value=0.7; inp.connect(f); last=f; }
+    last.connect(master);
+    const send=(p.rv==null?spec.rev:p.rv); if(send>0){ const sg=AC.createGain(); sg.gain.value=send; last.connect(sg); sg.connect(rv); }
+    let vib=null; if(p.vib){ const lfo=AC.createOscillator(); lfo.frequency.value=p.vibRate||5.4; vib=AC.createGain(); vib.gain.value=p.vib; lfo.connect(vib); lfo.start(t); lfos.push(lfo); }
+    bus.push({in:inp,vib});
+  });
+  return {master,out,bus,lfos};
 }
 
 function mus43Start(id){
   if(!AC||!id) return;
   const spec=mus43Track(id);
-  const t=AC.currentTime;
-  const master=AC.createGain(); master.gain.setValueAtTime(0.0001,t); master.gain.linearRampToValueAtTime(1,t+0.45); master.connect(AC.destination);
+  const t=AC.currentTime, ch=mus43Chain(spec,t);
   const loopDur=(60/spec.bpm)*spec.beats;
-  MUS43={id, spec, master, nodes:[], next:t+0.08, loopDur, iv:null};
+  MUS43={id, spec, master:ch.master, out:ch.out, bus:ch.bus, lfos:ch.lfos, nodes:[], next:t+0.08, loopDur, iv:null};
   mus43Pump();
   MUS43.iv=setInterval(mus43Pump, 180);
 }
@@ -13481,9 +13601,7 @@ function mus43Tick(){
 { const _step=typeof step==='function'?step:null;
   if(_step) step=function(dt){ mus43Tick(); return _step(dt); };
 }
-{ const _st=typeof brAudioStart==='function'?brAudioStart:null;
-  if(_st) brAudioStart=function(){ mus43Stop(0.25); return _st(); };
-}
+// v117: Backrooms/lab ambience (buzz, drips, footsteps) now plays UNDER the composed music instead of replacing it
 { const _sp=typeof brAudioStop==='function'?brAudioStop:null;
   if(_sp) brAudioStop=function(){ const r=_sp(); setTimeout(mus43Tick, 50); return r; };
 }
@@ -13501,7 +13619,9 @@ if(typeof window!=='undefined'){
     brau:()=>!!(typeof BRAU!=='undefined'&&BRAU),
     tick:mus43Tick,
     stop:mus43Stop,
-    tracks:['leafy','overworld','hub','sea','town','battle']
+    tracks:Object.keys(MUS43_DEFS),
+    track:mus43Track,
+    version:117
   };
 }
 
@@ -29338,7 +29458,7 @@ window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; 
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='0a6f7872029e2355';
+const GAME_BUILD='5dd595f41404bade';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
