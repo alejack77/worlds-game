@@ -32273,12 +32273,293 @@ try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.get
 window.__T134={rooms:ROOM.map(r=>r.name),FESTIVAL,SANDBAR,WRECK,STORM,FOOT,GULL,WINDY,CHIMNEY,CAMP,CABIN,hiTide,wetAt,surfRow,SAFE};
 })();
 
+// ======================= v135: CHAPTER 3 UNDERWATER WORLD REWORK - THE TRENCH MAZE =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Underwater World is no longer the shared template. The COLD SNAP SHARK froze the reef: CORAL CITY is frozen solid,
+// and the way to his trench is an OPEN TRENCH MAZE (3x3 rooms + a cabin) full of CURRENTS.
+//  - CURRENTS: bright stripes are STRONG (they beat your swimming - ride them, you cannot swim against them),
+//    pale stripes are GENTLE (they help or slow you a little). Nothing ever traps you.
+//  - AIR: in the cold deep water your helmet bubble shrinks. BUBBLE VENTS fill it up and are your checkpoint.
+//    Air never hurts you: run out and a big bubble floats you back to the last vent.
+//  - Find 3 WARM PEARLS in the maze to melt the ICE DOOR at THE COLD GATE.
+// Rooms keep their numbers (saves never move): 0-16 stay, 17-24 are new. 17 -> 25 rooms. Kept untouched: REEF LANDING,
+// KELP FOREST (bunker code), CORAL MAZE (clams + the bunker hatch into the 3-D ABOMINATION LAB), CURRENT CANYON, SHARK TRENCH,
+// DARK TUNNEL, ABOMINATION'S DEN, the COLD SNAP SHARK, BIG PUFF, the shrine carvings, both hidden Glubbbs (PEARL NOOK + CORAL CITY).
+// Only callback: the Abomination lab (kept). FILE 2 (?loadsave=ch6) still has the whole chapter finished.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[3]||MC_CH[3].x135||typeof D98==='undefined') return;
+const C=MC_CH[3]; if(C.rooms.length!==17) return; C.x135=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  drop:{...BASE,floor:'#1d6a96',floor2:'#1f709c',speck:'#4a9ac0'},
+  vent:{...BASE,floor:'#16486e',floor2:'#184c74',speck:'#2a6a90',water:'#061a30',waterHi:'#0e2e50',current:'#13527c'},
+  nook:{...BASE,floor:'#2a6a8a',floor2:'#2e7090',speck:'#e8d8f0'},
+  city:{...BASE,floor:'#4a7ea0',floor2:'#4e84a6',wall:'#8ab8d8',wallHi:'#eaf8ff',wall2:'#4a7090',speck:'#c8ecff'},
+  house:{...BASE,floor:'#5a4a6a',floor2:'#604e70',speck:'#8a7aa0'},
+  deep:{...BASE,floor:'#123a5a',floor2:'#143e60',speck:'#2a5a80',water:'#040e1e',waterHi:'#0a1e38',current:'#0e4a70'},
+  anem:{...BASE,floor:'#1a4a5a',floor2:'#1c4e60',speck:'#3a7a8a',water:'#04121e',waterHi:'#0a2638',current:'#105468'},
+  whirl:{...BASE,floor:'#0e3050',floor2:'#103454',water:'#030a18',waterHi:'#0a1a34',current:'#0c4670'},
+  eel:{...BASE,floor:'#1a2e4a',floor2:'#1c3250',speck:'#7ae0d0',water:'#050a1a',waterHi:'#0c1a30',current:'#123c60'},
+  garden:{...BASE,floor:'#1d7a7c',floor2:'#1f8082',speck:'#7ae8c0'},
+  ice:{...BASE,floor:'#5a8aaa',floor2:'#5e90b0',speck:'#e0f4ff',wall:'#a8d8f0',wallHi:'#ffffff',water:'#2a5a7a',waterHi:'#8ac8e8',current:'#3a7aa0'},
+  ship:{...BASE,floor:'#2a2a2e',floor2:'#2e2e32',speck:'#4a4a3a',current:'#1a3a50'},
+  race:{...BASE,floor:'#143a5a',floor2:'#163e60',water:'#040e1e',waterHi:'#0a1e38',current:'#0a5a8a'},
+  gate:{...BASE,floor:'#3a6a8a',floor2:'#3e7090',speck:'#e0f4ff',gate:'#9fe8ff'},
+  cabin:{...BASE,floor:'#3a2a1a',floor2:'#40301e',speck:'#5a4a2a'},
+  wreck:{...BASE,floor:'#1a4a6a',floor2:'#1c4e70'},
+  shrine:{...BASE,floor:'#6a9ab8',floor2:'#70a0be',speck:'#ffffff'},
+  market:{...BASE,floor:'#4a7898',floor2:'#4e7e9e',speck:'#d0f0ff'},
+};
+const PROP={
+  icecoral:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X+1,Y+1,14,15); t.fillStyle=['#ff9a8a','#ffb0d8','#ffe08a'][Math.floor(v*3)]; t.fillRect(X+3,Y+7,10,7); t.fillRect(X+5,Y+3,3,5); t.fillStyle='rgba(200,240,255,0.55)'; t.fillRect(X+2,Y+2,12,13); t.fillStyle='#ffffff'; t.fillRect(X+3,Y+3,2,6); t.fillRect(X+10,Y+4,1,3); },
+  icehouse:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X,Y,16,16); t.fillStyle='#e8b0a0'; t.fillRect(X+1,Y+1,14,15); t.fillStyle='#ffd0c0'; t.fillRect(X+1,Y+1,14,3); t.fillStyle='#3a5a7a'; t.fillRect(X+5,Y+7,6,9); t.fillStyle='rgba(210,245,255,0.5)'; t.fillRect(X+1,Y+1,14,15); t.fillStyle='#ffffff'; t.fillRect(X+2,Y+2,1,10); },
+  shell:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X+1,Y+4,14,12); t.fillStyle=v<0.5?'#f0d0e0':'#e8e0c8'; t.fillRect(X+2,Y+5,12,10); t.fillStyle='#c89ab0'; for(let k=0;k<4;k++) t.fillRect(X+3+k*3,Y+6,1,8); t.fillStyle='#ffffff'; t.fillRect(X+7,Y+11,3,3); },
+  anemone:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X+2,Y+6,12,10); t.fillStyle=v<0.5?'#c04a8a':'#e07a3a'; t.fillRect(X+3,Y+10,10,5); for(let k=0;k<5;k++){ t.fillRect(X+3+k*2,Y+3+(k%2)*2,1,8); } t.fillStyle='#ffd0f0'; for(let k=0;k<5;k++) t.fillRect(X+3+k*2,Y+3+(k%2)*2,1,1); },
+  crystal:(t,X,Y,v)=>{ t.fillStyle='#050a1a'; t.fillRect(X+3,Y+1,10,15); t.fillStyle='#4ae0c8'; t.fillRect(X+4,Y+3,8,12); t.fillRect(X+6,Y+1,4,3); t.fillStyle='#c8fff4'; t.fillRect(X+5,Y+4,2,8); },
+  bloom:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X+2,Y+3,12,13); t.fillStyle='#2f9a5a'; t.fillRect(X+7,Y+8,2,8); t.fillStyle=['#ff8ae0','#ffe14a','#8ae0ff'][Math.floor(v*3)]; t.fillRect(X+3,Y+3,10,6); t.fillStyle='#ffffff'; t.fillRect(X+6,Y+5,4,2); },
+  icicle:(t,X,Y,v)=>{ t.fillStyle='#2a4a6a'; t.fillRect(X,Y,16,16); t.fillStyle='#c8ecff'; t.fillRect(X+1,Y+1,14,14); t.fillStyle='#ffffff'; t.fillRect(X+3,Y+2,2,11); t.fillStyle='#8ac0e0'; t.fillRect(X+10,Y+3,3,10); },
+  plank:(t,X,Y,v)=>{ t.fillStyle='#120a04'; t.fillRect(X+1,Y,14,16); t.fillStyle='#6a4a2a'; t.fillRect(X+2,Y,12,16); t.fillStyle='#8a6a3a'; t.fillRect(X+3,Y,2,16); t.fillStyle='#3a6a3a'; if(v<0.5) t.fillRect(X+9,Y+4,4,3); },
+  stall:(t,X,Y,v)=>{ t.fillStyle='#0a1a2a'; t.fillRect(X,Y+2,16,14); t.fillStyle=v<0.5?'#e05a5a':'#5a8ae0'; t.fillRect(X+1,Y+3,14,4); t.fillStyle='#ffffff'; t.fillRect(X+3,Y+3,3,4); t.fillRect(X+10,Y+3,3,4); t.fillStyle='#a07a4a'; t.fillRect(X+1,Y+8,14,7); t.fillStyle='rgba(210,245,255,0.5)'; t.fillRect(X+1,Y+3,14,12); },
+  furn:(t,X,Y,v)=>{ t.fillStyle='#120a04'; t.fillRect(X+1,Y+2,14,14); t.fillStyle='#7a5430'; t.fillRect(X+2,Y+3,12,12); t.fillStyle='#a07a4a'; t.fillRect(X+2,Y+3,12,3); },
+  pillar:(t,X,Y,v)=>{ t.fillStyle='#2a4a6a'; t.fillRect(X+2,Y,12,16); t.fillStyle='#d8f0ff'; t.fillRect(X+3,Y+1,10,14); t.fillStyle='#ffffff'; t.fillRect(X+4,Y+1,2,14); t.fillStyle='#9ad0f0'; t.fillRect(X+3,Y+13,10,2); },
+};
+// ---------- strong / gentle currents (new tiles, only used in this chapter) ----------
+// E W N S = STRONG (120, beats swimming), e w n s = GENTLE (45)
+Object.assign(MC_CURRENT,{E:[120,0],W:[-120,0],N:[0,-120],S:[0,120],e:[45,0],w:[-45,0],n:[0,-45],s:[0,45]});
+const STRONG={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'#', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c='.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*5+y*7)%41===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+const px=x=>x*16+8, py=y=>y*16+12;
+const ROOM=C.rooms;
+const ent={w:[16,124],e:[384,124],n:[200,28],s:[200,212]};
+const MARKET=17, WHIRL=18, EEL=19, GARDEN=20, ICE=21, RACE=22, COLD=23, CABIN=24;
+const DEEP=new Set([8,12,13,14,WHIRL,EEL,ICE,RACE,COLD,CABIN]);
+// ---------- characters (brand new, drawn in code) ----------
+const grid=(X,Y,rows,pal,s)=>{ s=s||2; const h=rows.length, w=rows[0].length, x0=Math.round(X-w*s/2), y0=Math.round(Y-h*s);
+  for(let r=0;r<h;r++) for(let c=0;c<w;c++){ const ch=rows[r][c]; if(ch==='.') continue; g.fillStyle=ch==='#'?'#06101c':pal[ch]; g.fillRect(x0+c*s,y0+r*s,s,s); } };
+const ART={
+  pip:["...####...","..#yyyy#..",".#yy#yyy#.",".#yyyyyy##","..#yyyy#..","...#yy#...","..#yyyy#..","..#yyyy#..","...#yyy#..","....#yy#..","...#yy#...","...##.....",],
+  shelly:[".....####......","...##gggg##....","..#gGgGgGgg#...",".#gggGgggGgg#..","#ggGgggGgggg###","#ssssssssssssk#",".#ss#....#ss#..",".##.......##..."],
+  glim:["..####......",".#cccc#.....","#c#ccc#.....","#cccccc#....",".#cccccc#...","..##cccc#...","....#ccc#...","...#ccc#....","..#ccc#.....","..#cc#......","...##......."],
+  nipper:["#r#....#r#","#rr#..#rr#",".#r#..#r#.","..#rrrr#..",".#rwrrwr#.","#rrrrrrrr#","#r#rrrr#r#",".#.#..#.#."],
+  sal:["....####...","...#oooo#..","..#oOoOoo#.",".#oooooooo#","..#ssss#...",".#sw##ws#..",".#ssssss#..","#s#s##s#s#.","##.#..#.##."],
+};
+const APAL={y:'#ffd23a',g:'#4ab060',G:'#2a8040',s:'#e8d8a0',k:'#06101c',c:'#bff8ff',r:'#e05a4a',w:'#ffffff',o:'#f0a0c0',O:'#c86a90'};
+const art=(a,s)=>(o,X,Y)=>grid(X,Y+Math.round(Math.sin(T*2.2+X)*1.5),ART[a],APAL,s||2.2);
+const who=(x,y,a,lines,extra)=>Object.assign({k:'npc',x,y,solid:10,trad:32,draw:art(a),talk:()=>say(typeof lines==='function'?lines():lines.slice())},extra||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines.slice())});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }});
+const save=(x,y,lines)=>D98.save(x,y,lines);
+const chest=(x,y,item,lines)=>(typeof LNG_chest==='function')?LNG_chest(x,y,item,lines):heal(x,y,'a snack');
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||24,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||5),mc:true},o)});
+const lantern=(x,y,col)=>({k:'deco',x,y,glow:44,draw:(o,X,Y)=>{ R('#000',X-4,Y-14,8,12); R(col||'#40d0c0',X-3,Y-13,6,10); R('#e0fff8',X-1,Y-11,2,5+Math.round(Math.sin(T*6+x))); }});
+// frozen fish statue: a townsfish frozen in a block of ice (eyes still blink... a little creepy, never scary)
+const statue=(x,y,col,lines)=>({k:'npc',x,y,solid:10,trad:28,draw:(o,X,Y)=>{ if(mcFlag('boss_coldshark')){ sprite('mc_npc2',col*2+Math.floor(T*2)%2,0,X,Y+Math.round(Math.sin(T*2+x)*2),0.75); return; }
+    sprite('mc_npc2',col*2,0,X,Y,0.75); g.fillStyle='rgba(200,240,255,0.55)'; g.fillRect(X-11,Y-26,22,26); g.fillStyle='#ffffff'; g.fillRect(X-9,Y-24,2,14); g.fillRect(X+5,Y-22,1,6);
+    if(((T*0.7+x)%5)<0.15){ g.fillStyle='#06101c'; g.fillRect(X-4,Y-16,8,2); } },
+  talk:()=>say(mcFlag('boss_coldshark')?['* The fish is thawed out and wiggling happily!','* "Brrr... thank you, bubble knight!"']:lines.slice())});
+// ---------- AIR ----------
+const AIRMAX=100, DRAIN=2.5; // ~40 seconds of air in deep water
+const air=()=>{ if(!MCS) return AIRMAX; if(typeof MCS.air135!=='number'||!(MCS.air135>0)) MCS.air135=AIRMAX; return MCS.air135; };
+let warned=false, ventMsgT=0;
+const vent=(x,y)=>({k:'deco',x,y,rad:18,glow:30,vent135:true,touch:(o)=>{ const was=air(); MCS.air135=AIRMAX; warned=false; const v=MCS.flags.x135_vent, here=!(v&&v.r===MCS.room&&v.x===o.x&&v.y===o.y);
+    if(here){ MCS.flags.x135_vent={r:MCS.room,x:o.x,y:o.y}; } if((here||was<80)&&ventMsgT<=0){ ventMsgT=2.5; try{ beep(880,0.06,'triangle',0.05); }catch(e){} mcToast('* BUBBLE VENT! Air full. (Your new bubble checkpoint.)',1.8); } },
+  draw:(o,X,Y)=>{ R('#06101c',X-9,Y-5,18,7); R('#5a6a7a',X-8,Y-4,16,5); R('#9ab0c0',X-6,Y-4,12,1); for(let i=0;i<6;i++){ const t=(T*30+i*13)%44; const s=i%2?3:2; g.fillStyle='rgba(210,245,255,'+(0.8-t/60)+')'; g.fillRect(Math.round(X-5+i*2+Math.sin(T*3+i)*2),Math.round(Y-6-t),s,s); } }});
+function outOfAir(){ const v=MCS.flags.x135_vent; MCS.air135=AIRMAX; warned=false;
+  try{ beep(440,0.1,'triangle',0.05); setTimeout(()=>beep(660,0.1,'triangle',0.05),110); }catch(e){}
+  if(v&&ROOM[v.r]&&DEEP.has(v.r)){ if(v.r!==MCS.room) mcEnterRoom(3,v.r,{x:v.x,y:v.y}); else { P.x=v.x; P.y=v.y; } }
+  else { P.x=MCS.ex||P.x; P.y=MCS.ey||P.y; }
+  if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; } }
+  mcToast('* Out of air! A big bubble scoops you up and floats you back to the last BUBBLE VENT. (No harm done!)',3.2); }
+const canTick=()=>MCS&&MCS.ch===3&&state==='mc'&&!MCS.lab&&!MCS.br&&!dialog&&!MCS.cut&&!MENU&&!ENC&&!MCS.pad&&!(typeof MCCHSEL!=='undefined'&&MCCHSEL)&&!(typeof LABCAM!=='undefined'&&LABCAM);
+{ const _mu=mcUpdate; mcUpdate=function(dt){ try{ if(canTick()){ ventMsgT=Math.max(0,ventMsgT-dt); const r=mcRoom();
+        if(DEEP.has(MCS.room)&&r&&r.deep135){ MCS.air135=air()-dt*DRAIN;
+          if(MCS.air135<30&&!warned){ warned=true; try{ beep(300,0.12,'square',0.04); }catch(e){} mcToast('* Your air is getting low! Find a BUBBLE VENT.',2.4); }
+          if(MCS.air135<=0){ outOfAir(); return; } }
+        else MCS.air135=Math.min(AIRMAX,air()+dt*40);
+        const s=MCS.flags.x135_seen||(MCS.flags.x135_seen={}); s[MCS.room]=1; } }catch(e){}
+    const out=_mu(dt);
+    // strong currents keep you in the middle of their lane (unless you are steering out of it), so corners never snag
+    try{ if(canTick()){ const r=mcRoom(); if(r&&r.x135){ const tx=Math.floor(P.x/16), ty=Math.floor((P.y-3)/16), d=STRONG[mcTile(tx,ty)], k=Math.min(1,dt*8);
+        if(d&&d[0]&&!held.up&&!held.down){ const ny=P.y+((ty*16+12)-P.y)*k; if(!mcBlocked(P.x,ny)) P.y=ny; }
+        else if(d&&d[1]&&!held.left&&!held.right){ const nx=P.x+((tx*16+8)-P.x)*k; if(!mcBlocked(nx,P.y)) P.x=nx; } } } }catch(e){}
+    return out; }; }
+// ---------- HUD: air meter + trench map ----------
+const MAP={12:[0,0],13:[1,0],18:[2,0],19:[0,1],20:[1,1],21:[2,1],14:[0,2],22:[1,2],23:[2,2],24:[0,3]};
+const pearls=()=>['x135_p1','x135_p2','x135_p3'].filter(f=>mcFlag(f)).length;
+{ const _d=mcDraw; mcDraw=function(){ _d(); try{ if(!(MCS&&MCS.ch===3&&state==='mc'&&!MCS.cut&&!MCS.lab&&!MCS.br&&!(typeof LABCAM!=='undefined'&&LABCAM))) return; const r=mcRoom(); if(!r||!r.x135) return;
+    const a=air(); if(DEEP.has(MCS.room)||a<AIRMAX-0.5){ const low=a<30, bl=low&&((T*4)|0)%2;
+      R('rgba(0,0,0,0.5)',148,13,104,11); txt('AIR',152,15,low?'#ff9a9a':'#bff8ff',7); R('#06101c',172,15,76,7); R(bl?'#ff6a6a':(low?'#ffb04a':'#7ae8ff'),173,16,Math.max(0,Math.round(74*a/AIRMAX)),5); R('#ffffff60',173,16,Math.max(0,Math.round(74*a/AIRMAX)),1); }
+    if(MAP[MCS.room]){ const s=MCS.flags.x135_seen||{}, X0=344, Y0=14, cw=16, chh=10; R('rgba(0,0,0,0.55)',X0-3,Y0-1,3*cw+6,4*chh+12);
+      for(const [k,[cx,cy]] of Object.entries(MAP)){ const x=X0+cx*cw, y=Y0+cy*chh, cur=+k===MCS.room; R(cur?'#ffe14a':s[k]?'#3a86b0':'#1a2a3a',x,y,cw-2,chh-2);
+        if(+k===18||+k===24||+k===22){ const f={18:'x135_p1',24:'x135_p2',22:'x135_p3'}[k]; if(s[k]||mcFlag(f)) R(mcFlag(f)?'#ffffff':'#ff9a4a',x+cw/2-2,y+2,3,3); }
+        if(+k===23) R(mcRS(COLD,3).solved?'#7ae87a':'#bff8ff',x+cw-5,y+2,2,4); }
+      txt('PEARLS '+pearls()+'/3',X0+23,Y0+4*chh+1,'#ffe08a',6,'center'); } }catch(e){} }; }
+// ---------- tile layer: streaks on strong currents + the ice door ----------
+function drawTiles(){ const r=mcRoom(); if(!r||!r.x135) return; for(let y=0;y<15;y++) for(let x=0;x<25;x++){ const c=r.map[y][x], X=x*16, Y=y*16;
+    const d=STRONG[c]; if(d){ const k=((T*120)|0)%16; g.fillStyle='rgba(230,250,255,0.75)'; if(d[0]) g.fillRect(X+(d[0]>0?k:15-k),Y+4+((x*7+y*3)%8),4,1); else g.fillRect(X+4+((x*5+y*3)%8),Y+(d[1]>0?k:15-k),1,4); }
+    if(c==='G'&&MCS.room===COLD&&!mcRS().solved){ R('rgba(200,240,255,0.85)',X,Y,16,16); R('#ffffff',X+3,Y+2,2,12); R('#8ac8e8',X+10,Y+4,3,9); } } }
+const tileLayer={k:'deco',x:0,y:-210,draw:drawTiles};
+// ---------- WARM PEARLS ----------
+const pearl=(f,x,y,where)=>({k:'item',x,y,glow:40,pearl135:f,show:()=>!mcFlag(f),touch:()=>{ if(mcFlag(f)) return; mcSet(f); MC_RC=null; try{ fanfareSmall(); }catch(e){} const n=pearls(); mcSave();
+    say(['* You found a WARM PEARL! It glows orange and feels like a cup of cocoa.','* ('+n+'/3 WARM PEARLS'+(n>=3?' - the ICE DOOR at THE COLD GATE will melt now!)':'. The other ones are somewhere in the trench.)')]); },
+  draw:(o,X,Y)=>{ const b=Math.round(Math.sin(T*3)*2); g.fillStyle=`rgba(255,180,80,${0.25+0.15*Math.sin(T*5)})`; g.fillRect(X-10,Y-20+b,20,20); R('#06101c',X-6,Y-16+b,12,12); R('#ff9a3a',X-5,Y-15+b,10,10); R('#ffd88a',X-4,Y-14+b,4,4); R('#ffffff',X-3,Y-13+b,2,2); }});
+// ---------- room helpers ----------
+const base=(o)=>Object.assign({banner:true,x135:true,v135:true},o);
+function deep(o){ o.deep135=true; return o; }
+// ============================ THE SHALLOWS ============================
+// 7 REEF DROP-OFF (was BLUE GROTTO): the reef ends and the deep trench begins. Gentle current tutorial.
+ROOM[7]=base({name:'REEF DROP-OFF',w:1,e:8,n:9,pal135:PAL.drop,prop135:mcCoral,entry135:ent.w,
+  map:M({w:1,e:1,n:1}).rect(1,11,23,13,'~').rect(4,10,8,10,'~').rect(15,10,20,10,'~').rect(4,7,20,7,'e').pts([[3,2],[4,2],[20,2],[21,3],[7,4],[17,4]],'T').done(),
+  enter:once('x135_drop',['* The reef stops here. Below it... the water goes dark and deep and COLD.','* Ice crystals float past your helmet. Something froze this whole sea.']),
+  objs:[tileLayer,who(px(10),py(4),'pip',()=>mcFlag('boss_coldshark')?['* PIP: The water is warm again! I can do loop-de-loops!']:['* PIP: Hi! I am PIP the seahorse! See the pale stripes in the water? That is a CURRENT.','* PIP: Gentle currents push you a little. Swim WITH them and you go zoom!','* PIP: Deeper down there are BRIGHT currents. Those are STRONG. You cannot swim against them - so ride them!','* PIP: North is the PEARL NOOK. East is the BUBBLE VENTS. Go east to get to CORAL CITY.']),
+   sign(px(3),py(9),['* "DROP-OFF. DO NOT SWIM DOWN. IT IS VERY DEEP AND VERY DARK."','* (Someone drew a little frowny face. Then a shark. Then crossed out the shark.)']),walker(px(16),py(3),px(12),px(19),'puffer',22)]});
+// 8 BUBBLE VENTS (was TIDE LOCK): air tutorial, a cold snaking channel with gentle bubble streams
+ROOM[8]=deep(base({name:'BUBBLE VENTS',w:7,e:2,pal135:PAL.vent,prop135:PROP.icecoral,entry135:ent.w,
+  map:M({w:1,e:1}).rect(1,1,23,13,'~').rect(1,6,7,8,'.').rect(5,1,14,3,'.').rect(12,4,14,12,'.').rect(12,11,20,12,'.').rect(18,5,23,10,'.')
+    .rect(5,4,7,5,'n').rect(12,5,14,9,'s').rect(18,9,20,10,'n').pts([[9,1],[16,12]],'T').done(),
+  enter:once('x135_vents',['* BRRR! This channel is freezing. Your helmet bubble shrinks a little...','* Look at the AIR bar at the top. In cold deep water it goes down.']),
+  objs:[tileLayer,vent(px(3),py(7)),vent(px(10),py(2)),vent(px(17),py(12)),vent(px(21),py(6)),
+   sign(px(2),py(8),['* "BUBBLE VENTS: touch one and your AIR fills right up. It also remembers you."','* "If your air runs out, no worries! A big bubble floats you back to the last vent."','* "(The pale stripes are bubble streams. Ride them up and down.)"'])]}));
+// 9 PEARL NOOK: north of the drop-off (hidden Glubbb stays)
+Object.assign(ROOM[9],{s:7,w:null,e:null,x135:true,v135:true,pal135:PAL.nook,prop135:PROP.shell,entry135:ent.s,
+  map:M({s:1}).pts([[3,3],[4,3],[3,4],[21,2],[22,2],[22,3],[6,10],[7,10],[14,4],[15,4],[2,11],[22,8],[23,9],[10,2],[17,12]],'T').done()});
+// ============================ FROZEN CORAL CITY ============================
+{ const r=ROOM[10]; Object.assign(r,{w:3,n:11,e:MARKET,s:13,x135:true,v135:true,pal135:PAL.city,prop135:PROP.icehouse,entry135:ent.w,
+   map:M({w:1,n:1,e:1,s:1}).rect(2,2,3,3,'T').rect(20,1,22,2,'T').rect(19,11,21,12,'T').rect(2,12,3,13,'T').rect(7,10,8,11,'T').rect(16,9,17,10,'T').pts([[9,3]],'T').done()});
+  for(const o of r.objs){ if(o.k==='npc'&&o.x===300&&o.y===80) o.talk=()=>say(mcFlag('boss_coldshark')?['* SHOPKEEP FISH: Everything is thawed! Business is booming!']:['* SHOPKEEP FISH: My shop is FROZEN. Everyone on this street is frozen solid. I only got out because I was in my hot tub.','* SHOPKEEP FISH: The COLD SNAP SHARK did it. Snap! Ice everywhere.','* SHOPKEEP FISH: His trench is past the TRENCH MAZE, south of town. You need 3 WARM PEARLS to melt the ice door down there.']);
+    if(o.k==='sign'&&o.x===200&&o.y===40) o.talk=()=>say(['* NORTH: OCTO\'S HOUSE.  EAST: THE FROZEN MARKET.','* SOUTH: THE TRENCH MAZE (cold deep water - watch your AIR!).']); }
+  r.objs.push(statue(px(16),py(6),1,['* A fish, frozen in a block of ice, mid-wave.','* Its eyes follow you. ...Maybe it is just the light.']),statue(px(9),py(12),2,['* A little fish, frozen while blowing a bubble. The bubble is frozen too.']),statue(px(21),py(4),0,['* "mmmf mmf!" A frozen fish. It sounds like it is saying "HURRY!"']),tileLayer); }
+Object.assign(ROOM[11],{s:10,w:null,e:null,x135:true,v135:true,pal135:PAL.house,prop135:PROP.furn,entry135:ent.s,
+  map:M({s:1}).rect(3,2,5,3,'T').rect(19,2,21,3,'T').pts([[7,8],[8,8],[16,8],[17,8],[2,7],[22,7],[10,1],[14,1]],'T').done()});
+ROOM[MARKET]=base({name:'FROZEN MARKET',w:10,e:null,pal135:PAL.market,prop135:PROP.stall,entry135:ent.w,
+  map:M({w:1}).rect(4,2,7,3,'T').rect(10,2,13,3,'T').rect(16,2,19,3,'T').rect(4,11,7,12,'T').rect(16,11,19,12,'T').pts([[22,5],[22,9]],'T').done(),
+  enter:once('x135_market',['* A market street. Every stall is covered in ice. The fish selling things are frozen mid-shout.']),
+  objs:[tileLayer,who(px(12),py(6),'sal',()=>{ if(mcFlag('x135_soup')) return mcFlag('boss_coldshark')?['* SALTY SAL: The ice is gone! Now I am selling ICE CREAM. Ha!']:['* SALTY SAL: Soup is one per knight, sweetie. Go get those warm pearls!'];
+      mcSet('x135_soup'); P.hp=P.max; mcSave(); return ['* SALTY SAL: Ooh, a bubble knight! I am SALTY SAL. My shell keeps me toasty, so I did not freeze.','* SALTY SAL: Have a bowl of my HOT KELP SOUP. On the house!','* (You slurp the soup through your bubble somehow. HP fully restored!)','* SALTY SAL: Down in the TRENCH MAZE there are 3 WARM PEARLS. One in a WHIRLPOOL, one in an old ship\'s CABIN, one at the end of a CURRENT RACE.']; }),
+   statue(px(9),py(9),0,['* A frozen fish holding up a sign: "FRESH SEAWEED". The seaweed is frozen too.']),statue(px(15),py(9),1,['* A frozen fish in a fancy hat. It looks very surprised.']),
+   gold(px(21),py(12),25,'25 G frozen in an ice cube (it melts in your hand)')]});
+// ============================ THE TRENCH MAZE ============================
+// 13 TRENCH MOUTH (was JELLY PATH): south of the city. A strong current sweeps you down to the BUBBLE GARDEN if you want a shortcut.
+ROOM[13]=deep(base({name:'TRENCH MOUTH',n:10,w:12,e:WHIRL,s:GARDEN,pal135:PAL.deep,prop135:PROP.icecoral,entry135:ent.n,
+  map:M({n:1,w:1,e:1,s:1}).rect(1,5,23,13,'~').rect(1,5,2,9,'.').rect(3,5,5,11,'S').rect(3,12,9,13,'E').rect(10,11,16,13,'.').rect(17,5,23,9,'.').rect(17,10,19,13,'.').pts([[2,2],[22,2],[8,3],[16,3]],'T').done(),
+  enter:once('x135_mouth',['* The TRENCH MAZE. Dark water in every direction... and the cold squeezes your helmet bubble.','* (Watch your AIR bar. BUBBLE VENTS fill it. The little map in the corner shows the maze.)']),
+  objs:[tileLayer,vent(px(12),py(3)),vent(px(20),py(7)),vent(px(13),py(12)),
+   sign(px(9),py(2),['* "TRENCH MAZE. 3 WARM PEARLS MELT THE COLD GATE (far south-east)."','* "BRIGHT STRIPE on the left = EXPRESS CURRENT down to the BUBBLE GARDEN. Wheee!"','* "WEST: ANEMONE BEND.  EAST: THE WHIRLPOOL.  SOUTH (the slow way, on the right): BUBBLE GARDEN."'])]}));
+// 12 ANEMONE BEND (was VALVE HALL)
+ROOM[12]=deep(base({name:'ANEMONE BEND',e:13,s:EEL,w:null,enc:true,pal135:PAL.anem,prop135:PROP.anemone,entry135:ent.e,
+  map:M({e:1,s:1}).rect(1,1,23,1,'~').rect(1,13,9,13,'~').rect(15,13,23,13,'~').pts([[5,5],[6,5],[5,6],[9,9],[10,9],[16,4],[17,4],[17,5],[19,10],[20,10],[20,11],[4,10],[13,6]],'T').rect(4,3,14,3,'w').rect(2,4,2,10,'s').done(),
+  objs:[tileLayer,vent(px(21),py(7)),chest(px(3),py(2),'dew',['* An old clam opens up. Inside: a DEW DROP!']),
+   sign(px(14),py(9),['* "THE ANEMONES TICKLE. THEY DO NOT STING. (THEY ARE VERY SORRY ABOUT THE OLD DAYS.)"','* "SOUTH: GLASS EEL GROTTO."']),walker(px(12),py(11),px(8),px(17),'jelly',20)]}));
+// 18 THE WHIRLPOOL: ride the spinning current round the island; the first WARM PEARL is in the middle (enter from the south side)
+ROOM[WHIRL]=deep(base({name:'THE WHIRLPOOL',w:13,s:ICE,e:null,pal135:PAL.whirl,prop135:PROP.icecoral,entry135:ent.w,
+  map:M({w:1,s:1}).rect(1,1,23,13,'~').rect(1,6,4,8,'.').rect(5,5,6,9,'.').rect(9,12,15,12,'.').rect(11,13,13,13,'.')
+    .rect(7,3,15,4,'E').rect(16,3,17,9,'S').rect(9,10,17,11,'W').rect(7,5,8,11,'N').rect(9,5,15,5,'T').rect(9,6,9,9,'T').rect(15,6,15,9,'T').rect(10,6,14,9,'.').done(),
+  enter:once('x135_whirl',['* THE WHIRLPOOL! A ring of strong current spins round and round an island of ice coral.','* Something warm glows in the middle of the island...','* (Ride the ring. The island is open on its SOUTH side - push UP from the bottom of the ring.)']),
+  objs:[tileLayer,vent(px(2),py(7)),vent(px(13),py(8)),pearl('x135_p1',px(12),py(7)),
+   sign(px(3),py(6),['* "WHIRLPOOL. IT GOES ROUND. YOU GO ROUND. EVERYBODY GOES ROUND."','* "To get off: push AWAY from the island. The exits are WEST and SOUTH."'])]}));
+// 19 GLASS EEL GROTTO
+ROOM[EEL]=deep(base({name:'GLASS EEL GROTTO',n:12,e:GARDEN,s:14,w:null,enc:true,pal135:PAL.eel,prop135:PROP.crystal,entry135:ent.n,
+  map:M({n:1,e:1,s:1}).rect(1,1,8,4,'~').rect(16,1,23,4,'~').rect(1,10,8,13,'~').rect(16,10,23,13,'~').pts([[10,5],[14,9],[5,7],[19,6],[6,6]],'T').rect(15,5,15,8,'n').done(),
+  objs:[tileLayer,vent(px(12),py(7)),
+   who(px(3),py(8),'glim',()=>{ const n=pearls(); return n>=3?['* GLIM: All three pearls! You glow like me now. Go melt that door!']:['* GLIM: Ssss... hello. I am GLIM, the glass eel. You can see right through me. Ssss.','* GLIM: The WARM PEARLS: one spins in THE WHIRLPOOL (north-east)...','* GLIM: ...one sleeps in the CAPTAIN\'S CABIN, under the SUNKEN SHIP (south of here)...','* GLIM: ...and one waits at the END of the CURRENT RACE. Ride the river the wrong-looking way. Ssss.']; })]}));
+// 20 BUBBLE GARDEN: a big air pocket in the middle of the maze (air never runs down here)
+ROOM[GARDEN]=base({name:'BUBBLE GARDEN',n:13,w:EEL,s:RACE,e:null,pal135:PAL.garden,prop135:PROP.bloom,entry135:ent.n,
+  map:M({n:1,w:1,s:1}).pts([[3,3],[4,3],[20,3],[21,3],[3,11],[21,11],[8,5],[16,5],[8,10],[16,10],[22,7]],'T').done(),
+  enter:once('x135_garden',['* A huge bubble of air sits on the sea floor, full of flowers. You can breathe easy here!']),
+  objs:[tileLayer,save(px(12),py(7),['* A star glows inside the big air bubble.','* Warm, fresh air. It fills you with determination.']),
+   who(px(6),py(8),'shelly',()=>mcFlag('boss_coldshark')?['* SHELLY: The ice is melting! I can finally go back to my nap.']:['* SHELLY: Hello, little knight. I am SHELLY. I have lived in this garden for 300 years.','* SHELLY: When the shark froze the reef, we fish hid in this air bubble. The rest of the maze is cold and deep.','* SHELLY: The maze is a big square: 3 rooms across, 3 rooms down. The COLD GATE is in the far south-east corner.','* SHELLY: You need 3 WARM PEARLS to melt its ice door. Look at the little map in the corner - the dots are pearls.']),
+   sign(px(18),py(7),['* A map of the TRENCH MAZE, drawn on a shell:','* TOP: ANEMONE BEND - TRENCH MOUTH - THE WHIRLPOOL.','* MIDDLE: GLASS EEL GROTTO - BUBBLE GARDEN (you are here) - ICE CAVES.','* BOTTOM: SUNKEN SHIP - CURRENT RACE - THE COLD GATE.']),
+   {k:'deco',x:px(12),y:py(3),glow:50,draw:(o,X,Y)=>{ for(let i=0;i<7;i++){ const t=(T*18+i*17)%90; g.fillStyle='rgba(220,250,255,0.6)'; g.fillRect(Math.round(X-30+i*10+Math.sin(T+i)*4),Math.round(Y+40-t),3,3); } }}]});
+// 21 ICE CAVES: an icy chute in the middle, the long way round on both sides
+ROOM[ICE]=deep(base({name:'ICE CAVES',n:WHIRL,s:COLD,w:null,e:null,enc:true,pal135:PAL.ice,prop135:PROP.icicle,entry135:ent.n,
+  map:M({n:1,s:1}).rect(7,3,10,11,'T').rect(14,3,17,11,'T').rect(11,3,13,11,'S').pts([[3,4],[5,10],[20,4],[19,10],[2,7],[22,7]],'T').done(),
+  enter:once('x135_ice',['* ICE CAVES. Everything is frozen into long blue icicles.','* (The middle is an ICE CHUTE - a strong current straight down. The sides are the slow way.)']),
+  objs:[tileLayer,vent(px(12),py(2)),vent(px(4),py(12)),vent(px(21),py(12)),
+   statue(px(4),py(7),2,['* "mmf! mmmf mmf!" A fish frozen in an icicle.','* It wiggles one fin. You think it means: the COLD GATE is just south.']),
+   heal(px(20),py(6),'a frozen berry (it is a berry popsicle now)')]}));
+// 14 SUNKEN SHIP (dark): the old S.S. GOODFIN, cabin hatch to the south
+ROOM[14]=deep(base({name:'SUNKEN SHIP',n:EEL,e:RACE,s:CABIN,w:null,dark:true,enc:true,pal135:PAL.ship,prop135:PROP.plank,entry135:ent.n,
+  map:M({n:1,e:1,s:1}).rect(4,2,4,5,'T').rect(4,9,4,12,'T').rect(9,3,9,6,'T').rect(9,8,9,11,'T').rect(16,2,16,5,'T').rect(16,9,16,12,'T').rect(20,3,21,3,'T').rect(20,11,21,11,'T').done(),
+  objs:[tileLayer,lantern(px(2),py(3)),lantern(px(7),py(10)),lantern(px(14),py(4)),lantern(px(19),py(8)),vent(px(12),py(7)),
+   sign(px(6),py(7),['* A plank says: "S.S. GOODFIN. LOST IN THE BIG FREEZE."','* Ice still clings to the walls. Somewhere below, something creaks... it is just the ship. Probably.']),
+   sign(px(12),py(12),['* "HATCH: CAPTAIN\'S CABIN (DOWN)"']),walker(px(12),py(4),px(10),px(15),'puffer',26),walker(px(19),py(12),px(18),px(23),'angler',20)]}));
+// 24 CAPTAIN'S CABIN (dark): the second WARM PEARL
+ROOM[CABIN]=deep(base({name:"CAPTAIN'S CABIN",n:14,w:null,e:null,dark:true,pal135:PAL.cabin,prop135:PROP.furn,entry135:ent.s,
+  map:M({n:1}).rect(3,3,6,4,'T').rect(17,9,20,10,'T').pts([[3,10],[4,10],[20,3],[21,3],[9,7],[15,7]],'T').done(),
+  objs:[tileLayer,lantern(px(12),py(5),'#ffb04a'),lantern(px(4),py(12),'#ffb04a'),vent(px(12),py(2)),pearl('x135_p2',px(19),py(5)),
+   sign(px(5),py(6),['* The CAPTAIN\'S LOG, written on a soggy page:','* "Day 1: The water got cold. Day 2: COLDER. Day 3: a shark smiled at me. I swam away."','* "Day 4: I think he just wanted to say hi. I left my WARM PEARL here for whoever is brave enough to say hi back."'])]}));
+// 22 CURRENT RACE: lanes of strong current; the third WARM PEARL is up-stream, so ride the lane that flows TO it
+ROOM[RACE]=deep(base({name:'CURRENT RACE',n:GARDEN,w:14,e:COLD,s:null,pal135:PAL.race,prop135:PROP.icecoral,entry135:ent.w,
+  map:M({n:1,w:1,e:1}).rect(1,1,23,13,'~').rect(1,1,3,3,'.').rect(7,1,14,1,'.').rect(4,2,16,3,'W').rect(7,4,14,4,'.').rect(1,5,23,9,'.').rect(1,4,2,5,'S')
+    .rect(2,10,4,10,'.').rect(2,11,20,12,'E').rect(21,10,23,13,'.').done(),
+  enter:once('x135_race',['* The CURRENT RACE! Bright rivers of current rush past.','* (Up top, a strong current flows WEST. Ride it all the way to the end...)']),
+  objs:[tileLayer,vent(px(6),py(7)),vent(px(19),py(7)),pearl('x135_p3',px(2),py(2)),gold(px(22),py(12),30,'30 G at the finish line'),
+   sign(px(10),py(7),['* "CURRENT RACE. TOP LANE: GOES WEST, ALL THE WAY TO THE END. BOTTOM LANE: GOES EAST, FAST!"','* "(Cross the top lane through the gap. Let it carry you. The waterslide on the left brings you back.)"'])]}));
+// 23 THE COLD GATE: the ice door melts when you have all 3 WARM PEARLS
+ROOM[COLD]=deep(base({name:'THE COLD GATE',n:ICE,w:RACE,e:15,pal135:PAL.gate,prop135:PROP.icicle,entry135:ent.w,t135g:'e',
+  map:M({n:1,w:1,e:1,gateE:1}).rect(3,2,4,3,'T').rect(20,2,21,3,'T').rect(3,11,4,12,'T').rect(20,11,21,12,'T').pts([[8,10],[16,10]],'T').done(),
+  tick:()=>{ const st=mcRS(); if(st.solved||pearls()<3) return; st.solved=true; MC_RC=null; try{ fanfareSmall(); }catch(e){} mcSave(); if(!dialog) say(['* The three WARM PEARLS glow brighter and brighter...','* HSSSSS! The ICE DOOR melts into warm bubbles. The way to the wreck is open!']); },
+  objs:[tileLayer,vent(px(12),py(10)),
+   ...[0,1,2].map(i=>({k:'deco',x:px(9+i*3),y:py(4),draw:(o,X,Y)=>{ const on=pearls()>i||mcRS().solved; R('#06101c',X-7,Y-8,14,9); R('#9ab0c0',X-6,Y-7,12,7); if(on){ R('#ff9a3a',X-4,Y-14,8,8); R('#ffe0a0',X-3,Y-13,3,3); } else R('#2a4a6a',X-4,Y-12,8,4); }})),
+   who(px(6),py(8),'nipper',()=>mcRS().solved?['* NIPPER: The door is open! Go on, the BIG PUFF is waiting. Snip snap!']:['* NIPPER: SNIP SNAP! I am NIPPER, guard of THE COLD GATE.','* NIPPER: This ICE DOOR only melts for someone carrying 3 WARM PEARLS. You have '+pearls()+'.','* NIPPER: Put the pearls on the stands? No no, you just KEEP them. The door can feel them. Snip!']),
+   sign(px(18),py(7),['* "THE COLD GATE.  EAST: THE WRECK (and then the shark)."'])]}));
+// ============================ THE WRECK, THE SHRINE ============================
+Object.assign(ROOM[15],{w:COLD,e:16,x135:true,v135:true,pal135:PAL.wreck,prop135:PROP.plank,entry135:ent.w,
+  map:M({w:1,e:1,gateE:1}).pts([[6,3],[7,3],[6,11],[7,12],[14,2],[14,12],[20,3],[21,3],[20,11],[21,11],[10,5],[10,9]],'T').done()});
+Object.assign(ROOM[16],{w:15,e:4,x135:true,v135:true,pal135:PAL.shrine,prop135:PROP.pillar,entry135:ent.w,
+  map:M({w:1,e:1}).pts([[3,4],[3,10],[21,4],[21,10],[7,6],[17,6],[7,9],[17,9]],'T').done()});
+// room canvas palettes/props
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); if(!(MCS&&MCS.ch===3&&r&&r.pal135)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=ch.pal, oldP=ch.prop;
+    if(fresh){ ch.pal=r.pal135; if(r.prop135) ch.prop=r.prop135; }
+    let c; try{ c=_rc(); } finally { ch.pal=old; ch.prop=oldP; } return c; }; }
+// gates open if you come in from the far side; entering a deep room from the shallows fills your air
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const prev=MCS?MCS.room:null, prevCh=MCS?MCS.ch:null; const out=_e.apply(this,arguments);
+    try{ if(ch===3&&MCS){ const r=MC_CH[3].rooms[room]; if(prevCh===3&&r&&r.t135g&&prev===r[r.t135g]){ const st=mcRS(room,3); if(!st.solved){ st.solved=true; MC_RC=null; } }
+        if(DEEP.has(room)&&!(prevCh===3&&DEEP.has(prev))) { MCS.air135=AIRMAX; warned=false; } } }catch(e){}
+    return out; }; }
+// ---------- old saves ----------
+const REWORK=[7,8,9,10,11,12,13,14,15,16,MARKET,WHIRL,EEL,GARDEN,ICE,RACE,COLD,CABIN];
+const KEEPGONE=[9,10,11,15,16]; const FRESH=new Set();
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===3){ const room=MC_CH[3].rooms[r];
+      if(room&&room.v135&&!st.v135){ st.v135=1; FRESH.add(r); st.blocks=[]; delete st.seq; delete st.pathDone; delete st.lev;
+        if(r!==15){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=!room.map.some(r2=>r2.includes('G'))||!!(MCS&&MCS.flags&&MCS.flags.boss_coldshark); } } } return st; }; }
+function oldProgress(){ if(!MCS||MCS.flags.x135_init) return; MCS.flags.x135_init=1;
+  const order=[0,1,7,9,8,2,3,10,11,MARKET,13,12,EEL,WHIRL,GARDEN,ICE,14,CABIN,RACE,COLD,15,16,4]; const at=MCS.ch===3?order.indexOf(MCS.room):-1;
+  if(mcFlag('boss_coldshark')||mcFlag('mb_bigpuff')||(at>=0&&at>=order.indexOf(15))){ for(const f of ['x135_p1','x135_p2','x135_p3']) mcSet(f); try{ mcRS(COLD,3).solved=true; }catch(e){} } }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===3&&!MCS.lab&&!MCS.br){ const r=mcRoom(); oldProgress(); mcRS();
+      if(FRESH.has(MCS.room)&&r.entry135){ P.x=r.entry135[0]; P.y=r.entry135[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } }
+      MCS.air135=AIRMAX; } }catch(e){} return r0; }; }
+{ const _e2=mcEnterRoom; mcEnterRoom=function(ch,room,from){ try{ if(ch===3&&MCS) oldProgress(); }catch(e){} return _e2.apply(this,arguments); }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+// FILE 2 ready save (?loadsave=ch6) is written before this module loads: give it the 8 new rooms as finished too.
+try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.getItem(k); if(!raw) continue; const S=JSON.parse(raw); if(!S||!S.flags||!S.flags.ready_ch6||!S.rs) continue; let ch=false;
+  for(let i=17;i<ROOM.length;i++) if(!S.rs['3_'+i]){ S.rs['3_'+i]={solved:true,blocks:[],gone:{},away:{},v135:1}; ch=true; }
+  for(const f of ['x135_p1','x135_p2','x135_p3']) if(!S.flags[f]){ S.flags[f]=true; ch=true; }
+  if(ch) localStorage.setItem(k,JSON.stringify(S)); } }catch(e){}
+window.__R135={rooms:ROOM.map(r=>r.name),MARKET,WHIRL,EEL,GARDEN,ICE,RACE,COLD,CABIN,DEEP:[...DEEP],STRONG,pearls,air,outOfAir,MAP};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='26928cc6512d6c51';
+const GAME_BUILD='93cbf9e8660e2476';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
