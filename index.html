@@ -31989,12 +31989,296 @@ try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.get
 window.__D133={rooms:ROOM.map(r=>r.name),GATE1,H1,H2,H3,FLIPST,GATE2,T1,T2,T3,GARDEN,LOOP,TW,twinReset,twinBlocked};
 })();
 
+// ======================= v134: CHAPTER 2 2-D TROPICAL WORLD REWORK - THE COAST TREK + THE CLIFF CLIMB =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Tropical World is no longer the shared template. It is now a LONG COAST TREK east along the beach, then a VERTICAL
+// CLIFF CLIMB straight up to TODUST'S PEAK (side-view the whole way).
+//  - TIDE BELLS: walk up to a bell and press Z. DING = the tide goes OUT (the sea sinks, you can walk on the wet sand and
+//    through flooded tunnels). DONG = the tide comes IN (the sea rises and the festival boats and rafts FLOAT, so you can
+//    ride them up to high ledges). One tide for the whole island. Falling in the sea never hurts: a wave puts you back.
+//  - STORY: the island's SUN FESTIVAL was ruined by TODUST's dust storm (broken stalls, lost boats, scared islanders).
+//  - DUST STORM rooms: gusts of wind push you back. Hide behind a dune while it howls.
+//  - CLIFF CLIMB: GULL LEDGES -> WINDY WALL -> SPRING CHIMNEY -> CLIFF TOP CAMP, rooms go UP (fall off = back to the room below).
+// Rooms keep their numbers (saves never move): 0-14 stay, 15-24 are new. 15 -> 25 rooms. Kept untouched: SUNNY SHORE,
+// PALM PLATFORMS, CRAZY TRICKS, SPRING CLIFF (sun tokens + sun gate), TODUST'S PEAK (TODUST, GALAMETY), KING SNAPPER,
+// the sun shrine carvings, both hidden Glubbbs (LAGOON CAVE + PALMTREE VILLAGE). Only callback: GALAMETY (already here).
+// FILE 2 (?loadsave=ch6) still has the whole chapter finished.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[2]||MC_CH[2].x134||typeof D98==='undefined') return;
+const C=MC_CH[2]; if(C.rooms.length!==15) return; C.x134=true;
+const ROOM=C.rooms;
+const px=c=>c*16+8, py=r=>r*16-0.01;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const Bm=()=>{ const m=Array.from({length:15},()=>Array(25).fill('.')); const o={ s(c0,c1,r0,r1,ch){ for(let y=r0;y<=r1;y++) for(let x=c0;x<=c1;x++) m[y][x]=ch||'X'; return o; }, done(){ return m.map(r=>r.join('')); } }; return o; };
+const ISL=24;
+const FESTIVAL=15, SANDBAR=16, WRECK=17, STORM=18, FOOT=19, GULL=20, WINDY=21, CHIMNEY=22, CAMP=23, CABIN=24;
+const BASE=C.pal;
+const PAL={
+  pier:{...BASE,ground:'#b07a40',ground2:'#8a5a28',grass:'#d8a860',speck:'#5a3a18'},
+  wet:{...BASE,ground:'#d8c088',ground2:'#b89a60',grass:'#e8d8a0',speck:'#8a7040'},
+  wreck:{...BASE,ground:'#8a6038',ground2:'#6a4422',grass:'#a87a48',speck:'#3a2410'},
+  ruin:{...BASE,ground:'#c8b090',ground2:'#a89070',grass:'#6ab058',speck:'#7a6a50'},
+  cave:{...BASE,ground:'#6a5a4a',ground2:'#4a3e32',grass:'#7a9a5a',speck:'#2a2018'},
+  storm:{...BASE,ground:'#d8b070',ground2:'#b08848',grass:'#c8a060',speck:'#7a5a2a'},
+  cliff:{...BASE,ground:'#9a8a7a',ground2:'#7a6a5a',grass:'#5aa848',speck:'#4a3e34'},
+  shrine:{...BASE,ground:'#e8c070',ground2:'#c89a48',grass:'#f0d890',speck:'#a07a30'},
+  hut:{...BASE,ground:'#b07a40',ground2:'#8a5a28',grass:'#c89050',speck:'#5a3a18'},
+};
+// ---------- sky variants ----------
+const SKY={
+  festival:(t)=>{ for(let i=0;i<9;i++){ const x=10+i*46; t.fillStyle='#00000030'; t.fillRect(x,34,46,1); t.fillStyle=['#ff5a5a','#ffd23a','#5ac8ff','#60e060','#ff8ae0'][i%5]; t.beginPath(); t.moveTo(x+12,35); t.lineTo(x+22,35); t.lineTo(x+17,45); t.fill(); } },
+  storm:(t)=>{ t.fillStyle='rgba(170,120,60,0.45)'; t.fillRect(0,0,VW,VH); t.fillStyle='rgba(120,80,40,0.35)'; for(let i=0;i<14;i++) t.fillRect((i*67)%VW,20+(i*37)%150,40+(i*13)%50,3); },
+  cliff:(t)=>{ t.fillStyle='rgba(255,255,255,0.18)'; t.fillRect(0,0,VW,VH); t.fillStyle='#ffffff'; for(const [x,y] of [[40,40],[150,24],[300,56]]){ t.fillRect(x,y,34,8); t.fillRect(x+8,y-5,18,6); } },
+  high:(t)=>{ const grd=t.createLinearGradient(0,0,0,VH); grd.addColorStop(0,'#2a7ad8'); grd.addColorStop(1,'#a8dcf8'); t.fillStyle=grd; t.fillRect(0,0,VW,VH); t.fillStyle='#ffffff'; for(const [x,y] of [[30,150],[200,180],[330,130]]){ t.fillRect(x,y,50,10); t.fillRect(x+12,y-6,26,8); } t.fillStyle='#ffe14a'; t.fillRect(330,24,26,26); },
+  cave:(t)=>{ t.fillStyle='#14100c'; t.fillRect(0,0,VW,VH); t.fillStyle='#221a12'; for(let i=0;i<20;i++) t.fillRect((i*53)%VW,(i*31)%VH,6,4); },
+  hut:(t)=>{ t.fillStyle='#4a2e16'; t.fillRect(0,0,VW,VH); t.fillStyle='#5a3a1c'; for(let x=0;x<VW;x+=20) t.fillRect(x,0,2,VH); t.fillStyle='#ffe08a'; t.fillRect(170,40,60,40); t.fillStyle='#5ac8f0'; t.fillRect(174,44,52,32); },
+  shrine:(t)=>{ t.fillStyle='rgba(255,180,60,0.22)'; t.fillRect(0,0,VW,VH); t.fillStyle='#ffd23a'; t.beginPath(); t.arc(200,70,30,0,Math.PI*2); t.fill(); t.fillStyle='#fff3a0'; t.beginPath(); t.arc(200,70,18,0,Math.PI*2); t.fill(); },
+};
+{ const _sky=C.sky; C.sky=function(t,r){ if(r&&r.sky134==='cave'||r&&r.sky134==='hut'){ SKY[r.sky134](t,r); return; } _sky(t,r); if(r&&r.sky134&&SKY[r.sky134]) SKY[r.sky134](t,r); }; }
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(); if(!(MCS&&MCS.ch===2&&r&&r.pal134)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=C.pal;
+    if(fresh) C.pal=r.pal134; let c; try{ c=_rc(); } finally { C.pal=old; } return c; }; }
+
+// =============================== THE TIDE ===============================
+const hiTide=()=>!!(MCS&&MCS.flags&&MCS.flags.x134_hi);
+const surfRow=r=>r&&r.tide134?(hiTide()?r.tide134.hi:r.tide134.lo):99;
+function wetAt(x,y,r){ r=r||mcRoom(); if(!r||!r.tide134) return false; return Math.floor((y-6)/16)>=surfRow(r); }
+// H = festival boats / rafts: they FLOAT (solid) only at high tide
+{ const _ss=mcSideSolid; mcSideSolid=function(x,y){ const r=mcRoom(); if(r&&r.x134){ const tx=Math.floor(x/16), ty=Math.floor(y/16); if(ty>=0&&ty<15&&tx>=0&&tx<25&&r.map[ty][tx]==='H') return hiTide(); } return _ss(x,y); }; }
+{ const _dyn=mcSideDyn; mcSideDyn=function(r){ _dyn(r); if(!(MCS&&MCS.ch===2&&r&&r.x134)) return; const hi=hiTide();
+    if(r.tide134){ const sr=surfRow(r), y0=sr*16+3+Math.round(Math.sin(T*2)*1);
+      g.fillStyle='rgba(30,110,210,0.58)'; g.fillRect(0,y0,VW,VH-y0); g.fillStyle='rgba(20,70,160,0.35)'; g.fillRect(0,y0+20,VW,VH-y0-20);
+      g.fillStyle='#bfe8ff'; for(let x=0;x<VW;x+=20){ const o=Math.round(Math.sin(T*3+x*0.2)*2); g.fillRect(x+((T*12)|0)%20,y0+o,9,2); } }
+    for(let y=0;y<15;y++) for(let x=0;x<25;x++){ if(r.map[y][x]!=='H') continue; const X=x*16, Y=y*16;
+      if(hi){ const b=Math.round(Math.sin(T*3+x)*1); R('#000',X,Y+b,16,7); R('#b07a40',X+1,Y+1+b,14,5); R('#d8a860',X+1,Y+1+b,14,1); R('#6a4422',X+5,Y+1+b,1,5); R('#6a4422',X+10,Y+1+b,1,5);
+        if(x===0||r.map[y][x-1]!=='H'){ R('#000',X+2,Y-12+b,2,12); R('#f4f0e0',X+4,Y-11+b,7,7); R('#ff5a5a',X+4,Y-11+b,7,2); } }
+      else { g.fillStyle='rgba(255,255,255,0.45)'; for(let k=0;k<16;k+=4){ g.fillRect(X+k,Y,2,1); g.fillRect(X+k,Y+6,2,1); } g.fillRect(X,Y,1,7); g.fillRect(X+15,Y,1,7); } } }; }
+// a TIDE BELL: press Z next to it
+function ringBell(o){ const hi=!hiTide(); MCS.flags.x134_hi=hi; o.t0=T; MC_RC=null;
+  try{ beep(hi?392:784,0.25,'triangle',0.07); setTimeout(()=>beep(hi?294:988,0.35,'triangle',0.06),180); }catch(e){}
+  SAFE.room=MCS.room; SAFE.x=P.x; SAFE.y=P.y;
+  if(!mcFlag('x134_bell1')){ mcSet('x134_bell1'); say(hi?['* DONNNG!','* The sea RISES! The tide is coming IN.','* (High tide: boats and rafts FLOAT, so you can ride them up high. Low sand goes under water.)','* (Ring any TIDE BELL again to send the tide back OUT.)']:['* DINNNG!','* The sea SINKS! The tide is going OUT.','* (Low tide: you can walk on the wet sand and through tunnels. Boats and rafts sit flat on the sea floor.)','* (Ring any TIDE BELL again to bring the tide back IN.)']); }
+  else mcToast(hi?'* DONG! The tide comes IN. The sea rises!':'* DING! The tide goes OUT. The sea sinks!',2);
+  mcSave(); }
+const bell=(x,y)=>({k:'npc',x,y,solid:0,trad:30,bell134:true,glow:30,draw:(o,X,Y)=>{ const s=o.t0!==undefined?Math.max(0,1-(T-o.t0)*0.8):0, a=Math.sin(T*14)*s*3;
+    R('#000',X-2,Y-30,4,30); R('#6a4422',X-1,Y-29,2,29); R('#000',X-10,Y-32,20,4); R('#8a5a28',X-9,Y-31,18,2);
+    const bx=Math.round(X+a); R('#000',bx-7,Y-27,14,13); R('#f0c040',bx-6,Y-26,12,11); R('#fff3a0',bx-5,Y-25,3,8); R('#000',bx-1,Y-14,3,3);
+    R('#000',X-9,Y-4,18,4); R(hiTide()?'#2a6ad0':'#e0c070',X-8,Y-3,16,2); },
+  talk:(o)=>ringBell(o)});
+const SAFE={room:-1,x:0,y:0};
+// the sea never hurts: a friendly wave puts you back on the last dry spot
+{ const _mu=mcUpdate; let gust=0; mcUpdate=function(dt){ const r0=_mu(dt);
+    try{ if(MCS&&MCS.ch===2&&state==='mc'&&!MCS.cut&&!dialog&&!MENU&&!MCS.dead){ const r=mcRoom(); if(r&&r.x134){
+      const onG=(mcSideSolid(P.x-5,P.y+1)||mcSideSolid(P.x+4,P.y+1))&&!P.vy;
+      if(r.tide134){
+        if(wetAt(P.x,P.y,r)){ const ok=SAFE.room===MCS.room&&!wetAt(SAFE.x,SAFE.y,r); P.x=ok?SAFE.x:MCS.ex; P.y=ok?SAFE.y:MCS.ey; P.vy=0; if(wetAt(P.x,P.y,r)&&r.entry134){ P.x=r.entry134[0]; P.y=r.entry134[1]; }
+          try{ beep(220,0.12,'sine',0.05); }catch(e){} mcToast('* SPLASH! A friendly wave carries you back to dry sand.',1.8); }
+        else if(onG){ SAFE.room=MCS.room; SAFE.x=P.x; SAFE.y=P.y; } }
+      if(r.wind134){ gust+=dt; const ph=gust%5.5; r.gust134=ph>3.2&&ph<5;
+        if(r.gust134&&(!r.windTop134||P.y<r.windTop134)){ const sh=mcSideSolid(P.x-14,P.y-4)||mcSideSolid(P.x-26,P.y-4)||mcSideSolid(P.x-14,P.y-12); const dir=r.wind134;
+          const shelter=dir<0?(mcSideSolid(P.x+14,P.y-4)||mcSideSolid(P.x+26,P.y-4)):sh;
+          if(!shelter){ const nx=P.x+dir*40*dt; if(!(mcSideSolid(nx-6,P.y-2)||mcSideSolid(nx+5,P.y-2)||mcSideSolid(nx-6,P.y-14)||mcSideSolid(nx+5,P.y-14))&&nx>4&&nx<396) P.x=nx; } } } } } }catch(e){}
+    return r0; }; }
+{ const _ov=C.overlay; C.overlay=function(r){ if(_ov) _ov(r); if(!(MCS&&MCS.ch===2&&r&&r.x134)) return;
+    if(r.tide134){ const hi=hiTide(); R('#000',161,20,78,16); R(hi?'#2a6ad0':'#c8a050',162,21,76,14); txt(hi?'TIDE: HIGH':'TIDE: LOW',200,24,'#fff',7,'center'); }
+    if(r.wind134){ const gs=!!r.gust134; g.fillStyle=gs?'rgba(230,200,140,0.8)':'rgba(230,200,140,0.35)'; for(let i=0;i<(gs?40:14);i++){ const sp=gs?300:60, x=((i*97-(T*sp)*(r.wind134<0?1:-1))%VW+VW)%VW, y=(i*41+Math.sin(T*2+i)*6)%(VH-30)+10; g.fillRect(x,y,gs?10:4,1); }
+      if(gs){ R('#000',150,38,100,14); R('#b08848',151,39,98,12); txt('GUST! HIDE!',200,41,'#fff',7,'center'); } } }; }
+
+// =============================== helpers ===============================
+const isl=(X,Y,body,hat,f)=>{ const b=Math.round(Math.sin(T*3+X)*1);
+  R('#000',X-6,Y-17+b,12,17-b); R(body,X-5,Y-16+b,10,15-b); R('#000',X-3,Y-12+b,2,2); R('#000',X+1,Y-12+b,2,2);
+  R(hat,X-7,Y-19+b,14,3); R(hat,X-4,Y-21+b,8,2); if(f){ R('#ff78c8',X+3,Y-20+b,3,3); } };
+const npc=(x,y,body,hat,lines,f)=>({k:'npc',x,y,solid:0,trad:28,draw:(o,X,Y)=>isl(X,Y,body,hat,f),talk:()=>say(typeof lines==='function'?lines():lines)});
+const sign=(x,y,lines)=>LNG_sign(x,y,lines);
+const chest=(x,y,item,lines)=>LNG_chest(x,y,item,lines);
+const gold=(x,y,n,what)=>{ const o=LNG_chest(x,y,null,['* You found '+what+'! (+'+n+' G)']); o.gold=n; return o; };
+const door=(x,y,lines,to,pos,draw)=>({k:'npc',x,y,solid:0,trad:26,door134:to,draw:draw||((o,X,Y)=>{ R('#000',X-10,Y-26,20,26); R('#3a2410',X-9,Y-25,18,25); R('#ffd23a',X+4,Y-13,2,2); }),talk:()=>say(lines,()=>mcEnterRoom(2,to,pos))});
+const deco=(x,y,fn,glow)=>({k:'deco',x,y,glow,draw:(o,X,Y)=>fn(X,Y)});
+const bunting=(x,y,w)=>deco(x,y,(X,Y)=>{ g.fillStyle='#000'; g.fillRect(X-w/2,Y-40,w,1); for(let i=0;i<w/12;i++){ R(['#ff5a5a','#ffd23a','#5ac8ff','#60e060'][i%4],X-w/2+i*12+2,Y-39,7,4); R(['#ff5a5a','#ffd23a','#5ac8ff','#60e060'][i%4],X-w/2+i*12+4,Y-35,3,3); } });
+const stall=(x,y,broken)=>deco(x,y,(X,Y)=>{ R('#000',X-17,Y-22,34,22); R('#b07a40',X-16,Y-21,32,21); R('#000',X-20,Y-34+(broken?6:0),40,10); for(let i=0;i<5;i++) R(i%2?'#ffffff':'#ff5a5a',X-19+i*8,Y-33+(broken?6:0)+(broken?i:0),8,8);
+  if(broken){ R('#c8a050',X-14,Y-6,28,6); R('#e0c070',X-10,Y-9,20,3); } });
+const lantern=(x,y)=>deco(x,y,(X,Y)=>{ R('#000',X-4,Y-14,8,12); R('#ff9020',X-3,Y-13,6,10); R('#ffe080',X-1,Y-11,2,5+Math.round(Math.sin(T*8+x))); },48);
+const palm=(x,y,h)=>deco(x,y,(X,Y)=>{ R('#000',X-3,Y-h,6,h); R('#8a5a28',X-2,Y-h+1,4,h-1); R('#000',X-17,Y-h-5,34,7); R('#2a8a3a',X-16,Y-h-4,32,5); R('#4ab840',X-11,Y-h-9,22,5); });
+const tent=(x,y)=>deco(x,y,(X,Y)=>{ g.fillStyle='#000'; g.beginPath(); g.moveTo(X-24,Y); g.lineTo(X,Y-30); g.lineTo(X+24,Y); g.fill(); g.fillStyle='#e05a3a'; g.beginPath(); g.moveTo(X-21,Y-1); g.lineTo(X,Y-27); g.lineTo(X+21,Y-1); g.fill(); R('#3a1a10',X-4,Y-14,8,14); });
+const fire=(x,y)=>deco(x,y,(X,Y)=>{ R('#5a3a18',X-8,Y-3,16,3); const f=Math.round(Math.sin(T*12)*2); R('#ff5020',X-5,Y-10+f,10,7-f); R('#ffd040',X-2,Y-8+f,4,5-f); },60);
+const sand=(x,y)=>deco(x,y,(X,Y)=>{ R('#000',X-13,Y-7,26,7); R('#d8b070',X-12,Y-6,24,6); R('#e8c888',X-7,Y-9,14,3); });
+const mast=(x,y)=>deco(x,y,(X,Y)=>{ R('#000',X-2,Y-60,4,60); R('#6a4422',X-1,Y-59,2,59); R('#000',X-1,Y-56,26,20); R('#e8e0c8',X,Y-55,24,18); R('#c8b898',X+4,Y-50,16,1); });
+const gullDraw=(X,Y)=>{ const f=Math.floor(T*4)%2; R('#000',X-6,Y-10,12,8); R('#ffffff',X-5,Y-9,10,6); R('#000',X+3,Y-8,1,1); R('#ffa020',X+5,Y-7,4,2); R('#000',X-9,Y-12+(f?2:0),6,3); R('#d8d8e0',X-8,Y-11+(f?2:0),4,1); R('#ffa020',X-3,Y-2,1,2); R('#ffa020',X+1,Y-2,1,2); };
+const parrotDraw=(X,Y)=>{ R('#000',X-5,Y-16,10,14); R('#e03a3a',X-4,Y-15,8,12); R('#3a7ae0',X-4,Y-8,8,4); R('#ffd23a',X+3,Y-13,4,3); R('#fff',X-1,Y-13,2,2); R('#000',X,Y-12,1,1); R('#8a5a28',X-8,Y-2,16,2); };
+const once=(flag,lines)=>D98.once(flag,()=>say(lines));
+const ent={};
+
+// =============================== THE COAST TREK ===============================
+// 5 COVE RUN - the trek starts. Festival bunting, the first gentle steps up.
+{ const r=ROOM[5]; Object.assign(r,{w:1,e:6,x134:true,pal134:PAL.wet,sky134:'festival',sideY:py(13),sideYE:py(11),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,13,14).s(17,24,12,12).s(20,24,11,11).s(14,16,9,9).done()});
+  r.objs[0]=sign(80,py(13),['* "COVE RUN. Follow the coast east to the SUN FESTIVAL!"','* (Somebody scribbled under it: "festival is CANCELLED. dust storm. sorry.")']);
+  r.objs.push(bunting(200,py(13),160),palm(30,py(13),60),sand(330,py(11))); }
+// 6 TIDE STEPS - the first TIDE BELL. Low tide: walk the sand. High tide: ride the rafts up the cliff.
+ROOM[6]=Object.assign(ROOM[6],{w:5,e:2,x134:true,pal134:PAL.wet,tide134:{lo:13,hi:11},sideY:py(10),sideYE:py(6),entry134:[px(1),py(10)],
+  map:Bm().s(0,24,13,14).s(0,3,10,12).s(4,4,11,12).s(5,5,12,12).s(5,8,11,11,'H').s(12,14,11,11,'H').s(16,17,9,9).s(18,18,7,7).s(19,24,6,12).done(),
+  enter:once('x134_steps',['* A big wooden BELL stands on the ledge. A sign hangs from it.','* Far above, on the cliff, a cave mouth breathes cool air.']),
+  objs:[bell(px(1),py(10)),sign(px(3),py(10),['* "TIDE BELL. Ring it with Z."','* "DING = tide goes OUT. Walk on the sand."','* "DONG = tide comes IN. Rafts float up high."','* "The sea never hurts. A wave just carries you back."']),
+   Object.assign(chest(px(10),py(13),'dew',['* Low tide treasure! You found a DEW DROP in a shell.']),{hide:()=>hiTide()}),
+   npc(px(23)+4,py(6),'#ffd23a','#ff5a5a',()=>mcFlag('x134_bell1')?['* BELLA: You rang it! The bells move the whole sea. All of it. Every bell on the island rings the same tide.','* BELLA: If you get stuck, just find a bell and ring it again.']:['* BELLA: I am BELLA, keeper of the TIDE BELLS.','* BELLA: Ring a bell and the whole sea goes up or down. Try the one on the left ledge!'],true),
+   bell(px(21),py(6)),
+   door(px(20)-2,py(6),['* A dark lagoon cave. Cool air spills out.'],7,{x:60,y:py(13)},(o,X,Y)=>{ R('#000',X-12,Y-24,24,24); R('#0a0a14',X-10,Y-22,20,22); })]});
+// 7 LAGOON CAVE (side room) - new map, same treasure and the same hidden friend
+{ const r=ROOM[7]; Object.assign(r,{x134:true,pal134:PAL.cave,sky134:'cave',entry134:[60,py(13)],
+   map:Bm().s(0,24,0,1).s(0,0,0,14).s(24,24,0,14).s(0,24,13,14).s(3,4,2,2).s(9,9,2,3).s(16,17,2,2).s(21,21,2,3).s(10,12,11,11).s(14,16,9,9).done()});
+  r.objs[1]=sign(80,py(13),['* "If you can read this, you found the lagoon."','* "The way out is the mouth of the cave."'],);
+  r.objs[1].talk=()=>say(['* "If you can read this, you found the lagoon."','* "The way out is the mouth of the cave."'],()=>mcEnterRoom(2,6,{x:px(20)-2,y:py(6)}));
+  r.objs.push(gold(px(15),py(9),30,'30 G on a dry rock'),lantern(px(5),py(13)),lantern(px(22),py(13))); }
+// 2 CRAZY TRICKS (untouched) -> 8 PALMTREE VILLAGE - the festival was supposed to be here
+ROOM[2].e=8;
+{ const r=ROOM[8]; Object.assign(r,{w:2,e:FESTIVAL,x134:true,sky134:'festival',sideY:py(13),sideYE:py(13),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,13,14).s(17,17,12,12).s(18,22,11,12).done()});
+  const say2=(o,f)=>{ o.talk=()=>say(f()); };
+  say2(r.objs[2],()=>mcFlag('boss_todust')?['* CHIEF PALMA: The peak is quiet! You calmed TODUST! We will have the SUN FESTIVAL after all!']:['* CHIEF PALMA: Welcome to PALMTREE VILLAGE, round stranger. You came on a sad day.','* CHIEF PALMA: Today was the SUN FESTIVAL. Boats, lanterns, music, the biggest sandcastle contest on the beach...','* CHIEF PALMA: Then TODUST blew a DUST STORM down from his peak. Stalls flew away. Boats drifted off. Everyone ran.','* CHIEF PALMA: TODUST used to be a sandcastle. The best one on the beach. Kids built him. Now he says flat things never fall.','* CHIEF PALMA: Follow the coast east. Then climb the big cliff. His peak is at the very top.']);
+  say2(r.objs[3],()=>['* FISHER: The festival boats drifted out to the PIER. They only float when the tide is HIGH.','* FISHER: Ring the TIDE BELLS. DONG brings the sea in. DING sends it out.','* FISHER: Wet sand at low tide, boats at high tide. That is how we always got around.']);
+  say2(r.objs[4],()=>mcFlag('boss_todust')?['* KID: The storm stopped! I can see the whole sea from up here!']:['* KID: I climbed up on the festival stage to watch the storm.','* KID: Last night a tall shadow flew over the beach. Long black spikes. Rainbow sparks on its claws.','* KID: It went up to TODUST\'S PEAK. Grandma says its name is GALAMETY. She says hide if you see it.']);
+  r.objs.push(bunting(120,py(13),200),stall(260,py(13),true),stall(80,py(13),true),lantern(px(18),py(11)),lantern(px(22),py(11)),sand(320,py(13))); }
+// 9 BEACH HUT (side room) - new inside, same chests, no callbacks
+{ const r=ROOM[9]; Object.assign(r,{x134:true,pal134:PAL.hut,sky134:'hut',entry134:[60,py(13)],
+   map:Bm().s(0,24,0,0).s(0,0,0,14).s(24,24,0,14).s(0,24,13,14).s(8,9,11,11).s(15,16,11,11).done()});
+  r.objs[2]=chest(110,py(13),'pie',['* You found a BERRY PIE Grandma baked for the festival!']);
+  r.objs.push(lantern(px(4),py(13)),lantern(px(20),py(13))); }
+// 15 FESTIVAL PIER - high tide: the festival boats float and bridge the broken pier. Low tide: treasure on the sea floor.
+ROOM[FESTIVAL]={name:'FESTIVAL PIER',banner:true,side:true,w:8,e:SANDBAR,x134:true,pal134:PAL.pier,sky134:'festival',tide134:{lo:13,hi:11},sideY:py(9),sideYE:py(9),entry134:[px(1),py(9)],
+  map:Bm().s(0,24,14,14).s(0,9,13,13).s(16,24,13,13).s(0,6,9,9).s(0,1,10,13).s(7,7,11,12).s(8,8,12,12).s(9,11,11,11,'H').s(14,16,11,11,'H').s(16,24,12,12).s(17,17,11,11).s(18,24,9,12).done(),
+  enter:once('x134_pier',['* The FESTIVAL PIER. The middle of it got blown away by the storm.','* Little festival boats bob around below... or sit in the sand, if the tide is out.']),
+  objs:[bell(px(1),py(9)),sign(px(4),py(9),['* "FESTIVAL BOAT RACE - START HERE!"','* (The boats only float at HIGH tide. DONG!)']),
+   npc(px(5)+4,py(9),'#5ac8ff','#ffffff',()=>hiTide()?['* CAPTAIN COCO: The boats are floating! Hop from boat to boat to cross!']:['* CAPTAIN COCO: My boats are stuck in the wet sand. Poor things.','* CAPTAIN COCO: Ring the bell for HIGH tide and they will float again. Then you can hop across them!']),
+   Object.assign(chest(px(4),py(13),'pie',['* Under the pier, at low tide: a BERRY PIE in a festival basket!']),{hide:()=>hiTide()}),
+   bell(px(23),py(9)),bunting(px(3),py(9),90),bunting(px(21),py(9),90),
+   deco(px(3),py(13),(X,Y)=>{ for(const dx of [-24,0,24]){ R('#000',X+dx-2,Y-64,5,64); R('#6a4422',X+dx-1,Y-63,3,63); } })]};
+// 16 SANDBAR CROSSING - low tide only: walk the sandbars (jump the little channels)
+ROOM[SANDBAR]={name:'SANDBAR CROSSING',banner:true,side:true,w:FESTIVAL,e:10,x134:true,pal134:PAL.wet,tide134:{lo:13,hi:11},sideY:py(11),sideYE:py(10),entry134:[px(1),py(11)],
+  map:Bm().s(0,24,14,14).s(0,6,13,13).s(9,16,13,13).s(19,24,13,13).s(0,2,11,12).s(3,3,12,12).s(10,14,12,12).s(11,13,10,11).s(20,24,12,12).s(21,24,11,11).s(22,24,10,10).done(),
+  enter:once('x134_sandbar',['* SANDBAR CROSSING. When the tide is out, a path of wet sand pops up between the islands.']),
+  objs:[bell(px(1),py(11)),sign(px(2)+6,py(11),['* "SANDBARS! Only at LOW tide. (DING!)"','* "Jump the little channels. A splash just sends you back."']),
+   npc(px(12),py(10),'#ff9a3a','#60e060',()=>mcFlag('boss_todust')?['* MANGO MO: The storm is over! I can juggle again!']:['* MANGO MO: I was going to juggle at the festival! Then the storm blew me out here.','* MANGO MO: I have been stuck on this tiny island all day. The tide keeps going up and down. Up and down.','* MANGO MO: Good luck up the cliff, friend!'],true),
+   palm(px(12)+6,py(10),44),bell(px(23),py(10))]};
+// 10 SWITCH LAGOON - low tide to walk to the island, high tide to ride the rafts up to the far cliff
+{ const r=ROOM[10]; Object.assign(r,{w:SANDBAR,e:WRECK,x134:true,pal134:PAL.wet,tide134:{lo:13,hi:11},sideY:py(10),sideYE:py(5),entry134:[px(1),py(10)],tick:null,
+   map:Bm().s(0,24,13,14).s(0,2,10,12).s(3,3,11,12).s(4,4,12,12).s(11,12,11,12).s(14,16,11,11,'H').s(18,18,9,9).s(19,19,7,7).s(21,24,5,12).done(),
+   enter:once('x134_lagoon',['* SWITCH LAGOON. The far cliff is way up high.','* (Old island trick: switch the tide halfway!)'])});
+  r.objs=[bell(px(1),py(10)),sign(px(2)+6,py(10),['* "SWITCH LAGOON"','* "Walk to the island at LOW tide. Ring the island bell. Ride the rafts at HIGH tide."']),
+   bell(px(11)+8,py(11)),bell(px(23),py(5)),
+   npc(px(22),py(5),'#60c0a0','#3a8a70',['* OLD LUPE: Ah, you switched the tide in the middle. Clever.','* OLD LUPE: The cliff path goes on east, past the old shipwreck.']),
+   palm(px(11)+8,py(11)-2,30)]; }
+// 17 SHIPWRECK SHALLOWS - low tide: walk through the hole in the hull. The cabin is up on the deck.
+ROOM[WRECK]={name:'SHIPWRECK SHALLOWS',banner:true,side:true,w:10,e:11,x134:true,pal134:PAL.wreck,tide134:{lo:13,hi:11},sideY:py(11),sideYE:py(10),entry134:[px(1),py(11)],
+  map:Bm().s(0,24,13,14).s(0,2,11,12).s(3,3,12,12).s(5,5,10,10).s(7,16,8,10).s(16,16,3,10).s(20,24,12,12).s(21,24,11,11).s(22,24,10,10).done(),
+  enter:once('x134_wreck',['* An old ship lies on its side in the shallows. Its mast blocks the way over the top.','* There is a big hole in the bottom of the hull... under the water, right now?']),
+  objs:[bell(px(1),py(11)),sign(px(2)+6,py(11),['* "SHIPWRECK. At LOW tide you can walk through the hole in the hull."','* "The captain\'s cabin is up on the deck."']),
+   door(px(11),py(8),['* The captain\'s cabin door. It creaks open.'],CABIN,{x:40,y:py(13)}),
+   LNG_walk(px(9),py(8),'palmcrab',px(8),px(14),22),
+   bell(px(23),py(10)),mast(px(16),py(3))]};
+// 24 SHIPWRECK CABIN (side room)
+ROOM[CABIN]={name:'SHIPWRECK CABIN',banner:true,side:true,w:null,e:null,x134:true,pal134:PAL.hut,sky134:'hut',sideY:py(13),entry134:[40,py(13)],
+  map:Bm().s(0,24,0,0).s(0,0,0,14).s(24,24,0,14).s(0,24,13,14).s(4,7,11,11).s(16,19,11,11).done(),
+  objs:[sign(px(1)+4,py(13),['* The cabin door. Back out to the deck.']),
+   {k:'npc',x:px(12),y:py(13),solid:0,trad:28,draw:(o,X,Y)=>parrotDraw(X,Y),talk:()=>say(mcFlag('boss_todust')?['* PARROT: SQUAWK! STORM GONE! STORM GONE!']:['* PARROT: SQUAWK! FESTIVAL! FESTIVAL!','* PARROT: SPIKY SHADOW! RAINBOW CLAWS! WENT UP THE CLIFF! SQUAWK!','* PARROT: GA-LA-ME-TY! GA-LA-ME-TY! ...SCARY. SQUAWK.'])},
+   chest(px(5)+8,py(11),'tea',['* You found the captain\'s LEAF TEA. Still warm, somehow.']),gold(px(17)+8,py(11),40,'40 G in an old sea chest'),lantern(px(9),py(13)),lantern(px(15),py(13))]};
+// cabin door sign goes back to the deck
+ROOM[CABIN].objs[0].talk=()=>say(['* The cabin door. Back out to the deck.'],()=>mcEnterRoom(2,WRECK,{x:px(11),y:py(8)}));
+// 11 TOGGLE RUINS - new map, same red/blue bonk blocks
+{ const r=ROOM[11]; Object.assign(r,{w:WRECK,e:12,x134:true,pal134:PAL.ruin,sideY:py(13),sideYE:py(13),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,13,14).s(4,10,13,13,'^').s(14,20,13,13,'^').s(2,2,10,10).s(12,12,10,10).s(22,22,10,10).s(5,9,11,11,'R').s(15,19,11,11,'U').s(0,1,2,2).s(7,9,2,2).s(15,17,2,2).s(23,24,2,2).s(0,0,3,3).s(8,8,3,3).s(16,16,3,3).s(24,24,3,3).done()});
+  r.objs[0]=sign(20,py(13),['* "TOGGLE RUINS. RED AND BLUE. ONLY ONE IS REAL AT A TIME."','* (Jump and bonk a switch block from below to swap which colour you can stand on.)']);
+  r.objs.push(chest(px(12),py(10),'tea',['* You found a LEAF TEA on top of the old switch block.'])); }
+// 12 COCONUT CAVES - dark: the spring takes you to the high shelf
+{ const r=ROOM[12]; Object.assign(r,{w:11,e:STORM,x134:true,pal134:PAL.cave,sideY:py(13),sideYE:py(6),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,0,1).s(0,2,2,2).s(4,5,2,2).s(10,11,2,2).s(17,18,2,2).s(22,24,2,2).s(12,24,6,6).s(24,24,7,12).s(4,5,11,11,'F').s(0,24,13,14).s(3,6,13,13,'^').s(9,9,13,13,'J').done()});
+  r.objs=[lantern(px(1),py(13)),lantern(px(8),py(13)),lantern(px(14),py(6)),lantern(px(22),py(6)),lantern(px(20),py(13)),
+   sign(px(1)+6,py(13),['* "COCONUT CAVES. Crumbly planks over the urchins. Don\'t stop!"','* "The red SPRING bounces you up to the high shelf."']),
+   LNG_walk(px(16),py(13),'pineappleimp',px(13),px(21),22),
+   chest(px(22),py(13),'dew',['* You found a DEW DROP under the shelf.']),
+   LNG_walk(px(18),py(6),'palmcrab',px(14),px(21),24)]; }
+// 18 DUST STORM BEACH - TODUST's storm: gusts push you back. Hide behind the dunes.
+ROOM[STORM]={name:'DUST STORM BEACH',banner:true,side:true,w:12,e:13,x134:true,pal134:PAL.storm,sky134:'storm',wind134:-1,sideY:py(13),sideYE:py(13),entry134:[px(1),py(13)],
+  map:Bm().s(0,24,13,14).s(4,7,12,12).s(6,7,11,11).s(13,13,12,12).s(16,19,12,12).s(17,18,11,11).done(),
+  enter:once('x134_storm',['* WHOOOOSH! Sand everywhere! This is TODUST\'S DUST STORM.','* (When it says GUST, the wind pushes you back. Hide behind a dune and wait!)']),
+  objs:[sign(px(1)+6,py(13),['* "FESTIVAL GROUNDS"','* (The rest of the sign blew away.)']),
+   stall(px(10),py(13),true),stall(px(22),py(13),true),
+   npc(px(8)+4,py(13),'#e8a040','#ffffff',()=>mcFlag('boss_todust')?['* STALL KEEPER: The wind stopped! Time to fix my stall!']:['* STALL KEEPER: I hide behind this dune every time the wind howls.','* STALL KEEPER: TODUST blows this storm down from his peak. He wants the whole island flat and still.','* STALL KEEPER: Wait for the gust to stop, then run to the next dune!']),
+   LNG_walk(px(14)+8,py(13),'pineappleimp',px(14),px(15),14),
+   gold(px(17)+8,py(11),35,'35 G blown into the dune'),sand(px(3),py(13)),sand(px(21),py(13))]};
+// 13 TIDE GATE (KING SNAPPER, untouched objects) - new map
+{ const r=ROOM[13]; Object.assign(r,{w:STORM,e:14,x134:true,pal134:PAL.wet,sky134:'storm',sideY:py(13),sideYE:py(13),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,13,14).s(5,7,11,11).s(9,11,11,11).s(24,24,0,12,'G').done()}); }
+// 14 SUN SHRINE (carvings untouched) - new map
+{ const r=ROOM[14]; Object.assign(r,{w:13,e:3,x134:true,pal134:PAL.shrine,sky134:'shrine',sideY:py(13),sideYE:py(13),entry134:[px(1),py(13)],
+   map:Bm().s(0,24,13,14).s(10,14,12,12).s(11,13,11,11).s(22,22,11,12).s(2,2,12,12).done()}); }
+// 3 SPRING CLIFF (untouched) now leads to the CLIFF CLIMB
+ROOM[3].e=FOOT;
+// =============================== THE CLIFF CLIMB (rooms go UP) ===============================
+// 19 CLIFF FOOT - high tide floats the rafts up to the first ledges
+ROOM[FOOT]={name:'CLIFF FOOT',banner:true,side:true,w:3,e:null,n:GULL,x134:true,pal134:PAL.cliff,sky134:'cliff',tide134:{lo:13,hi:8},sideY:py(7),entry134:[px(1),py(7)],landS134:[px(21)+8,py(2)],
+  map:Bm().s(0,3,7,14).s(4,22,13,14).s(5,6,11,11).s(4,4,9,9).s(6,8,8,8,'H').s(11,13,8,8,'H').s(15,16,6,6).s(18,19,4,4).s(21,22,2,2).s(23,24,0,14).done(),
+  enter:once('x134_foot',['* The CLIFF. TODUST\'S PEAK is somewhere up there, above the clouds.','* Down here the sea slaps the rocks. Some old rafts are tied to the cliff with long ropes.']),
+  objs:[bell(px(1),py(7)),sign(px(2)+6,py(7),['* "THE CLIFF CLIMB"','* "At HIGH tide the rafts float right up to the first ledges. (DONG!)"','* "If you fall from the ledges above, you land back down here."']),
+   bell(px(18)+8,py(4)),
+   deco(px(7),py(8),(X,Y)=>{ g.fillStyle='rgba(120,90,50,0.8)'; g.fillRect(X-50,Y-60,1,hiTide()?60:140); g.fillRect(X+40,Y-60,1,hiTide()?60:140); })]};
+// 20 GULL LEDGES
+ROOM[GULL]={name:'GULL LEDGES',banner:true,side:true,w:null,e:null,s:FOOT,n:WINDY,x134:true,pal134:PAL.cliff,sky134:'cliff',entry134:[px(4),py(13)],landN134:[px(4),py(13)],landS134:[px(10)+8,py(3)],
+  map:Bm().s(2,8,13,14).s(10,13,11,11).s(15,18,9,9).s(19,22,7,7).s(14,17,5,5,'F').s(9,12,3,3).done(),
+  objs:[sign(px(3)+4,py(13),['* "GULL LEDGES. Up, up, up!"','* "The middle ledge is crumbly. Keep moving!"']),
+   {k:'npc',x:px(21),y:py(7),solid:0,trad:28,draw:(o,X,Y)=>gullDraw(X,Y),talk:()=>say(mcFlag('boss_todust')?['* GULL: SKREE! The sky is clear! SKREE!']:['* GULL: SKREE! Little round thing climbing! SKREE!','* GULL: The wind gets strong up the next wall. Stay close to the rock!'])},
+   {k:'npc',x:px(11),y:py(11),solid:0,trad:24,draw:(o,X,Y)=>gullDraw(X,Y),talk:()=>say(['* GULL: SKREE? ...skree.'])}]};
+// 21 WINDY WALL - the spring and the wind push you up and against the cliff
+ROOM[WINDY]={name:'WINDY WALL',banner:true,side:true,w:null,e:null,s:GULL,n:CHIMNEY,x134:true,pal134:PAL.cliff,sky134:'storm',wind134:-1,windTop134:150,entry134:[px(19),py(13)],landN134:[px(19),py(13)],landS134:[px(2),py(2)],
+  map:Bm().s(0,0,0,14).s(15,22,13,14).s(16,16,13,13,'J').s(10,13,6,6).s(9,9,5,6).s(1,7,4,4).s(1,3,2,2).done(),
+  enter:once('x134_windy',['* WHOOSH! The wind blows hard against the cliff wall up here.','* (Up high, the gusts push you LEFT, toward the rock. That is fine. Lean on the wall!)']),
+  objs:[sign(px(20),py(13),['* "WINDY WALL. Bounce on the SPRING."','* "Up high the wind pushes you toward the cliff. The cliff will catch you."']),
+   chest(px(4),py(4),'dew',['* A DEW DROP tucked in a windy crack.'])]};
+// 22 SPRING CHIMNEY - a narrow chimney in the rock with a big spring
+ROOM[CHIMNEY]={name:'SPRING CHIMNEY',banner:true,side:true,w:null,e:null,s:WINDY,n:CAMP,x134:true,pal134:PAL.cliff,sky134:'cliff',entry134:[px(8),py(13)],landN134:[px(8),py(13)],landS134:[px(15),py(2)],
+  map:Bm().s(0,6,0,14).s(18,24,0,14).s(7,15,13,14).s(11,11,13,13,'J').s(7,8,6,6).s(16,17,6,6).s(10,12,4,4,'F').s(14,17,2,2).done(),
+  objs:[sign(px(8)+4,py(13),['* "SPRING CHIMNEY. Bounce, then drift to a side ledge."','* "The crumbly plank falls after a moment. Be quick!"','* "Fall down the hole on the right to go back down."']),
+   lantern(px(7),py(6)),lantern(px(17),py(6))]};
+// 23 CLIFF TOP CAMP - the last stop before TODUST'S PEAK
+ROOM[CAMP]={name:'CLIFF TOP CAMP',banner:true,side:true,w:null,e:4,s:CHIMNEY,x134:true,pal134:PAL.cliff,sky134:'high',sideYE:py(9),entry134:[px(7),py(9)],landN134:[px(8),py(9)],
+  map:Bm().s(0,10,9,14).s(14,24,9,14).done(),
+  enter:once('x134_camp',['* The top of the cliff! The wind is quiet up here.','* To the east, the sand of TODUST\'S PEAK glows in the sun.']),
+  objs:[D98.save(px(3),py(9),['* A star glows by the campfire.','* You climbed the whole cliff. That fills you with determination.']),
+   tent(px(5),py(9)),fire(px(16),py(9)),
+   npc(px(18),py(9),'#ff8ae0','#ffd23a',()=>mcFlag('boss_todust')?['* SUNNY: You did it! The festival can start again! Come back and dance!']:['* SUNNY: I climbed up to see the festival fireworks from the top. Then the storm came and I got stuck.','* SUNNY: TODUST is just east. He is SO big. And a scary spiky shadow went that way too...','* SUNNY: Grandma Shell says TODUST is not mean. He is lonely. Kids built him and then forgot him.']),
+   sign(px(22),py(9),['* "TODUST\'S PEAK -->"','* (Someone drew a little sad sandcastle next to the arrow.)'])]};
+ROOM[4].w=CAMP;
+// rooms that go UP: land on the right platform when you climb in or fall in
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const out=_e.apply(this,arguments);
+    try{ if(ch===2&&MCS&&MCS.ch===2&&MCS.room===room){ const r=mcRoom(); if(r&&r.x134){ let moved=false;
+      if(from==='n'&&r.landN134){ P.x=r.landN134[0]; P.y=r.landN134[1]; moved=true; } else if(from==='s'&&r.landS134){ P.x=r.landS134[0]; P.y=r.landS134[1]; moved=true; }
+      if(moved){ P.vy=0; MCS.ex=P.x; MCS.ey=P.y; MCS.cp={ch:2,room,x:P.x,y:P.y}; mcSave(); }
+      SAFE.room=room; SAFE.x=P.x; SAFE.y=P.y; } } }catch(e){}
+    return out; }; }
+// ---------- old saves ----------
+const REWORK=[5,6,7,8,9,10,11,12,13,14,FESTIVAL,SANDBAR,WRECK,STORM,FOOT,GULL,WINDY,CHIMNEY,CAMP,CABIN];
+const KEEPGONE=[7,8,9,13,14]; const FRESH=new Set();
+for(const i of REWORK){ const r=ROOM[i]; r.v134=true; r.side=true; r.banner=true; }
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===2){ const room=MC_CH[2].rooms[r];
+      if(room&&room.v134&&!st.v134){ st.v134=1; FRESH.add(r); st.blocks=[]; delete st.seq; delete st.pathDone; delete st.lev; delete st.rb;
+        if(r!==13){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=true; } } } return st; }; }
+function unsafe(r){ if(P.y>226||P.y<4||P.x<0||P.x>400) return true; if(mcSideSolid(P.x,P.y-8)||mcSideSolid(P.x,P.y-2)) return true; if(wetAt(P.x,P.y,r)) return true;
+  for(let y=P.y;y<P.y+48;y+=4) if(mcSideSolid(P.x-5,y+1)||mcSideSolid(P.x+4,y+1)) return false; return true; }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===2){ const r=mcRoom(); mcRS();
+      if(r&&r.x134&&r.entry134&&(FRESH.has(MCS.room)||unsafe(r))){ P.x=r.entry134[0]; P.y=r.entry134[1]; P.vy=0; MCS.ex=P.x; MCS.ey=P.y; MCS.cp={ch:2,room:MCS.room,x:P.x,y:P.y}; }
+      SAFE.room=MCS.room; SAFE.x=P.x; SAFE.y=P.y; } }catch(e){} return r0; }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+// FILE 2 ready save (?loadsave=ch6) is written before this module loads: give it the 10 new rooms as finished too.
+try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.getItem(k); if(!raw) continue; const S=JSON.parse(raw); if(!S||!S.flags||!S.flags.ready_ch6||!S.rs) continue; let ch=false;
+  for(let i=15;i<ROOM.length;i++) if(!S.rs['2_'+i]){ S.rs['2_'+i]={solved:true,blocks:[],gone:{},away:{},v134:1}; ch=true; }
+  if(ch) localStorage.setItem(k,JSON.stringify(S)); } }catch(e){}
+window.__T134={rooms:ROOM.map(r=>r.name),FESTIVAL,SANDBAR,WRECK,STORM,FOOT,GULL,WINDY,CHIMNEY,CAMP,CABIN,hiTide,wetAt,surfRow,SAFE};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='7ce22c6175dfe7f2';
+const GAME_BUILD='26928cc6512d6c51';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
