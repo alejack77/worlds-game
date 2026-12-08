@@ -32783,12 +32783,299 @@ try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.get
 window.__U136={rooms:ROOM.map(r=>r.name),BRIDGE,cellDrawn,drawStep,nextUnit,still:()=>still,STILL,STEP};
 })();
 
+// ======================= v137: CHAPTER 1 CLAY WORLD - PHASE 2 STORY: "THE HOT MOUNTAIN" (51 rooms) =======================
+// Alejandro (8 Dec): chapters still feel like the same story with a different boss, and too short; Deltarune-long, own story.
+// + mini-bosses must not sit next to the final boss: spread them out, long stretch between the last mini-boss and the final boss.
+// Act 1 (rooms 0-24, from v125/v126): the SQUISHED TOWN. Claytron squished the townsfolk; free the four friends, open the Squish Gate.
+// Act 2 (new 25-36 + 49): EAST OVER THE SLIP RIVER. The Mudlarks' stilt village, the ferry, the MOLD WORKS. Twist on the ferry:
+//   Claytron is not stealing people. The pink shard fell into the GREAT KILN on top of KILN MOUNTAIN and made it burn far too hot;
+//   anything near it gets baked rock-hard. Claytron squishes folks into the BIG BLOB to keep them SOFT, so they cannot crack. He's scared.
+//   The act ends at the KILN KEEPER (room 13, mini-boss), who keeps the kiln burning no matter what.
+// Act 3 (new 37-48 + 50): UP KILN MOUNTAIN. Ash Trail, Foothill Camp (Old Kaolin), Glaze Falls, Chimney Caves, Switchback Cliffs,
+//   THE COOLING TOWER (fill the three hot vents to cool the mountain), Baked Rocks (folk thaw out), Summit Path, Kiln Rim,
+//   the Great Kiln Door -> CLAY SHRINE (the Big Blob) -> CLAYTRON'S PIT. 12 rooms of story + puzzles between the Keeper and Claytron.
+// Side quests: MUDLARK MAIL (3 letters), MAMA QUACK'S 5 DUCKLINGS, the LITTLE BAKER'S CUP MOLD (changes the ending lines).
+// Kept untouched: Claytron + Kiln Keeper fights, their spare logic, music, models; both hidden Glubbbs; room numbers 0-24.
+// Say "dough", never the brand name. Gore-free: "baked hard" folk just thaw out and talk again.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[1]||!MC_CH[1].c125||MC_CH[1].c137) return;
+const C=MC_CH[1]; if(C.rooms.length!==25) return; C.c137=true;
+const ROOM=C.rooms;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const pal=o=>Object.assign({},BASE,o);
+const PAL={
+  bank:pal({floor:'#b89a6a',floor2:'#c0a272',speck:'#8a7a4a',wall:'#6a5a30',wallHi:'#9a8a50',wall2:'#4a3a1a',water:'#6a8ab0',waterHi:'#a8c8e8'}),
+  stilt:pal({floor:'#a88a5a',floor2:'#b09262',speck:'#7a6a3a',wall:'#5a4a28',wallHi:'#8a7a48',wall2:'#3a2a12',water:'#6a8ab0',waterHi:'#a8c8e8'}),
+  river:pal({floor:'#b49468',floor2:'#bc9c70',speck:'#8a6a48',wall:'#6a4a30',wallHi:'#9a7048',wall2:'#4a2a18'}),
+  sand:pal({floor:'#e0c890',floor2:'#e8d098',speck:'#c0a870',wall:'#a08850',wallHi:'#c8b070',wall2:'#706030',water:'#6a8ab0',waterHi:'#a8c8e8'}),
+  ferry:pal({floor:'#a89070',floor2:'#b09878',wall:'#5a4a38',wallHi:'#8a7a60',wall2:'#3a2a1a',water:'#5a7aa8',waterHi:'#9ab8e0'}),
+  works:pal({floor:'#a0948a',floor2:'#a89c92',speck:'#7a6e64',wall:'#5a4e48',wallHi:'#8a7e74',wall2:'#3a302a'}),
+  press:pal({floor:'#988a80',floor2:'#a09288',speck:'#6a5e54',wall:'#4a3e38',wallHi:'#7a6e64',wall2:'#2a201a'}),
+  store:pal({floor:'#c0a888',floor2:'#c8b090',wall:'#7a6048',wallHi:'#a88a68',wall2:'#4a3820'}),
+  scrap:pal({floor:'#8a7a6a',floor2:'#928272',speck:'#5a4a3a',wall:'#4a3a2a',wallHi:'#6a5a48',wall2:'#2a2018'}),
+  yard:pal({floor:'#a8b0b8',floor2:'#b0b8c0',speck:'#7a8a98',wall:'#5a6470',wallHi:'#8a96a4',wall2:'#3a424c'}),
+  ash:pal({floor:'#8a8480',floor2:'#928c88',speck:'#5a5450',wall:'#4a4440',wallHi:'#6a6460',wall2:'#2a2420'}),
+  camp:pal({floor:'#9a8068',floor2:'#a28870',speck:'#e0a040',wall:'#5a4030',wallHi:'#8a6048',wall2:'#3a2818'}),
+  falls:pal({floor:'#c09070',floor2:'#c89878',speck:'#e878b0',wall:'#7a4a38',wallHi:'#a86a50',wall2:'#4a2818'}),
+  chimney:pal({floor:'#6a5048',floor2:'#705650',speck:'#ff9a3a',wall:'#3a2620',wallHi:'#5a3a30',wall2:'#1a0e0a'}),
+  cliffs:pal({floor:'#b07a58',floor2:'#b88260',speck:'#8a5a3a',wall:'#6a3a20',wallHi:'#9a5a38',wall2:'#401c0c'}),
+  tower:pal({floor:'#c8b0a0',floor2:'#d0b8a8',speck:'#9ad0f0',wall:'#7a6a70',wallHi:'#a898a0',wall2:'#4a3a40'}),
+  baked:pal({floor:'#c07858',floor2:'#c88060',speck:'#e0a080',wall:'#7a3a22',wallHi:'#a85a3a',wall2:'#4a1a0a'}),
+  summit:pal({floor:'#d0a080',floor2:'#d8a888',speck:'#ffd080',wall:'#8a5030',wallHi:'#b87048',wall2:'#502810'}),
+  rim:pal({floor:'#b8684a',floor2:'#c07050',speck:'#ff9a3a',wall:'#6a2a14',wallHi:'#9a4a28',wall2:'#3a1206'}),
+  door:pal({floor:'#d09070',floor2:'#d89878',speck:'#ff78c8',wall:'#7a3a20',wallHi:'#b05a30',wall2:'#4a1a08'}),
+};
+function M(o){ o=o||{}; const rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c='#';
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c='.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*7+y*3)%23===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+const px=x=>x*16+8, py=y=>y*16+12;
+const ent={w:[20,124],e:[380,124],n:[200,28],s:[200,212]};
+// ---------- helpers ----------
+const say2=l=>say(typeof l==='function'?l():l.slice());
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say2(lines)});
+const save=(x,y,lines)=>D98.save(x,y,lines);
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it right away.','* (HP fully restored!)']); mcSave(); }});
+const chest=(x,y,item,lines)=>(typeof LNG_chest==='function')?LNG_chest(x,y,item,lines):heal(x,y,'a snack');
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||26,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||3),mc:true},o)});
+function folk(X,Y,col,hi,hat){ const b=Math.round(Math.sin(T*2.4+X)*1), q=(x,y,w,h,c)=>R(c,X+x,Y+y+b,w,h);
+  q(-7,-18,14,18,'#1a0e08'); q(-6,-17,12,16,col); q(-5,-16,4,3,hi); q(-4,-11,2,2,'#1a0e08'); q(2,-11,2,2,'#1a0e08'); q(-2,-7,4,1,'#1a0e08'); q(-6,-1,4,2,'#1a0e08'); q(2,-1,4,2,'#1a0e08');
+  if(hat==='sailor'){ q(-6,-22,12,5,'#1a0e08'); q(-5,-21,10,3,'#f4f4f4'); q(-5,-19,10,1,'#4a8ae8'); }
+  if(hat==='post'){ q(-7,-21,14,4,'#1a0e08'); q(-6,-20,12,2,'#e85a5a'); q(-8,-18,16,1,'#1a0e08'); q(4,-8,5,6,'#1a0e08'); q(5,-7,3,4,'#f4f0d8'); }
+  if(hat==='beard'){ q(-6,-7,12,7,'#f4f4f4'); q(-4,-11,2,2,'#1a0e08'); q(2,-11,2,2,'#1a0e08'); }
+  if(hat==='scarf'){ q(-7,-6,14,3,'#e85a5a'); q(3,-4,3,5,'#e85a5a'); }
+  if(hat==='goggles'){ q(-6,-13,12,4,'#1a0e08'); q(-5,-12,4,2,'#9ad0f0'); q(1,-12,4,2,'#9ad0f0'); }
+  if(hat==='bun'){ q(-3,-23,6,5,'#1a0e08'); q(-2,-22,4,4,hi); }
+  if(hat==='reed'){ q(-1,-25,2,8,'#5a7a30'); q(-2,-27,4,3,'#8a5a30'); }
+  if(hat==='chef'){ q(-6,-25,12,8,'#1a0e08'); q(-5,-24,10,6,'#ffffff'); }
+  if(hat==='baked'){ q(-6,-17,12,16,'#9a5a3a'); q(-5,-16,10,2,'#c07858'); q(-3,-14,1,6,'#6a3a22'); q(2,-10,1,7,'#6a3a22'); } }
+const who=(x,y,col,hi,hat,lines,o)=>Object.assign({k:'npc',x,y,solid:10,trad:30,draw:(q,X,Y)=>folk(X,Y,col,hi,typeof hat==='function'?hat():hat),talk:()=>say2(lines)},o||{});
+const deco=(x,y,fn,extra)=>Object.assign({k:'deco',x,y,draw:(o,X,Y)=>fn(X,Y)},extra||{});
+function moundsFromMap(r,st){ st.blocks=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='B') st.blocks.push([x,y]); })); }
+function resetSign(x,y){ return {k:'sign',x,y,trad:24,draw:(o,X,Y)=>{ R('#000',X-8,Y-16,16,12); R('#f0c060',X-7,Y-15,14,10); R('#c08040',X-5,Y-12,10,2); R('#c08040',X-5,Y-8,7,2); R('#000',X-1,Y-5,3,6); R('#ff78c8',X-2,Y-22+Math.round(Math.sin(T*4)),4,4); },
+  talk:()=>{ const r=mcRoom(), st=mcRS(); if(st.solved&&r.map.some(l=>l.includes('G'))){ say(['* "RE-SQUISH SIGN." Everything here is already done.']); return; }
+    moundsFromMap(r,st); st.fill={}; st.ramp={}; MC_RC=null; mcSave(); say(['* "RE-SQUISH SIGN." You tap it. POOF! All the mounds pop back where they started.']); }}; }
+const F=f=>mcFlag(f);
+// ---------- side quest 1: MAMA QUACK'S DUCKLINGS ----------
+const DUCKS=['c137_d1','c137_d2','c137_d3','c137_d4','c137_d5'];
+const ducks=()=>DUCKS.filter(F).length;
+const duckling=(i,x,y)=>({k:'item',x,y,duck137:DUCKS[i],show:()=>!F(DUCKS[i]),draw:(o,X,Y)=>{ const b=Math.round(Math.sin(T*5+i)*1.5); R('#1a0e08',X-6,Y-11+b,12,10); R('#f0d040',X-5,Y-10+b,10,8); R('#1a0e08',X+1,Y-14+b,6,6); R('#f0d040',X+2,Y-13+b,4,4); R('#ff9a3a',X+6,Y-12+b,3,2); R('#1a0e08',X+3,Y-12+b,1,1); },
+  touch:()=>{ if(F(DUCKS[i])) return; mcSet(DUCKS[i]); try{ fanfareSmall(); }catch(e){} const n=ducks(); say(['* A little clay DUCKLING! It goes "squeak?"','* It hops into your pocket. ('+n+'/5 ducklings)',n>=5?'* That\'s all of them! Take them back to MAMA QUACK at the Mudlark Landing.':'* (MAMA QUACK at the Mudlark Landing is missing five of them.)']); mcSave(); }});
+// ---------- side quest 2: MUDLARK MAIL ----------
+const MAIL=[['c137_m1','GRANNY SILT'],['c137_m2','FOREMAN FUDGE'],['c137_m3','OLD KAOLIN']];
+const mailDone=()=>MAIL.filter(m=>F(m[0])).length;
+function deliver(i,thanks,other){ return ()=>{ if(F('c137_mail')&&!F(MAIL[i][0])){ mcSet(MAIL[i][0]); try{ fanfareSmall(); }catch(e){} mcSave();
+      return ['* You hand over a letter from POSTIE PLOP.'].concat(thanks,['* (Letters delivered: '+mailDone()+'/3)']); } return other(); }; }
+// ---------- cutscene art ----------
+const sky=(a,b)=>{ const gr=g.createLinearGradient(0,0,0,VH); gr.addColorStop(0,a); gr.addColorStop(1,b); g.fillStyle=gr; g.fillRect(0,0,VW,VH); };
+const mountain=(hot)=>{ g.fillStyle='#5a3220'; g.beginPath(); g.moveTo(40,190); g.lineTo(200,40); g.lineTo(360,190); g.fill(); g.fillStyle='#7a4a2a'; g.beginPath(); g.moveTo(120,190); g.lineTo(200,70); g.lineTo(280,190); g.fill();
+  R('#2a1408',180,36,40,14); R(hot?'#ff5a3a':'#9ad0f0',184,38,32,8); if(hot) for(let i=0;i<6;i++) R('rgba(255,'+(120+i*20)+',80,.5)',190+((i*7+T*30)%24),30-((T*40+i*9)%30),3,3); R('#ff78c8',198,40,4,4); };
+const river=()=>{ R('#5a7aa8',0,150,VW,90); for(let i=0;i<12;i++) R('#9ab8e0',(i*53+T*40)%VW,160+(i*13)%60,20,2); };
+const blobs=(n)=>{ const cs=['#e85a5a','#58c050','#f0d040','#4a8ae8','#e878b0']; for(let i=0;i<n;i++){ const x=110+i*45, y=150+Math.sin(T*3+i)*3; R('#1a0e08',x-12,y-26,24,26); R(cs[i%5],x-11,y-25,22,24); R('#1a0e08',x-5,y-18,3,3); R('#1a0e08',x+3,y-18,3,3); } };
+const CUT={
+  gate:()=>mcCut([{draw:()=>{ sky('#e0a070','#8a5a30'); blobs(4); txt('THE SQUISH GATE',200,30,'#fff0c0',14,'center'); },lines:['* Pip, Glob, Dot and Claydia catch up with you on the DOH BRIDGE.','* POTTER PIP: Wait! Before you go - Claytron did NOT go to his pit.','* DIGGER DOT: He went EAST. Over the slip river. Up toward KILN MOUNTAIN.']},
+      {draw:()=>{ sky('#c08050','#5a3a22'); mountain(true); txt('KILN MOUNTAIN',200,200,'#ffd0a0',12,'center'); },lines:['* CURATOR CLAYDIA: The GREAT KILN is up there. It used to bake every cup in town, nice and gentle.','* GARDENER GLOB: Lately it glows PINK at night. And it\'s HOT. Too hot.','* POTTER PIP: Go. We\'ll keep the town soft. Find out what is going on up there!']}],()=>{ mcSet('c137_gate'); mcSave(); }),
+  ferry:()=>mcCut([{draw:()=>{ sky('#a8c8e8','#e0c890'); river(); const x=60+((T*20)%260); R('#1a0e08',x-30,150,60,14); R('#8a5a30',x-28,151,56,11); folk(x-10,150,'#6a8ab0','#a8c8e8','sailor'); R('#1a0e08',x+8,132,2,20); },lines:['* FERRYMAN FERN pushes off. The slip river goes "glorp" under the boat.','* FERN: You want to know about Claytron? Everyone on the river knows.','* FERN: He was the LITTLE BAKER. Small as you. He rode my ferry every morning with a basket of cups.']},
+      {draw:()=>{ sky('#3a2030','#8a4a3a'); mountain(true); },lines:['* FERN: Then a pink shard fell out of the sky, right into the GREAT KILN.','* FERN: The kiln went pink and HOT. Anything near it bakes rock-hard. Stiff. Can\'t wave, can\'t hug.','* FERN: Little Baker climbed in to pull the shard out. It made him HUGE. CLAYTRON.']},
+      {draw:()=>{ sky('#5a3a22','#2a1810'); blobs(5); txt('???',200,40,'#ffc0e0',14,'center'); },lines:['* FERN: Here\'s the part nobody in your town knows.','* FERN: He isn\'t STEALING folks. He squishes them into the BIG BLOB to keep them SOFT. Soft clay doesn\'t crack in the heat.','* FERN: He\'s scared. And very, very bad at explaining. Cool that kiln down, and maybe he can stop.']}],()=>{ mcSet('c137_ferry'); mcSave(); }),
+  cool:()=>mcCut([{draw:()=>{ sky('#9ad0f0','#c8b0a0'); mountain(false); txt('THE MOUNTAIN COOLS',200,200,'#ffffff',12,'center'); },lines:['* The last vent goes "pfffff..." and stops.','* A cool wind rolls down KILN MOUNTAIN. Somewhere far below, the whole town sighs.','* The GREAT KILN at the top stops glowing so pink. The tower door unlocks.']}],()=>{ mcSet('c137_cool'); mcSave(); }),
+  door:()=>mcCut([{draw:()=>{ sky('#ffd0a0','#d09070'); R('#2a1408',120,40,160,170); R('#b05a30',126,46,148,164); R('#ff78c8',196,110,8,8); for(let i=0;i<5;i++) R('#7a3a20',132,60+i*30,136,3); },lines:['* THE GREAT KILN DOOR. It is warm, not hot. The vents are working.','* Behind it, very softly, you hear lots of tiny voices: "is it over?" "my elbow is still squished"','* ...and one big, scared voice: "NOT SAFE YET. NOT SAFE YET."']}],()=>{ mcSet('c137_door'); mcSave(); }),
+};
+// ---------- the new rooms ----------
+const NEW={};
+function room(i,o){ ROOM[i]=Object.assign({banner:true,v137:true,pal125:o.pal125||PAL.bank},o); NEW[i]=true; return ROOM[i]; }
+// Act 2 ---------------------------------------------------------------------
+room(25,{name:'RIVERBANK ROAD',enc:true,w:3,e:26,pal125:PAL.bank,entry137:ent.w,
+  map:M({w:1,e:1}).rect(1,11,23,13,'~').pts([[4,3],[5,3],[10,2],[15,4],[20,2],[21,2],[8,9],[17,9],[2,10],[22,10]],'T').done(),
+  enter:D98.once('c137_bank',()=>say(['* East of the bridge, the ground gets wet and sandy.','* A wide river of SLIP (very runny clay) goes "glorp" along the road.'])),
+  objs:[sign(px(2),py(5),['* "MUDLARK LANDING - EAST. MIND THE SLIP."']),
+   who(px(13),py(5),'#7a9a5a','#a8c880','reed',['* REEDY: Hi! I\'m a MUDLARK. We live on stilts over the slip river.','* REEDY: Is it true you un-squished the town? The whole river is talking about it.','* REEDY: Go see the Landing. Postie Plop has had nobody to give letters to for WEEKS.']),
+   walker(px(12),py(8),120,300,'dohworm',24)]});
+room(26,{name:'MUDLARK LANDING',w:25,e:29,n:27,s:28,pal125:PAL.stilt,entry137:ent.w,
+  map:M({w:1,e:1,n:1,s:1}).rect(3,2,5,3,'T').rect(19,2,21,3,'T').rect(3,11,5,12,'T').rect(19,11,21,12,'T').rect(9,9,10,10,'~').rect(15,4,16,5,'~').done(),
+  enter:D98.once('c137_land',()=>say(['* Little round huts on tall clay stilts. Rope bridges. Laundry made of clay.','* This is MUDLARK LANDING. Everyone here looks at you like you are a parade.'])),
+  objs:[save(px(12),py(7),['* A save star on a stilt. It wobbles but it works.']),
+   who(px(7),py(4),'#e85a5a','#ffa0a0','post',()=>{ if(!F('c137_mail')){ mcSet('c137_mail'); mcSave(); return ['* POSTIE PLOP: A traveller! Finally! Could you carry some letters for me?','* POSTIE PLOP: One for GRANNY SILT (south of here), one for FOREMAN FUDGE (the MOLD WORKS) and one for OLD KAOLIN, way up the mountain.','* (You got 3 LETTERS.)']; }
+      if(mailDone()>=3&&!F('c137_mailpaid')){ mcSet('c137_mailpaid'); P.gold+=60; try{ fanfareSmall(); }catch(e){} mcSave(); return ['* POSTIE PLOP: All three delivered?! Even up the MOUNTAIN?','* POSTIE PLOP: You are an honorary MUDLARK. Here, your first wages.','* (You got 60 G and the title "Honorary Mudlark".)']; }
+      if(F('c137_mailpaid')) return ['* POSTIE PLOP: Honorary Mudlark! Mind the slip!'];
+      return ['* POSTIE PLOP: Letters delivered so far: '+mailDone()+'/3. Granny Silt, Foreman Fudge, Old Kaolin.']; }),
+   who(px(17),py(9),'#f0d040','#fff0a0','bun',()=>{ const n=ducks(); if(n>=5&&!F('c137_duckpaid')){ mcSet('c137_duckpaid'); P.gold+=50; P.hp=P.max; try{ fanfareSmall(); }catch(e){} mcSave(); return ['* You let the five ducklings out of your pocket. SQUEAK SQUEAK SQUEAK SQUEAK SQUEAK.','* MAMA QUACK: My babies!! All five! Oh, they\'re all a bit dusty.','* MAMA QUACK: Take this. And a hug. (You got 50 G. HP fully restored!)']; }
+      if(F('c137_duckpaid')) return ['* MAMA QUACK: Say thank you, babies.','* DUCKLINGS: squeak!'];
+      return ['* MAMA QUACK: Have you seen my DUCKLINGS? Five little yellow ones. They ran off when the river went "glorp".','* MAMA QUACK: One loves boats, one loves Granny Silt, one loves the sandbar... the other two went toward the MOLD WORKS.','* (Ducklings found: '+n+'/5)']; }),
+   who(px(20),py(7),'#6a8ab0','#a8c8e8','reed',['* MUDLARK MO: The ferry is past the river crossing. FERRYMAN FERN knows everything about everybody.','* MUDLARK MO: Ask her about the LITTLE BAKER. Go on. Ask.']),
+   who(px(7),py(12)-4,'#58c050','#b0f0a0','scarf',['* SQUIDGE: Our boatwright BARNABY is stuck. His tools fell in the dry dock. North of here.']),
+   sign(px(12),py(1)+4,['* "MUDLARK LANDING. NORTH: BOATWRIGHT. SOUTH: SILT SHALLOWS. EAST: THE SLIP RIVER."'])]});
+room(27,{name:"BOATWRIGHT'S YARD",s:26,squish:true,pal125:PAL.stilt,entry137:ent.s,sol137:[[12,8,0,-1]],
+  map:M({s:1}).rect(2,6,22,7,'~').pts([[12,8]],'B').rect(3,2,6,3,'T').pts([[20,10],[4,11],[21,12],[2,10]],'T').done(),
+  enter:D98.once('c137_boat',()=>say(['* Half-built clay boats. A big dry dock (a deep empty ditch) cuts the yard in two.','* (Push the soft mound into the ditch!)'])),
+  objs:[who(px(16),py(10),'#8a5a30','#c08a58','sailor',()=>F('c137_barn')||mcRS().fill&&Object.keys(mcRS().fill).length?(mcSet('c137_barn'),['* BARNABY: You squished a path! Now I can get my tools back. You\'re a natural.','* BARNABY: Once Claytron helped me build a boat. He was tiny then. He kept hugging the hull. It still has a dent.']):['* BARNABY: My tools are on the other side of the dry dock. And I can\'t jump. Nobody here can jump. We\'re clay.']),
+   resetSign(px(2),py(12)),gold(px(5),py(1)+4,25,'BARNABY\'S lost coin purse (he says keep it)'),duckling(0,px(19),py(3))]});
+room(28,{name:'SILT SHALLOWS',n:26,squish:true,pal125:PAL.sand,entry137:ent.n,sol137:[[6,4,0,1],[18,8,0,1]],
+  map:M({n:1}).rect(1,5,23,6,'~').rect(1,9,23,10,'~').pts([[6,4],[18,8]],'B').pts([[2,2],[22,2],[22,12],[9,12],[16,12],[3,8],[21,7]],'T').done(),
+  enter:D98.once('c137_silt',()=>say(['* Shallow ditches of runny slip, one after the other.','* At the bottom of the shallows, a little hut with smoke coming out of the chimney.'])),
+  objs:[who(px(12),py(12),'#c070e0','#e8b0ff','beard',deliver(0,['* GRANNY SILT: From my sister in town! She says the Squish Gate is open. About time.','* GRANNY SILT: Here, dear. A biscuit for the mail carrier.'],()=>['* GRANNY SILT: Oh, a visitor! I don\'t get many. The ditches put people off.','* GRANNY SILT: When I was little, the kiln on the mountain was blue at night. Blue and cosy.'])),
+   resetSign(px(2),py(3)),duckling(1,px(4),py(12)),heal(px(20),py(12),'one of GRANNY SILT\'s biscuits')]});
+room(29,{name:'THE SLIP RIVER',w:26,e:30,n:49,squish:true,pal125:PAL.river,entry137:ent.w,sol137:[[8,7,1,0],[14,10,1,0]],
+  map:M({w:1,e:1,n:1}).rect(9,1,10,13,'~').rect(15,1,16,13,'~').pts([[8,7],[14,10]],'B').pts([[3,2],[5,12],[20,2],[21,12],[12,4],[19,9]],'T').done(),
+  enter:D98.once('c137_river',()=>say(['* THE SLIP RIVER. Two wide channels of runny clay, too wide to step over.','* There are soft clay mounds on the banks. Mudlarks squish them in to make crossings.'])),
+  objs:[resetSign(px(2),py(12)),sign(px(5),py(3),['* "TO CROSS: SQUISH. DO NOT SWIM. NOBODY HAS EVER SWUM IN SLIP. DO NOT BE THE FIRST."']),
+   who(px(12),py(11),'#a8b0b8','#d8e0e8','goggles',['* SLOSH: I measure the river. Today it is "very glorpy".','* SLOSH: The FERRY is east. North is the SANDBAR. Sunny, quiet, ducklings love it.'])]});
+room(49,{name:'THE SANDBAR',s:29,pal125:PAL.sand,entry137:ent.s,
+  map:M({s:1}).rect(1,1,23,3,'~').rect(1,4,4,4,'~').rect(19,4,23,4,'~').pts([[6,8],[18,8],[9,11],[15,11]],'T').done(),
+  objs:[who(px(16),py(6),'#ff9a3a','#ffd08a','sailor',['* REEL RITA: Shh. I\'m fishing. In slip. For clay fish.','* REEL RITA: I haven\'t caught one yet. I think they\'re shy.','* REEL RITA: That duckling over there keeps trying to help. It is not helping.']),
+   duckling(2,px(6),py(5)),gold(px(21),py(12),20,'a clay shell with 20 G inside'),sign(px(3),py(12),['* "THE SANDBAR. NO RUNNING. NO SPLASHING. NO EXCEPTIONS."'])]});
+room(30,{name:'FERRY CROSSING',w:29,e:31,pal125:PAL.ferry,entry137:ent.w,
+  map:M({w:1,e:1}).rect(7,1,17,13,'~').pts([[2,2],[2,12],[22,2],[22,12],[4,4],[20,10]],'T').done(),
+  enter:D98.once('c137_ferryroom',()=>say(['* The slip river is too wide here. Way too wide.','* A flat clay ferry bobs at the dock. A Mudlark in a sailor hat waves.'])),
+  objs:[who(px(5),py(7),'#6a8ab0','#a8c8e8','sailor',()=>{ return []; },{ferry137:'w',talk:()=>{ if(!F('c137_ferry')) CUT.ferry(); else say(['* FERN: Back across? Hop on.']); setTimeoutFerry('e'); }}),
+   who(px(19),py(7),'#6a8ab0','#a8c8e8','sailor',['* FERN: Back across? Hop on.'],{ferry137:'e',talk:()=>{ say(['* FERN: Back to the Landing side? Hop on. Glorp glorp.']); setTimeoutFerry('w'); }}),
+   sign(px(2),py(9),['* "FERRY. FREE. FERN DOES NOT ACCEPT TIPS. (FERN ACCEPTS TIPS.)"'])]});
+let ferryTo=null; function setTimeoutFerry(side){ ferryTo=side; }
+{ const _mu=mcUpdate; mcUpdate=function(dt){ try{ if(ferryTo&&MCS&&MCS.ch===1&&MCS.room===30&&!dialog&&!MCS.cut){ const s=ferryTo; ferryTo=null; P.x=s==='e'?px(21):px(3); P.y=py(7); MCS.ex=P.x; MCS.ey=P.y; mcToast(s==='e'?'* The ferry drops you on the far bank.':'* The ferry drops you on the Landing side.',1.6); } }catch(e){} return _mu(dt); }; }
+room(31,{name:'MOLD WORKS GATE',w:30,e:32,n:33,pal125:PAL.works,entry137:ent.w,
+  map:M({w:1,e:1,n:1}).rect(3,2,7,4,'T').rect(17,2,21,4,'T').rect(9,10,10,12,'T').rect(14,10,15,12,'T').pts([[2,9],[22,9]],'T').done(),
+  enter:D98.once('c137_works',()=>say(['* THE MOLD WORKS. Big clay presses go KA-CHUNK. Every cup, plate and pot in Clay World starts here.','* Most of the workers have gone home. It\'s too hot this close to the mountain.'])),
+  objs:[who(px(12),py(5),'#a0948a','#d0c8c0','goggles',deliver(1,['* FOREMAN FUDGE: A letter? For ME? ...It\'s from my daughter in town! She\'s soft again!','* FOREMAN FUDGE: Thank you, kid. Really.'],()=>['* FOREMAN FUDGE: The Works is closed. Too hot. The presses get sticky.','* FOREMAN FUDGE: One mold is MISSING. The LITTLE BAKER\'S CUP MOLD. He used it every day.','* FOREMAN FUDGE: Last time I saw it, someone carried it up the mountain to the OLD WORKSHOP.'])),
+   sign(px(12),py(9),['* "MOLD WORKS. NORTH: MOLD STORE. EAST: PRESS ROOM."']),
+   who(px(20),py(8),'#e878b0','#ffc0e0','chef',['* CLAY CUPCAKE: I was nearly a cup. Then they said "too round". Now I\'m a cupcake. I\'m happy about it.'])]});
+room(33,{name:'MOLD STORE',s:31,pal125:PAL.store,entry137:ent.s,
+  map:M({s:1}).rect(2,2,4,10,'T').rect(20,2,22,10,'T').rect(8,3,16,3,'T').rect(8,6,16,6,'T').done(),
+  objs:[sign(px(12),py(2)+2,['* Shelves of molds: CUP. CUP. PLATE. BOWL. CUP. DUCK. CUP.','* One label is empty: "LITTLE BAKER\'S CUP - TAKEN UP THE MOUNTAIN FOR SAFEKEEPING."']),
+   sign(px(12),py(5)+2,['* A drawing of a tiny clay helper holding a cup, waving.','* Written under it: "He waved at everyone. Not everyone waved back. We should have waved back."']),
+   duckling(3,px(6),py(12)),gold(px(18),py(12),20,'20 G in an old cup mold')]});
+room(32,{name:'PRESS ROOM',w:31,e:34,squish:true,enc:true,pal125:PAL.press,entry137:ent.w,sol137:[[11,7,1,0],[17,4,1,0]],
+  map:M({w:1,e:1}).rect(12,1,12,13,'^').rect(18,1,18,13,'^').pts([[11,7],[17,4]],'B').pts([[3,3],[3,11],[8,2],[8,12],[15,2],[15,12],[21,3],[21,11]],'T').done(),
+  enter:D98.once('c137_press',()=>say(['* Giant presses squish clay into cups. KA-CHUNK. The floor here is in steps.','* (Squish a mound into a step to make a ramp.)'])),
+  objs:[resetSign(px(2),py(12)),walker(px(15),py(10),220,280,'stampimp',22),
+   sign(px(5),py(5),['* "PRESS ROOM. KEEP FINGERS SOFT. KEEP EVERYTHING SOFT."'])]});
+room(34,{name:'CONVEYOR HALL',w:32,e:35,s:36,enc:true,pal125:PAL.works,entry137:ent.w,
+  map:M({w:1,e:1,s:1}).rect(4,3,20,3,'T').rect(4,11,10,11,'T').rect(14,11,20,11,'T').rect(6,5,6,9,'T').rect(18,5,18,9,'T').pts([[12,6],[12,8]],'T').done(),
+  objs:[walker(px(12),py(2),100,300,'glazepot',22),walker(px(12),py(12)-4,100,300,'kilnspark',28),
+   sign(px(2),py(10),['* Conveyor belts carry clay cups east, toward the COOLING YARD. Most of the cups are cracked from the heat.']),
+   who(px(9),py(7),'#b07040','#d69860','goggles',['* BELTY: I fix belts. The belts go east. The heat comes west.','* BELTY: Past the Cooling Yard is the KILN KEEPER. He won\'t let anyone up the mountain.','* BELTY: He thinks the kiln must burn no matter what. That\'s his whole job. He takes it VERY seriously.'])]});
+room(36,{name:'SCRAP HEAP',n:34,pal125:PAL.scrap,entry137:ent.n,
+  map:M({n:1}).rect(3,4,6,6,'T').rect(17,3,20,5,'T').rect(9,9,11,10,'T').rect(15,10,19,11,'T').pts([[3,11],[21,8]],'T').done(),
+  objs:[who(px(13),py(6),'#8a7a6a','#b0a090','baked',['* CRUMBLY CRAIG: Don\'t mind me. I\'m a reject. Baked a bit too long. Bit stiff.','* CRUMBLY CRAIG: That\'s what the heat does. It makes you hard and stiff, and then you can\'t hug anybody.','* CRUMBLY CRAIG: Cool that mountain down and I bet I\'ll soften up again.']),
+   duckling(4,px(22),py(12)),heal(px(4),py(12),'a slightly-squished dough bun')]});
+room(35,{name:'COOLING YARD',w:34,e:13,pal125:PAL.yard,entry137:ent.w,
+  map:M({w:1,e:1}).rect(4,2,6,3,'T').rect(10,2,14,3,'T').rect(18,2,20,3,'T').rect(4,11,6,12,'T').rect(18,11,20,12,'T').done(),
+  objs:[save(px(12),py(7),['* A save star in the Cooling Yard. The cups here are trying very hard to cool down.']),
+   who(px(9),py(10),'#a8b0b8','#d8e0e8','scarf',['* COOLIE: Past here is the KEEPER\'S DOOR. Then the mountain.','* COOLIE: The KILN KEEPER is made of kiln sparks. He\'s grumpy, but he\'s not mean. He just loves his fire too much.','* COOLIE: Be ready. Rest up.'])]});
+// Act 3 ---------------------------------------------------------------------
+room(37,{name:'ASH TRAIL',w:13,e:38,enc:true,pal125:PAL.ash,entry137:ent.w,
+  map:M({w:1,e:1}).rect(1,1,8,3,'T').rect(16,11,23,13,'T').pts([[11,5],[13,9],[18,4],[6,10],[20,8]],'T').done(),
+  enter:D98.once('c137_ash',()=>say(['* The road starts to climb. Grey ash drifts down like snow, but warm.','* KILN MOUNTAIN is right above you now.'])),
+  objs:[walker(px(12),py(7),120,300,'kilnspark',28),walker(px(10),py(11),60,200,'clayblob',22),
+   sign(px(3),py(5),['* "KILN MOUNTAIN TRAIL. FOOTHILL CAMP - EAST. THE TOP - UP. ALWAYS UP."'])]});
+room(38,{name:'FOOTHILL CAMP',w:37,e:39,n:40,pal125:PAL.camp,entry137:ent.w,
+  map:M({w:1,e:1,n:1}).rect(3,2,5,4,'T').rect(19,2,21,4,'T').rect(11,9,13,10,'~').pts([[3,12],[21,12],[8,12],[16,12]],'T').done(),
+  enter:D98.once('c137_camp',()=>say(['* A little camp with a campfire. The campfire is the only fire here that feels nice.','* An old clay person with a long white beard is poking it with a stick.'])),
+  objs:[save(px(7),py(7),['* A save star by the campfire. Cosy.']),
+   deco(px(12),py(9),(X,Y)=>{ for(let i=0;i<4;i++) R(['#ff9a3a','#ffd040','#e85a5a','#ff78c8'][i],X-6+i*3,Y-14-Math.abs(Math.sin(T*6+i))*6,3,8); }),
+   who(px(16),py(7),'#e0d8c8','#ffffff','beard',deliver(2,['* OLD KAOLIN: A letter? Up HERE? From Plop, the old rascal.','* OLD KAOLIN: "Dear Kaolin, come down for tea." Ha! Maybe I will, once the mountain\'s cool.'],()=>F('c137_cool')?['* OLD KAOLIN: You cooled the vents. I felt it in my beard.','* OLD KAOLIN: Now go up. Talk to him. Don\'t just squash him. He was always a good lad.']:['* OLD KAOLIN: I taught the Little Baker to make cups. Before he was Claytron. Before the shard.','* OLD KAOLIN: The mountain has three HOT VENTS in the COOLING TOWER. The heat comes up through them.','* OLD KAOLIN: Squish clay into all three and the mountain will cool. Then the kiln is safe again. Then HE can stop.'])),
+   who(px(20),py(9),'#ff9a3a','#ffd08a','goggles',['* EMBER: I\'m an apprentice! Kaolin says the cup mold is in the OLD WORKSHOP, south of the Switchback Cliffs.','* EMBER: Bring it to Claytron. Kaolin thinks it might help him remember.'])]});
+room(40,{name:"KAOLIN'S CAVE",s:38,pal125:PAL.camp,entry137:ent.s,
+  map:M({s:1}).rect(1,1,6,5,'#').rect(18,1,23,5,'#').rect(9,4,15,4,'T').pts([[4,10],[20,10],[8,8],[16,8]],'T').done(),
+  objs:[sign(px(12),py(3)+2,['* Kaolin\'s notes, scratched into the wall:','* "Day 1: shard fell in. Kiln pink."  "Day 9: Little Baker went up. Came down BIG."','* "Day 30: He squishes them to keep them soft. Silly lad. Brave lad."']),
+   chest(px(12),py(9),'pie',['* You found a BERRY PIE in Kaolin\'s pantry. He left a note: "for whoever cools the mountain".']),
+   gold(px(21),py(12),30,'Kaolin\'s jar of 30 G (labelled "tea money")')]});
+room(39,{name:'GLAZE FALLS',w:38,e:41,squish:true,pal125:PAL.falls,entry137:ent.w,sol137:[[6,4,1,0],[12,9,1,0],[18,5,1,0]],
+  map:M({w:1,e:1}).rect(7,1,8,13,'~').rect(13,1,14,13,'~').rect(19,1,20,13,'~').pts([[6,4],[12,9],[18,5]],'B').pts([[3,11],[11,2],[16,12],[22,3],[22,11]],'T').done(),
+  enter:D98.once('c137_falls',()=>say(['* Three streams of pink glaze pour down the mountain into deep cracks.','* One mound for each crack. Look before you squish!'])),
+  objs:[resetSign(px(2),py(12)),sign(px(3),py(3),['* "GLAZE FALLS. PRETTY. STICKY. NOT A SLIDE."'])]});
+room(41,{name:'CHIMNEY CAVES',w:39,e:42,dark:true,enc:true,pal125:PAL.chimney,entry137:ent.w,
+  map:M({w:1,e:1}).rect(4,1,5,5,'#').rect(4,9,5,13,'#').rect(10,4,11,10,'#').rect(16,1,17,5,'#').rect(16,9,17,13,'#').pts([[20,3],[20,11],[8,7]],'T').done(),
+  enter:D98.once('c137_chim',()=>say(['* The trail goes inside the mountain. It\'s dark, and warm air puffs up from below.','* Somewhere, something sparks. Crackle. Crackle.'])),
+  objs:[walker(px(14),py(7),190,250,'kilnspark',30),walker(px(7),py(12)-4,100,140,'glazepot',20),
+   chest(px(13),py(2),'tea',['* You found a LEAF TEA. Somebody hid it from the heat.']),
+   sign(px(22),py(7),['* Scratched on the rock: "L.B. WAS HERE" and a little drawing of a cup.'])]});
+room(42,{name:'SWITCHBACK CLIFFS',w:41,e:43,s:44,squish:true,pal125:PAL.cliffs,entry137:ent.w,sol137:[[15,7,1,0],[12,9,0,1],[6,5,0,-1]],
+  map:M({w:1,e:1,s:1}).rect(1,10,23,10,'^').rect(1,4,23,4,'^').rect(16,5,16,9,'^').pts([[15,7],[12,9],[6,5]],'B').pts([[20,2],[3,12],[21,12],[9,7]],'T').done(),
+  enter:D98.once('c137_switch',()=>say(['* Cliffs, step after step. The path zig-zags up the mountain.','* East is the COOLING TOWER. South, down a ledge, an old workshop. Up top, something shiny.'])),
+  objs:[resetSign(px(2),py(7)),gold(px(6),py(2),35,'a shiny glaze bead (35 G)'),
+   who(px(20),py(7),'#b07a58','#d8a080','scarf',['* CLIFFORD: I climb these every day. Up, across, up again.','* CLIFFORD: The tower is just east. You can hear the vents roaring from here.'])]});
+room(44,{name:'THE OLD WORKSHOP',n:42,pal125:PAL.store,entry137:ent.n,
+  map:M({n:1}).rect(2,3,4,5,'T').rect(20,3,22,5,'T').rect(7,9,9,10,'T').rect(15,9,17,10,'T').done(),
+  objs:[{k:'item',x:px(12),y:py(8),cup137:true,show:()=>!F('c137_cup'),draw:(o,X,Y)=>{ const b=Math.round(Math.sin(T*3)*2); R('#1a0e08',X-9,Y-18+b,18,16); R('#e0b080',X-8,Y-17+b,16,14); R('#c08a58',X-6,Y-14+b,12,8); R('#1a0e08',X+8,Y-14+b,4,7); R('#e0b080',X+9,Y-13+b,2,5); R('rgba(255,240,200,.25)',X-12,Y-22,24,24); },
+     touch:()=>{ if(F('c137_cup')) return; mcSet('c137_cup'); try{ fanfareSmall(); }catch(e){} mcSave(); say(['* You found THE LITTLE BAKER\'S CUP MOLD!','* It is tiny. There are little fingerprints all over it.','* (Maybe CLAYTRON would like to see it.)']); }},
+   sign(px(12),py(2)+2,['* A workbench with a tiny stool. A sign on it: "BAKER\'S BENCH. HE IS SMALL. BE GENTLE."']),
+   heal(px(4),py(12),'a warm workshop muffin'),gold(px(20),py(12),25,'25 G in a cracked teapot')]});
+room(43,{name:'THE COOLING TOWER',w:42,e:45,squish:true,pal125:PAL.tower,entry137:ent.w,sol137:[[7,4,0,-1],[12,10,0,1],[18,4,0,-1]],
+  map:M({w:1,e:1,gateE:1}).rect(6,2,8,3,'~').rect(11,11,13,12,'~').rect(17,2,19,3,'~').pts([[7,4],[12,10],[18,4]],'B').pts([[3,3],[3,11],[21,3],[21,11],[15,7],[9,7]],'T').done(),
+  onSquish:(st)=>{ const r=ROOM[43]; let holes=0, full=0; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='~'){ holes++; if(st.fill&&st.fill[x+'_'+y]) full++; } }));
+    if(holes&&full>=holes&&!st.solved){ st.solved=true; MC_RC=null; mcSave(); setTimeout(()=>{ if(!F('c137_cool')) CUT.cool(); },300); } },
+  enter:()=>{ const st=mcRS(); if(F('c137_cool')&&!st.solved){ st.solved=true; MC_RC=null; }
+    if(!F('c137_tower')){ mcSet('c137_tower'); say(['* THE COOLING TOWER. Three HOT VENTS roar in the floor. FWOOOSH.','* The heat from the Great Kiln comes up through them. The door east is shut tight.','* (Squish a mound into each vent.)']); } },
+  objs:[resetSign(px(2),py(12)),deco(0,-200,()=>{ const r=ROOM[43], st=mcRS(); r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='~'&&!(st.fill&&st.fill[x+'_'+y])){ const X=x*16, Y=y*16; for(let k=0;k<3;k++) R('rgba(255,'+(110+k*40)+',60,'+(0.35+0.25*Math.sin(T*8+x+k))+')',X+3+k*4,Y+12-((T*30+k*5)%14),3,4); } })); }),
+   sign(px(22),py(5),()=>F('c137_cool')?['* "TOWER DOOR: OPEN. THANK YOU FOR COOLING THE MOUNTAIN."']:['* "TOWER DOOR: OPENS WHEN ALL VENTS ARE COOL."'])]});
+room(45,{name:'BAKED ROCKS',w:43,e:46,enc:true,pal125:PAL.baked,entry137:ent.w,
+  map:M({w:1,e:1}).rect(4,2,5,4,'T').rect(10,10,12,11,'T').rect(17,2,19,3,'T').pts([[7,8],[15,6],[20,11],[2,11]],'T').done(),
+  enter:D98.once('c137_baked',()=>say(['* Clay folk stand here, baked hard and stiff like statues.','* They must have got too close to the kiln. Now that the mountain is cool... they\'re starting to wiggle.'])),
+  objs:[who(px(8),py(4),'#c07858','#e0a080',()=>F('c137_cool')?'scarf':'baked',()=>F('c137_cool')?['* BAKED BETTY: I can MOVE! I can wave! *wave wave*','* BAKED BETTY: The big guy squished my brother to keep him safe. I wasn\'t quick enough. Thank you for the cool wind.']:['* (A clay lady, baked stiff. Her eyes follow you.)']),
+   who(px(16),py(10),'#b07a58','#d8a080',()=>F('c137_cool')?'goggles':'baked',()=>F('c137_cool')?['* BAKED BOB: Ooh, my knees. Soft knees! Best feeling in the world.','* BAKED BOB: Claytron is in his pit, past the GREAT KILN DOOR. With everyone in the Big Blob.']:['* (A clay man, baked stiff, mid-wave.)']),
+   walker(px(12),py(7),140,300,'kilnspark',26)]});
+room(46,{name:'SUMMIT PATH',w:45,e:47,s:50,pal125:PAL.summit,entry137:ent.w,
+  map:M({w:1,e:1,s:1}).rect(1,1,23,2,'T').rect(3,10,8,12,'T').rect(16,10,21,12,'T').pts([[11,5],[13,5]],'T').done(),
+  enter:D98.once('c137_summit',()=>say(['* The top of KILN MOUNTAIN. You can see the whole Clay World from here.','* The town, the river, the Mold Works... it all looks so small and soft.'])),
+  objs:[sign(px(12),py(4),['* "SUMMIT. LOOKOUT LEDGE - SOUTH. THE GREAT KILN - EAST."']),
+   who(px(19),py(7),'#ff78c8','#ffc0e0','bun',['* PUFF: I\'m a kiln-puff. I live on the warm rocks. Well, cool rocks now. Brr!','* PUFF: Claytron came past here carrying the Big Blob. He kept saying "soft, soft, soft".'])]});
+room(50,{name:'LOOKOUT LEDGE',n:46,pal125:PAL.summit,entry137:ent.n,
+  map:M({n:1}).rect(1,9,23,13,'~').pts([[3,3],[21,3],[6,7],[18,7]],'T').done(),
+  objs:[sign(px(12),py(6),()=>['* You can see everything from the ledge.','* The Squish Gate. Mudlark Landing on its stilts. The ferry going glorp across the river.',ducks()>=5?'* Down by the river, five yellow dots follow a bigger yellow dot.':'* Down by the river, a yellow dot is running around looking for something.']),
+   gold(px(4),py(8),40,'a wishing coin someone left on the ledge (40 G)')]});
+room(47,{name:'THE KILN RIM',w:46,e:48,enc:true,pal125:PAL.rim,entry137:ent.w,
+  map:M({w:1,e:1}).rect(1,1,23,4,'~').rect(1,10,23,13,'~').rect(6,5,7,5,'~').rect(15,9,16,9,'~').pts([[11,5],[19,5],[3,9],[11,9]],'T').done(),
+  enter:D98.once('c137_rim',()=>say(['* A narrow path around the rim of the GREAT KILN. Deep, warm holes on both sides.','* Don\'t worry. The holes are just holes. Nothing down there but soft ash.'])),
+  objs:[walker(px(12),py(7),100,300,'glazepot',20)]});
+room(48,{name:'THE GREAT KILN DOOR',w:47,e:14,pal125:PAL.door,entry137:ent.w,
+  map:M({w:1,e:1}).rect(18,1,23,4,'T').rect(18,10,23,13,'T').rect(3,2,4,3,'T').rect(3,11,4,12,'T').done(),
+  enter:()=>{ if(!F('c137_door')&&!F('boss_claytron')) CUT.door(); },
+  objs:[save(px(9),py(7),['* The last save star before the Great Kiln.','* (HP fully restored. You feel brave and soft.)']),
+   who(px(14),py(10),'#b05a30','#e08a50','chef',['* OVEN OVEN: Hello. I am the door. Well. The oven door. The kiln\'s door.','* OVEN OVEN: Thank you for the cool wind. I am finally a nice temperature.','* OVEN OVEN: He\'s inside. With the Big Blob. Please be gentle. Please be firm. Both.']),
+   sign(px(14),py(4),()=>F('c137_cup')?['* You hold the CUP MOLD tight. It feels warm in your hand.']:['* "GREAT KILN. EST. LONG AGO. PLEASE KNOCK."'])]});
+// ---------- the route (rewire the old final path) ----------
+ROOM[3].e=25;                                   // DOH BRIDGE -> east over the river (was KEEPER'S DOOR)
+ROOM[13].w=35; ROOM[13].e=37;                   // KEEPER'S DOOR is now the END OF ACT 2, mid-chapter
+ROOM[14].w=48;                                  // CLAY SHRINE (the Big Blob) is reached through the Great Kiln Door
+// Doh Bridge: the friends' cutscene the first time you cross after the gate
+{ const r=ROOM[3]; const _en=r.enter; r.enter=function(){ if(_en) _en.apply(this,arguments); if(!F('c137_gate')&&!F('boss_claytron')&&!F('mb_kilnkeeper')) setTimeout(()=>{ if(MCS&&MCS.ch===1&&MCS.room===3&&!F('c137_gate')) CUT.gate(); },200); }; }
+// Claytron's pit: the cup mold ending (after the fight, if you found it)
+ROOM[4].objs=(ROOM[4].objs||[]).concat([who(px(6),py(11),'#d69860','#f0c090','chef',()=>F('c137_cup')?(F('c137_cupgive')?['* LITTLE BAKER: I make cups. Small ones. For everybody. Will you take one?','* (He hands you a warm little cup. It is a bit wonky. It is perfect.)']:(mcSet('c137_cupgive'),mcSave(),['* You hold out THE LITTLE BAKER\'S CUP MOLD.','* CLAYTRON\'s big clay hands shake. He gets smaller... and smaller... and smaller.','* LITTLE BAKER: ...my mold. My cups. I remember. I am the LITTLE BAKER.','* LITTLE BAKER: I was so scared everyone would crack. I squished too hard. I am sorry.'])):['* CLAYTRON (smaller now): ...SOFT. EVERYONE SOFT AGAIN?','* CLAYTRON: ...CLAYTRON USED TO MAKE SOMETHING. CAN\'T REMEMBER WHAT.','* (Maybe something in the OLD WORKSHOP on the mountain would help him remember.)'],{show:()=>F('boss_claytron')})]);
+// ---------- gates open from the far side; Act 2/3 rooms keep their mounds ----------
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const out=_e.apply(this,arguments);
+    try{ if(ch===1&&MCS&&from==='w'){ const r=ROOM[room]; if(r&&r.map.some(l=>l.includes('G'))){ const st=mcRS(room,1); if(!st.solved){ st.solved=true; MC_RC=null; } } } }catch(e){}
+    return out; }; }
+// ---------- old saves ----------
+const FRESH=new Set();
+for(const i of Object.keys(NEW)) ROOM[i].c137room=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===1){ const room=ROOM[r];
+      if(room&&room.c137room&&!st.v137){ st.v137=1; FRESH.add(r); moundsFromMap(room,st); st.fill=st.fill||{}; st.ramp=st.ramp||{}; } } return st; }; }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===1){ const r=mcRoom(); mcRS();
+      if(FRESH.has(MCS.room)&&r.entry137){ P.x=r.entry137[0]; P.y=r.entry137[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } } }catch(e){} return r0; }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+// FILE 2 (?loadsave=ch6): the new rooms are finished too (and the quests count as done, so nothing nags).
+try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.getItem(k); if(!raw) continue; const S=JSON.parse(raw); if(!S||!S.flags||!S.flags.ready_ch6||!S.rs) continue; let ch=false;
+  for(let i=15;i<ROOM.length;i++) if(!S.rs['1_'+i]||!S.rs['1_'+i].solved){ S.rs['1_'+i]=Object.assign(S.rs['1_'+i]||{},{solved:true,blocks:[],gone:{},away:{},fill:{},ramp:{},v137:1},i<25?{v125:1}:{}); ch=true; }
+  for(const f of ['c137_gate','c137_ferry','c137_cool','c137_door']) if(!S.flags[f]){ S.flags[f]=true; ch=true; }
+  if(ch) localStorage.setItem(k,JSON.stringify(S)); } }catch(e){}
+window.__C137={rooms:ROOM.map(r=>r.name),NEW:Object.keys(NEW).map(Number),DUCKS,MAIL,ducks,mailDone,CUT};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='f076a0aca2a01ede';
+const GAME_BUILD='12f38e4d42ac86e8';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
