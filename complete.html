@@ -31777,12 +31777,242 @@ if(window.__CR122&&__CR122.patch) __CR122.patch();
 window.__L132={rooms:ROOM.map(r=>r.name),GLASS,FIL,MILL,SPIRAL,SUNNY,LAB,CSTAIR,CROWN,STORE,OBS,trace,mirState,floors,FLOOR_DOOR};
 })();
 
+// ======================= v133: CHAPTER 6 DISTORTION WORLD REWORK - THE LOOPING MAZE =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Distortion World is no longer the shared template. It is now a LOOPING MAZE with MIRROR and FLIP rooms:
+//  - TWO LOOPS (the LOOPY HALLS and the TANGLED HALLS): three doors in every hall, only one goes forward. A wrong door
+//    loops you straight back to that loop's GATE (a big landmark room with a save). Rule 1: follow the RUBBER DUCK.
+//    Rule 2: follow the one thing that does NOT wobble. Every hall has a big red RESET button that sends you back to the gate.
+//  - MIRROR rooms: your REFLECTION walks on the other side of the mirror, copying you backwards. Get it onto the shiny plate
+//    and the glass door in the mirror opens. A RESET MIRROR button puts it back.
+//  - FLIP rooms: SIDEWAYS ALLEY swaps LEFT and RIGHT, FLIP-FLOP STREET has purple stripes where everything goes upside-down,
+//    WOBBLE BRIDGE is upside-down over the void. Nothing hurts and nothing can make you fall.
+// Rooms keep their numbers (saves never move): 0-14 stay, 15-24 are new. 15 -> 25 rooms. Kept untouched: WOBBLY ARRIVAL,
+// UPSIDE-DOWN HALL, THE JUMBLED ROOM puzzle, THE WAY OUT, THE DISTORTION KING, MIRRORMAW, the town folk, save stars, both hidden
+// Glubbbs (LOST LOBBY + MELTED TOWN). FILE 2 (?loadsave=ch6) still has the whole chapter finished and starts in chapter 7. No callbacks.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[6]||MC_CH[6].x133||typeof D98==='undefined') return;
+const C=MC_CH[6]; if(C.rooms.length!==15) return; C.x133=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  alley:{...BASE,floor:'#3a1a4a',floor2:'#401e52',wall:'#6a2a9a',wallHi:'#b06ae0'},
+  lobby:{...BASE,floor:'#2a2a4a',floor2:'#303052',wall:'#4a4a8a',wallHi:'#8a8ad0'},
+  gate1:{...BASE,floor:'#4a3a14',floor2:'#52401a',wall:'#8a6a1a',wallHi:'#ffd23a',wall2:'#4a3008'},
+  hall1:{...BASE,floor:'#14403e',floor2:'#184846',wall:'#1a8a80',wallHi:'#60e6d0',wall2:'#0a3a34'},
+  hall2:{...BASE,floor:'#4a1438',floor2:'#521840',wall:'#a02a7a',wallHi:'#f06ac8',wall2:'#4a0a34'},
+  hall3:{...BASE,floor:'#4a2814',floor2:'#522e18',wall:'#a0501a',wallHi:'#ff9a4a',wall2:'#4a2008'},
+  town:{...BASE,floor:'#2c1a44',floor2:'#341e4e',wall:'#5a2a8a',wallHi:'#9a5ad0'},
+  mirror:{...BASE,floor:'#1e2a44',floor2:'#22304c',wall:'#3a5a8a',wallHi:'#a0d0f0',wall2:'#142038',gate:'#a0e8ff'},
+  flip:{...BASE,floor:'#2a1a2a',floor2:'#321e32',wall:'#7a2a6a',wallHi:'#e060c0'},
+  void:{...BASE,floor:'#3a2a5a',floor2:'#423062',wall:'#2a1a4a',wallHi:'#7a5ab0'},
+  dark:{...BASE,floor:'#16142a',floor2:'#1a1830',wall:'#2a2a4a',wallHi:'#5a5a8a',wall2:'#0a0a18',gate:'#a0e8ff'},
+  gate2:{...BASE,floor:'#1a1a1a',floor2:'#222222',wall:'#4a4a4a',wallHi:'#e8e8e8',wall2:'#101010'},
+  still:{...BASE,floor:'#e8e4f0',floor2:'#e0dcea',wall:'#8a8aa0',wallHi:'#ffffff',wall2:'#4a4a5a',speck:'#c8c8d8'},
+  tang1:{...BASE,floor:'#1a3a1a',floor2:'#1e421e',wall:'#2a7a2a',wallHi:'#7ae07a',wall2:'#0a2a0a'},
+  tang2:{...BASE,floor:'#1a2a4a',floor2:'#1e3052',wall:'#2a4aa0',wallHi:'#7aa0ff',wall2:'#0a1a3a'},
+  tang3:{...BASE,floor:'#4a1a1a',floor2:'#521e1e',wall:'#a02a2a',wallHi:'#ff7a7a',wall2:'#3a0a0a'},
+  echo:{...BASE,floor:'#241a3a',floor2:'#2a1e42',wall:'#4a3a7a',wallHi:'#9a8ad0'},
+  garden:{...BASE,floor:'#2a3a2a',floor2:'#304030',wall:'#1a4a2a',wallHi:'#5ac87a'},
+  throne:{...BASE,floor:'#3a1a3a',floor2:'#421e42',wall:'#7a2a7a',wallHi:'#f03cc8'},
+};
+const PROP={
+  clock:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y+1,14,15); t.fillStyle='#f4ecd8'; t.fillRect(X+2,Y+2,12,12); t.fillStyle='#000'; t.fillRect(X+7,Y+4,2,5); t.fillRect(X+7,Y+8,4,2); t.fillStyle='#ffd23a'; t.fillRect(X+2,Y+14,12,2); },
+  pillar:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+2,Y,12,16); t.fillStyle=v<0.5?'#9a5ad0':'#60e6f0'; t.fillRect(X+3,Y+1,10,14); t.fillStyle='#ffffff40'; t.fillRect(X+4,Y+1,2,14); t.fillStyle='#f03cc8'; t.fillRect(X+3,Y+5+((v*8)|0),10,1); },
+  house:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y,14,16); t.fillStyle=['#a050e0','#e05a9a','#5ac0c8'][Math.floor(v*3)]; t.fillRect(X+2,Y+1,12,15); t.fillStyle='#ffe060'; t.fillRect(X+4,Y+4,3,3); t.fillRect(X+9,Y+5,3,3); t.fillStyle='#000'; t.fillRect(X+6,Y+10,4,6); },
+  shard:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+3,Y+1,10,15); t.fillStyle='#a0e8ff'; t.fillRect(X+4,Y+2,8,13); t.fillStyle='#ffffff'; t.fillRect(X+5,Y+3,2,9); t.fillStyle='#5a8ac8'; t.fillRect(X+9,Y+8,2,6); },
+  hedge:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y+1,16,15); t.fillStyle='#2f8a3a'; t.fillRect(X+1,Y+2,14,13); t.fillStyle='#5ac85a'; t.fillRect(X+3,Y+4,4,3); t.fillRect(X+9,Y+8,4,3); t.fillStyle='#f03cc8'; if(v>0.6) t.fillRect(X+7,Y+3,2,2); },
+  stone:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y+2,14,14); t.fillStyle='#c8c8d8'; t.fillRect(X+2,Y+3,12,12); t.fillStyle='#ffffff'; t.fillRect(X+3,Y+4,4,2); },
+  tv:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y+2,16,13); t.fillStyle='#3a3a48'; t.fillRect(X+1,Y+3,14,11); t.fillStyle=v<0.5?'#60e6f0':'#f03cc8'; t.fillRect(X+3,Y+5,10,7); t.fillStyle='#000'; t.fillRect(X+3,Y+14,2,2); t.fillRect(X+11,Y+14,2,2); },
+};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'#', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c='.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*3+y*11)%37===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,(typeof c==='function')?c(x,y):c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+const px=x=>x*16+8, py=y=>y*16+12;
+const ROOM=C.rooms;
+const ent={w:[16,124],e:[384,124],n:[200,28],s:[200,212]};
+const GATE1=15, H1=16, H2=17, H3=18, FLIPST=19, GATE2=20, T1=21, T2=22, T3=23, GARDEN=24;
+// ---------- characters (brand new, drawn in code) ----------
+const grid=(X,Y,rows,pal,s)=>{ s=s||2; const h=rows.length, w=rows[0].length, x0=Math.round(X-w*s/2), y0=Math.round(Y-h*s);
+  for(let r=0;r<h;r++) for(let c=0;c<w;c++){ const ch=rows[r][c]; if(ch==='.') continue; g.fillStyle=ch==='#'?'#08060e':pal[ch]; g.fillRect(x0+c*s,y0+r*s,s,s); } };
+const ART={
+  lou:["..######....",".#oooooo#...","#oo#oo#oo#..","#oooooooo#..","#o#ww#ww#o#.","#oo#oo#oo#..",".#oooooo#...","..#pppp#....",".#sppppps#..","..#pppp#....","..#k##k#....","..##..##...."],
+  bob:["..######....",".#ssssss#...",".#s#ss#s#...",".#ssssss#...",".#s####s#...","..#ssss#....","..#gggg#....",".#sggggs#...","..#gggg#....","..#k##k#....","..##..##...."],
+  stan:["...####.....","..#wwww#....",".#wwwwww#...",".#w#ww#w#...",".#wwwwww#...","..#w##w#....","...#ww#.....","..#kkkk#....",".#wkkkkw#...","..#kkkk#....","..#k##k#....","..##..##...."],
+  stilla:["...####.....","..#cccc#....",".#cccccc#...",".#c#cc#c#...",".#cccccc#...","..#cccc#....","..#llll#....",".#sllllls#..","..#llll#....","..#l##l#....","..##..##...."],
+  twin:["..#####.....",".#aaaaa#....",".#a#a#a#....",".#aaaaa#....","..#aaa#.....",".#aaaaa#....","#aa#a#aa#...","#a#aaa#a#...","..#aaa#.....","..#a#a#.....","..##.##....."],
+};
+const APAL={o:'#f08c1e',w:'#ffffff',p:'#a050e0',s:'#f0c89a',k:'#20141c',g:'#60e6f0',c:'#c8c8d8',l:'#8a8aa0',a:'#a0e8ff'};
+const art=(a,s)=>(o,X,Y)=>grid(X,Y+Math.round(Math.sin(T*2.4+X)*1),ART[a],APAL,s||2.4);
+const who=(x,y,a,lines,extra)=>Object.assign({k:'npc',x,y,solid:10,trad:32,draw:art(a),talk:()=>say(typeof lines==='function'?lines():lines.slice())},extra||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines.slice())});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }});
+const save=(x,y,lines)=>D98.save(x,y,lines);
+const chest=(x,y,item,lines)=>(typeof LNG_chest==='function')?LNG_chest(x,y,item,lines):heal(x,y,'a snack');
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||26,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||8),mc:true},o)});
+// ---------- special tiles: M = mirror glass (solid), v = void (solid), u = upside-down stripe ----------
+{ const _s=mcSolidT; mcSolidT=function(tx,ty,forBlock){ try{ if(MCS&&MCS.ch===6){ const r=mcRoom(); if(r&&r.x133&&ty>=0&&ty<15&&tx>=0&&tx<25){ const c=r.map[ty][tx]; if(c==='M'||c==='v') return true; } } }catch(e){} return _s.apply(this,arguments); }; }
+function drawTiles(){ const r=mcRoom(); if(!r||!r.x133) return; for(let y=0;y<15;y++) for(let x=0;x<25;x++){ const c=r.map[y][x], X=x*16, Y=y*16;
+    if(c==='M'){ R('#000',X+3,Y,10,16); R('#a0e8ff',X+4,Y,8,16); R('#ffffff',X+5,Y+((T*20+y*7)|0)%16,2,4); R('#5a8ac8',X+10,Y,1,16); }
+    else if(c==='v'){ R('#0a0412',X,Y,16,16); const s=((x*13+y*7)%5); if(s===0) R('#f03cc8',X+6+Math.round(Math.sin(T*2+x)*3),Y+7,2,2); if(s===2) R('#60e6f0',X+3,Y+10+Math.round(Math.cos(T*2+y)*2),1,1); }
+    else if(c==='u'){ R('rgba(240,60,200,0.22)',X,Y,16,16); const k=((T*2)|0)%2; R('rgba(255,140,230,0.5)',X+4,Y+(k?3:9),8,2); R('rgba(255,140,230,0.5)',X+7,Y+(k?1:7),2,6); } } }
+const tileLayer={k:'deco',x:0,y:-210,draw:drawTiles};
+// ---------- FLIP: swapped LEFT/RIGHT rooms + upside-down stripes ----------
+{ const _mu=mcUpdate; mcUpdate=function(dt){ if(MCS&&MCS.ch===6&&state==='mc'&&!MCS.br){ const r=mcRoom();
+      if(r&&r.zone133){ const c=mcTile(Math.floor(P.x/16),Math.floor((P.y-3)/16)); const was=!!r.flip; r.flip=(c==='u'); if(r.flip&&!was) mcToast('* UPSIDE-DOWN STRIPE! (Everything is backwards until you step off.)',1.6); }
+      if(r&&r.flipX133&&!dialog&&!MENU){ const L=held.left, Rr=held.right; held.left=Rr; held.right=L; try{ return _mu(dt); } finally{ held.left=L; held.right=Rr; } } }
+    return _mu(dt); }; }
+// ---------- THE MIRROR: your reflection copies you backwards on the other side of the glass ----------
+const TW={x:0,y:0,lx:0,ly:0,key:''};
+function twinBlocked(x,y){ const x0=Math.floor((x-6)/16), x1=Math.floor((x+5)/16), y0=Math.floor((y-5)/16), y1=Math.floor((y+1)/16); if(x0<13||x1>23||y0<1||y1>13) return true;
+  for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++) if(mcSolidT(tx,ty)) return true; return false; }
+function twinReset(r){ TW.x=px(r.twin133.start[0]); TW.y=py(r.twin133.start[1]); TW.lx=P.x; TW.ly=P.y; TW.key=MCS.ch+'_'+MCS.room; }
+function twinTick(dt){ if(!MCS||MCS.ch!==6) return; const r=mcRoom(); if(!r||!r.twin133) return; const st=mcRS(); if(TW.key!==MCS.ch+'_'+MCS.room) twinReset(r);
+  const dx=P.x-TW.lx, dy=P.y-TW.ly; TW.lx=P.x; TW.ly=P.y; if(st.solved||Math.abs(dx)>20||Math.abs(dy)>20) return;
+  const nx=TW.x-dx; if(!twinBlocked(nx,TW.y)) TW.x=nx; const ny=TW.y+dy; if(!twinBlocked(TW.x,ny)) TW.y=ny;
+  const [ptx,pty]=r.twin133.plate; if(Math.floor(TW.x/16)===ptx&&Math.floor((TW.y-4)/16)===pty){ st.solved=true; MC_RC=null; try{ fanfareSmall(); }catch(e){} mcSave(); if(!dialog) say(['* Your reflection steps onto the shiny plate. DING!','* The glass door in the middle of the mirror swings open!']); } }
+const twinObj={k:'deco',x:-99,y:-99,glow:40,draw:(o,X,Y)=>{ const r=mcRoom(); if(!r||!r.twin133||mcRS().solved) return; g.globalAlpha=0.75; art('twin')(o,TW.x,TW.y); g.globalAlpha=1; }};
+const plateObj=(x,y)=>({k:'deco',x:px(x),y:py(y)-8,glow:36,draw:(o,X,Y)=>{ const on=mcRS().solved, p=0.5+0.5*Math.sin(T*5); R('#000',X-8,Y-6,16,12); R(on?'#ffd23a':'#a0e8ff',X-7,Y-5,14,10); R('#ffffff',X-5,Y-4,4,2); if(!on){ g.globalAlpha=0.3*p; R('#ffffff',X-10,Y-8,20,16); g.globalAlpha=1; } }});
+const mirrorReset=(x,y)=>({k:'npc',x,y,solid:9,trad:24,glow:30,draw:(o,X,Y)=>{ R('#000',X-7,Y-14,14,14); R('#a0e8ff',X-6,Y-13,12,12); R('#000',X-3,Y-10,6,6); R('#ffffff',X-2,Y-9,4,4); },
+  talk:()=>{ const r=mcRoom(); if(mcRS().solved){ say(['* The mirror door is already open.']); return; } twinReset(r); try{ beep(520,0.06,'triangle',0.05); }catch(e){} mcToast('* Your reflection jumps back to the start.',1.8); }});
+function mirrorRoom(o){ o.x133=true; o.tick=twinTick; o.objs=(o.objs||[]).concat([tileLayer,twinObj,plateObj(o.twin133.plate[0],o.twin133.plate[1])]); return o; }
+// ---------- THE LOOPS ----------
+// every hall: W = back, and N/E/S - one goes forward, the other two loop you back to the gate.
+const LOOP={}; // room -> {gate,ok,n}
+const marker=(x,y,spr,still,good)=>({k:'deco',x,y,spr,still:!!still,good:!!good,m133:true,draw:(o,X,Y)=>{ const c=pxSprite(spr); if(!c) return; const ph=x*0.07+y*0.05;
+    const yy=still?Y-14:Y-14+Math.sin(T*2+ph)*4, rot=still?0:Math.sin(T*1.6+ph)*0.6; g.save(); g.translate(Math.round(X),Math.round(yy)); g.rotate(rot); g.drawImage(c,-c.width*1.5,-c.height*1.5,c.width*3,c.height*3); g.restore();
+    if(still){ for(let k=0;k<3;k++){ const a=T*2+k*2.1; R('#ffffff',X+Math.cos(a)*12,yy+Math.sin(a)*8,2,2); } } }});
+const resetBtn=(x,y,gate)=>({k:'npc',x,y,solid:9,trad:24,draw:(o,X,Y)=>{ R('#000',X-8,Y-8,16,9); R('#6a6a7a',X-7,Y-7,14,7); R('#000',X-6,Y-14,12,7); R('#e03c3c',X-5,Y-13,10,5); R('#ff8a8a',X-4,Y-13,4,1); },
+  talk:()=>say(['* A big red button: "RESET THE LOOP". Press it?'],()=>{ mcEnterRoom(6,gate,{x:340,y:124}); mcToast('* BOING! Back at the gate. The loop starts over.',2.2); })});
+function hall(i,o){ const L={gate:o.gate,ok:o.ok,n:o.n,rule:o.rule}; LOOP[i]=L; const r=ROOM[i]=Object.assign({banner:true,x133:true,entry125:ent.w,loop133:L},o.room);
+  r.wrong133=['n','e','s'].filter(d=>d!==o.ok); for(const d of r.wrong133) r[d]=o.gate; r[o.ok]=o.next;
+  const spot={n:[px(15),py(2)],e:[px(22),py(4)],s:[px(15),py(12)]}; r.objs=(r.objs||[]).concat([tileLayer,resetBtn(px(2),py(2),o.gate),sign(px(2),py(11),['* "BACK" (this door goes back the way you came)'])]);
+  for(const d of ['n','e','s']) r.objs.push(marker(spot[d][0],spot[d][1],o.marks[d],o.still?d===o.ok:false,d===o.ok));
+  return r; }
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const prev=MCS?MCS.room:null, prevCh=MCS?MCS.ch:null;
+    try{ if(ch===6&&prevCh===6&&MCS&&typeof from==='string'){ const L=LOOP[prev];
+        if(L&&from!=='w'&&room===L.gate){ MCS.flags.x133_wrong=(MCS.flags.x133_wrong||0)+1; const out=_e.call(this,ch,room,{x:340,y:124});
+          mcToast(L.rule==='duck'?'* WOBBLE! That door looped you back to the LOOP GATE. (Follow the RUBBER DUCK!)':'* WOBBLE! Back at the TANGLE GATE. (Follow the one thing that does NOT wobble!)',3); return out; }
+        if(LOOP[room]&&from!=='w') return _e.call(this,ch,room,{x:24,y:124});
+        if(LOOP[room]&&from==='w') return _e.call(this,ch,room,{x:200,y:124}); }
+      if(ch===6&&MCS&&prevCh===6){ const r=MC_CH[6].rooms[room]; if(r&&r.t133g&&prev===r[r.t133g]) mcRS(room,6).solved=true; } }catch(e){}
+    return _e.apply(this,arguments); }; }
+// =============================== ARRIVAL ===============================
+ROOM[1].e=5;
+ROOM[5]={name:'SIDEWAYS ALLEY',banner:true,w:1,e:2,n:7,enc:true,x133:true,flipX133:true,pal133:PAL.alley,prop133:PROP.pillar,entry125:ent.w,
+  map:M({w:1,e:1,n:1}).pts([[5,3],[5,11],[9,5],[9,9],[15,5],[15,9],[19,3],[19,11]],'T').done(),
+  enter:()=>{ mcToast('* SIDEWAYS ALLEY: LEFT and RIGHT are swapped here! (UP and DOWN are normal.)',3.2); if(!mcFlag('x133_alley')){ mcSet('x133_alley'); } },
+  objs:[tileLayer,who(px(12),py(11),'bob',['* BACKWARDS BOB: !olleH ...oops. I mean: Hello!','* BACKWARDS BOB: In this alley, LEFT is RIGHT and RIGHT is LEFT. Up and down still work.','* BACKWARDS BOB: Just tap a direction and watch which way you go. Then keep going!','* BACKWARDS BOB: North is the LOST LOBBY. East is THE JUMBLED ROOM.']),
+   sign(px(3),py(5),['* .SDRAWKCAB SI THGIR DNA TFEL','* (LEFT AND RIGHT IS BACKWARDS.)']),walker(px(12),py(3),px(7),px(17),'glitchling',24)]};
+{ const r=ROOM[7]; Object.assign(r,{s:5,x133:true,pal133:PAL.lobby,prop133:PROP.tv,entry125:ent.s,map:M({s:1}).pts([[3,3],[21,3],[3,11],[21,11],[6,5],[13,4]],'T').done()}); }
+ROOM[2].w=5; ROOM[2].e=GATE1; ROOM[2].t133g='e';
+// =============================== LOOP 1: THE LOOPY HALLS (follow the duck) ===============================
+ROOM[GATE1]={name:'LOOP GATE',banner:true,w:2,e:H1,x133:true,pal133:PAL.gate1,prop133:PROP.clock,entry125:ent.w,
+  map:M({w:1,e:1}).rect(11,5,13,8,'T').pts([[3,3],[3,11],[21,3],[21,11]],'T').done(),
+  enter:once('x133_gate1',['* The LOOP GATE. A giant melting clock stands in the middle. Tick... tock... tick...','* You will see this clock a lot. That is OK!']),
+  objs:[tileLayer,save(px(6),py(10),['* A star glows next to the giant clock.','* No matter how loopy it gets, you can always come back here.']),
+   who(px(7),py(4),'lou',()=>mcFlag('x133_loop1')?['* LOOPY LOU: You got through the LOOPY HALLS! Wheee!']:(MCS.flags.x133_wrong||0)>=3?['* LOOPY LOU: Back again? No problem! Look at the THREE doors in each hall.','* LOOPY LOU: Next to every door floats something. Only ONE of them is a yellow RUBBER DUCK.','* LOOPY LOU: Walk through the door with the DUCK. Three ducks in a row and you are out!']:['* LOOPY LOU: Hi hi! I am LOOPY LOU. Welcome to the LOOPY HALLS!','* LOOPY LOU: East are three halls. Each one has THREE doors. Two doors loop you right back HERE.','* LOOPY LOU: The trick: FOLLOW THE RUBBER DUCK. It always floats next to the right door.','* LOOPY LOU: And if you get mixed up, press the big RED BUTTON. It brings you back here to start over.']),
+   sign(px(20),py(6),['* "THE LOOPY HALLS. FOLLOW THE DUCK."','* (A little drawing of a rubber duck, smiling.)'])],
+  float:[[60,40,'fl_duck',0],[340,210,'fl_duck',1.5]]};
+hall(H1,{gate:GATE1,ok:'n',next:H2,n:1,rule:'duck',marks:{n:'fl_duck',e:'fl_shoe',s:'fl_toast'},room:{name:'LOOPY HALL 1',w:GATE1,pal133:PAL.hall1,prop133:PROP.tv,map:M({w:1,e:1,n:1,s:1}).pts([[5,4],[19,4],[5,10],[19,10]],'T').done(),float:[[200,60,'fl_sofa',0]]}});
+hall(H2,{gate:GATE1,ok:'s',next:H3,n:2,rule:'duck',marks:{n:'fl_cone',e:'fl_brella',s:'fl_duck'},room:{name:'LOOPY HALL 2',w:H1,pal133:PAL.hall2,prop133:PROP.tv,map:M({w:1,e:1,n:1,s:1}).rect(6,3,8,4,'T').rect(16,10,18,11,'T').done(),float:[[200,60,'fl_fridge',0]]}});
+hall(H3,{gate:GATE1,ok:'e',next:8,n:3,rule:'duck',marks:{n:'fl_shoe',e:'fl_duck',s:'fl_fridge'},room:{name:'LOOPY HALL 3',w:H2,pal133:PAL.hall3,prop133:PROP.tv,map:M({w:1,e:1,n:1,s:1}).rect(9,4,9,10,'T').rect(15,4,15,10,'T').done(),float:[[200,60,'fl_brella',0]]}});
+// =============================== MELTED TOWN (hub) ===============================
+{ const r=ROOM[8]; Object.assign(r,{w:H3,n:9,e:10,x133:true,pal133:PAL.town,prop133:PROP.house,entry125:ent.w,
+   map:M({w:1,n:1,e:1}).rect(2,2,4,3,'T').rect(20,2,22,3,'T').rect(20,11,22,12,'T').pts([[9,11],[2,9]],'T').done()});
+  const _en=r.enter; r.enter=function(){ if(!mcFlag('x133_loop1')){ mcSet('x133_loop1'); mcSave(); mcToast('* Out of the LOOPY HALLS! Welcome to MELTED TOWN.',2.6); } if(_en) return _en.apply(this,arguments); };
+  for(const o of r.objs){ if(o.k==='sign'&&o.x===200&&o.y===40) o.talk=()=>say(['* NORTH: THE GLITCH HOUSE.  EAST: THE TWIN MIRROR, then FLIP-FLOP STREET.','* WEST: THE LOOPY HALLS (they lead back to the LOOP GATE).']); } }
+{ const r=ROOM[9]; Object.assign(r,{s:8,x133:true,pal133:PAL.town,prop133:PROP.house,entry125:ent.s,map:M({s:1}).rect(2,2,4,2,'T').rect(20,2,22,2,'T').pts([[2,7],[22,7],[9,9],[15,9]],'T').done()}); }
+// =============================== MIRROR + FLIP ===============================
+ROOM[10]=mirrorRoom({name:'THE TWIN MIRROR',banner:true,w:8,e:FLIPST,enc:false,pal133:PAL.mirror,prop133:PROP.shard,entry125:ent.w,t133g:'e',twin133:{start:[23,7],plate:[21,2]},
+  map:M({w:1,e:1}).rect(12,1,12,13,'M').rect(12,6,12,8,'G').rect(15,4,23,4,'T').pts([[4,3],[4,11]],'T').done(),
+  enter:once('x133_twin',['* A giant mirror cuts the room in half. Your REFLECTION stands on the other side...','* ...and it moves BACKWARDS. You go left, it goes right!']),
+  objs:[sign(px(6),py(7),['* "GET YOUR REFLECTION ONTO THE SHINY PLATE. THE MIRROR DOOR WILL OPEN."','* (Your reflection bumps into ITS walls, not yours. Walk where it needs to go... backwards!)']),
+   mirrorReset(px(2),py(12))]});
+ROOM[FLIPST]={name:'FLIP-FLOP STREET',banner:true,w:10,e:11,enc:true,x133:true,zone133:true,pal133:PAL.flip,prop133:PROP.pillar,entry125:ent.w,
+  map:M({w:1,e:1}).rect(5,1,7,13,'u').rect(12,1,14,13,'u').rect(18,1,20,13,'u').pts([[6,7],[13,6],[13,7],[13,8],[19,7],[9,3],[16,11]],'T').done(),
+  enter:once('x133_flipst',['* FLIP-FLOP STREET. The purple stripes are UPSIDE-DOWN zones.','* Step on a stripe and everything goes backwards. Step off and it goes back to normal.']),
+  objs:[tileLayer,who(px(10),py(11),'stan',['* STILL STAN: Hello. I am STILL STAN. I never wobble. Not even a little.','* STILL STAN: On a stripe, push the OPPOSITE way. Off a stripe, push the normal way.','* STILL STAN: Later you will meet the TANGLED HALLS. There, follow the thing that is still. Like me.']),
+   walker(px(10),py(4),px(9),px(11),'cursorcrab',20)]};
+ROOM[11]={name:'WOBBLE BRIDGE',banner:true,w:FLIPST,e:12,enc:false,x133:true,flip:true,pal133:PAL.void,prop133:PROP.pillar,entry125:ent.w,
+  map:(()=>{ const m=M({w:1,e:1}).rect(3,1,22,13,'v'); const CORN=[[1,7],[4,7],[4,3],[10,3],[10,11],[16,11],[16,4],[20,4],[20,7],[23,7]];
+    for(let i=0;i<CORN.length-1;i++){ const [x0,y0]=CORN[i],[x1,y1]=CORN[i+1]; const dx=Math.sign(x1-x0),dy=Math.sign(y1-y0); let x=x0,y=y0; for(;;){ m.set(x,y,'.'); m.set(x+1,y,'.'); m.set(x,y+1,'.'); m.set(x+1,y+1,'.'); if(x===x1&&y===y1) break; x+=dx; y+=dy; } }
+    return m.done(); })(),
+  enter:()=>mcToast('* WOBBLE BRIDGE is UPSIDE-DOWN! (LEFT goes RIGHT, UP goes DOWN.) The void is soft - you can\'t fall in.',3.4),
+  objs:[tileLayer,sign(px(2),py(9),['* "UPSIDE-DOWN BRIDGE. TAKE IT SLOW. THE VOID WILL NOT LET YOU FALL."'])]};
+ROOM[12]=mirrorRoom({name:'MIRROR MAZE',banner:true,dark:true,w:11,e:GATE2,enc:false,pal133:PAL.dark,prop133:PROP.shard,entry125:ent.w,t133g:'e',twin133:{start:[23,7],plate:[14,12]},
+  map:M({w:1,e:1}).rect(12,1,12,13,'M').rect(12,6,12,8,'G').rect(13,9,21,9,'T').rect(15,5,23,5,'T').rect(18,11,18,13,'T').pts([[5,4],[5,10]],'T').done(),
+  enter:once('x133_maze',['* The MIRROR MAZE. It is dark... but your reflection GLOWS.','* Its side of the mirror is a maze. Guide it down to the shiny plate.']),
+  objs:[sign(px(3),py(4),['* "THE REFLECTION GOES WHERE YOU GO. UP IS UP. LEFT IS RIGHT."'],),mirrorReset(px(2),py(12)),walker(px(6),py(2),px(3),px(9),'floppyghost',18)]});
+// =============================== LOOP 2: THE TANGLED HALLS (follow the still thing) ===============================
+ROOM[GATE2]={name:'TANGLE GATE',banner:true,w:12,e:T1,n:6,x133:true,pal133:PAL.gate2,prop133:PROP.stone,entry125:ent.w,
+  map:M({w:1,e:1,n:1}).pts([[10,5],[14,5],[10,9],[14,9],[12,4],[12,10],[3,3],[21,11]],'T').done(),
+  enter:once('x133_gate2',['* The TANGLE GATE. A ring of white stones. Inside the ring, nothing moves at all.']),
+  objs:[tileLayer,save(px(12),py(7),['* In the middle of the stone ring, a star sits perfectly still.','* It is very quiet here. You feel calm.']),
+   sign(px(20),py(6),['* "THE TANGLED HALLS. EVERYTHING WOBBLES... EXCEPT THE WAY OUT."','* "NORTH: THE STILL ROOM."']),
+   who(px(6),py(11),'stilla',()=>mcFlag('x133_loop2')?['* STILLA: You found the still path. Very good.']:['* STILLA: I am STILLA. In the TANGLED HALLS, all three doors have the same thing floating next to them.','* STILLA: Two of them wobble and spin. ONE of them stays perfectly still and sparkles.','* STILLA: Walk through the door with the STILL one. If you get lost, the red button brings you back here.'])],
+  float:[[60,40,'fl_cone',0],[340,40,'fl_fridge',1]]};
+ROOM[6]={name:'THE STILL ROOM',banner:true,s:GATE2,w:null,e:null,x133:true,pal133:PAL.still,prop133:PROP.stone,entry125:ent.s,
+  map:M({s:1}).pts([[6,4],[18,4],[6,10],[18,10]],'T').done(),
+  enter:once('x133_still',['* THE STILL ROOM. Nothing floats. Nothing wobbles. Even the dust stays put.']),
+  objs:[tileLayer,chest(px(12),py(4),'tea',['* A perfectly still teapot. You got a LEAF TEA.']),heal(px(4),py(7),'a very calm cookie'),
+   sign(px(20),py(7),['* "BE STILL. LOOK CLOSELY. THE ONE THAT DOES NOT MOVE IS THE ONE THAT KNOWS THE WAY."'])]};
+hall(T1,{gate:GATE2,ok:'s',next:T2,n:1,rule:'still',still:true,marks:{n:'fl_cone',e:'fl_cone',s:'fl_cone'},room:{name:'TANGLED HALL 1',w:GATE2,pal133:PAL.tang1,prop133:PROP.hedge,map:M({w:1,e:1,n:1,s:1}).rect(5,3,6,4,'T').rect(18,10,19,11,'T').pts([[9,9]],'T').done(),float:[[200,60,'fl_cone',0],[100,200,'fl_cone',2]]}});
+hall(T2,{gate:GATE2,ok:'e',next:T3,n:2,rule:'still',still:true,marks:{n:'fl_fridge',e:'fl_fridge',s:'fl_fridge'},room:{name:'TANGLED HALL 2',w:T1,pal133:PAL.tang2,prop133:PROP.hedge,map:M({w:1,e:1,n:1,s:1}).rect(8,5,8,9,'T').rect(17,3,18,3,'T').rect(17,11,18,11,'T').done(),float:[[200,60,'fl_fridge',0],[300,200,'fl_fridge',2]]}});
+hall(T3,{gate:GATE2,ok:'n',next:13,n:3,rule:'still',still:true,marks:{n:'fl_brella',e:'fl_brella',s:'fl_brella'},room:{name:'TANGLED HALL 3',w:T2,pal133:PAL.tang3,prop133:PROP.hedge,map:M({w:1,e:1,n:1,s:1}).rect(5,9,8,10,'T').rect(17,4,19,5,'T').pts([[12,8]],'T').done(),float:[[200,60,'fl_brella',0],[60,200,'fl_brella',2]]}});
+// =============================== MIRRORMAW, ECHOES, THE KING ===============================
+{ const r=ROOM[13]; Object.assign(r,{s:T3,e:14,w:null,x133:true,pal133:PAL.mirror,prop133:PROP.shard,entry125:ent.s,map:M({s:1,e:1,gateE:1}).pts([[5,3],[5,11],[19,3],[19,11],[9,3],[15,3]],'T').done()});
+  const _en=r.enter; r.enter=function(){ if(!mcFlag('x133_loop2')){ mcSet('x133_loop2'); mcSave(); } if(_en) return _en.apply(this,arguments); }; }
+{ const r=ROOM[14]; Object.assign(r,{w:13,e:3,n:GARDEN,x133:true,pal133:PAL.echo,prop133:PROP.pillar,entry125:ent.w,map:M({w:1,e:1,n:1}).pts([[3,2],[9,2],[15,2],[21,2],[3,12],[21,12],[8,12],[16,12]],'T').done()}); }
+ROOM[GARDEN]={name:'BACKWARDS GARDEN',banner:true,s:14,x133:true,flipX133:true,pal133:PAL.garden,prop133:PROP.hedge,entry125:ent.s,
+  map:M({s:1}).rect(2,10,10,10,'T').rect(14,10,22,10,'T').rect(5,6,19,6,'T').pts([[3,3],[21,3]],'T').done(),
+  enter:()=>mcToast('* BACKWARDS GARDEN: LEFT and RIGHT are swapped here, too!',2.6),
+  objs:[tileLayer,chest(px(12),py(3),'pie',['* A pie baked upside-down. It tastes the right way up. You got a BERRY PIE.']),gold(px(20),py(8),50,'50 G growing on a backwards flower'),
+   who(px(4),py(8),'bob',['* BACKWARDS BOB: !nedrag ym ot emocleW','* BACKWARDS BOB: ...Welcome to my garden! I grow flowers from the top down.','* BACKWARDS BOB: The KING is just east of the HALL OF ECHOES. His crown keeps sliding off. Be nice to him?'])]};
+{ const r=ROOM[3]; Object.assign(r,{w:14,x133:true,pal133:PAL.throne,prop133:PROP.tv,entry125:ent.w,map:M({w:1,e:1,gateE:1}).rect(1,1,23,1,'T').rect(1,13,23,13,'T').pts([[3,4],[21,4],[3,10],[21,10],[8,3],[16,11]],'T').done()}); }
+// room canvas palettes/props
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); if(!(MCS&&MCS.ch===6&&r&&r.pal133)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=ch.pal, oldP=ch.prop;
+    if(fresh){ ch.pal=r.pal133; if(r.prop133) ch.prop=r.prop133; }
+    let c; try{ c=_rc(); } finally { ch.pal=old; ch.prop=oldP; } return c; }; }
+// ---------- old saves ----------
+const REWORK=[3,5,6,7,8,9,10,11,12,13,14,GATE1,H1,H2,H3,FLIPST,GATE2,T1,T2,T3,GARDEN];
+const KEEPGONE=[3,7,8,9,13,14]; const FRESH=new Set();
+for(const i of REWORK) ROOM[i].v133=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===6){ const room=MC_CH[6].rooms[r];
+      if(room&&room.v133&&!st.v133){ st.v133=1; FRESH.add(r); st.blocks=[]; room.map.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='B') st.blocks.push([x,y]); })); delete st.seq; delete st.pathDone; delete st.lev;
+        if(r!==13&&r!==3){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=!room.map.some(r2=>r2.includes('G'))||!!(MCS&&MCS.flags&&MCS.flags.boss_distking); } } } return st; }; }
+function oldProgress(){ if(!MCS||MCS.flags.x133_init) return; MCS.flags.x133_init=1;
+  const order=[0,1,5,7,2,GATE1,H1,H2,H3,8,9,10,FLIPST,11,12,GATE2,6,T1,T2,T3,13,14,GARDEN,3,4]; const at=MCS.ch===6?order.indexOf(MCS.room):0;
+  if(mcFlag('boss_distking')||at>=order.indexOf(8)) mcSet('x133_loop1'); if(mcFlag('boss_distking')||mcFlag('mb_mirrormaw')||at>=order.indexOf(13)) mcSet('x133_loop2'); }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===6){ const r=mcRoom(); oldProgress();
+      if(FRESH.has(MCS.room)&&r.entry125){ P.x=r.entry125[0]; P.y=r.entry125[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } } }catch(e){} return r0; }; }
+{ const _e2=mcEnterRoom; mcEnterRoom=function(ch,room,from){ try{ if(ch===6&&MCS) oldProgress(); }catch(e){} return _e2.apply(this,arguments); }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+// FILE 2 ready save (?loadsave=ch6) is written before this module loads: give it the 10 new rooms as finished too.
+try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.getItem(k); if(!raw) continue; const S=JSON.parse(raw); if(!S||!S.flags||!S.flags.ready_ch6||!S.rs) continue; let ch=false;
+  for(let i=15;i<ROOM.length;i++) if(!S.rs['6_'+i]){ S.rs['6_'+i]={solved:true,blocks:[],gone:{},away:{},v133:1}; ch=true; }
+  if(ch) localStorage.setItem(k,JSON.stringify(S)); } }catch(e){}
+window.__D133={rooms:ROOM.map(r=>r.name),GATE1,H1,H2,H3,FLIPST,GATE2,T1,T2,T3,GARDEN,LOOP,TW,twinReset,twinBlocked};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='891759b191a342c7';
+const GAME_BUILD='7ce22c6175dfe7f2';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
