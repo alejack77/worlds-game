@@ -30520,12 +30520,267 @@ if(window.__CR122&&__CR122.patch) __CR122.patch();
 window.__C125={rooms:ROOM.map(r=>r.name),TOWN,SQUARE,LANE,KSTREET,TOPIARY,POND,GREEN,QROAD,DIG,SCULPT,HALL,RES:RES.map(r=>r[0]),gateOpen,rescued};
 })();
 
+// ======================= v128: CHAPTER 4 TOY WORLD REWORK - THE BIG SHELF CLIMB =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Toy World is no longer the shared template. It is now a VERTICAL CLIMB up a giant toy shelf: the rug at the bottom,
+// then the BLOCK SHELF, the DOLL SHELF, the GAME SHELF and the TOP SHELF, where A-BOMB races around knocking toys off,
+// one shelf at a time. You climb north. New mechanic: WIND-UP TOYS. Walk up behind a wind-up toy and wind it:
+// it walks away from you in a straight line, turns when it bumps into something (right first, then left), and
+// clicks any TOY BUTTON it walks over (buttons are too small for knight boots). Buttons open gates and drop ladders.
+// Rooms keep their numbers (saves never move): 0-13 stay, reworked in place where needed; 14-24 are new. 14 -> 25 rooms.
+// Kept: TOY BOX LANDING, PLAYROOM, BLOCK FORT (crates), A-BOMB'S RACETRACK, JACK RATTLEBOX, A-BOMB, the toytown folk,
+// save stars, both hidden Glubbbs (TOY ATTIC + TOYTOWN SQUARE). New characters are drawn here in code. No callbacks.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[4]||MC_CH[4].t128||typeof D98==='undefined') return;
+const C=MC_CH[4]; if(C.rooms.length!==14) return; C.t128=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  rug:{...BASE},
+  wood:{...BASE,floor:'#c08850',floor2:'#c89058',speck:'#a06a38',wall:'#7a4a24',wallHi:'#a0683a',wall2:'#4a2a12'},
+  doll:{...BASE,floor:'#f0b8c8',floor2:'#f4c4d2',speck:'#ffffff60',wall:'#c05a80',wallHi:'#e080a8',wall2:'#803a58'},
+  game:{...BASE,floor:'#3a8a4a',floor2:'#f0e8d0',speck:'#00000020',wall:'#2a5a8a',wallHi:'#4a7ab0',wall2:'#183a5a'},
+  track:{...BASE,floor:'#6a8a5a',floor2:'#708f60',speck:'#00000020',wall:'#2a5a8a',wallHi:'#4a7ab0',wall2:'#183a5a'},
+  crayon:{...BASE,floor:'#f8f0d8',floor2:'#f0e8cc',speck:'#e03c3c50',wall:'#3c64e0',wallHi:'#80a0ff',wall2:'#203a90'},
+  dark:{...BASE,floor:'#5a4a6a',floor2:'#5e4e70',speck:'#00000030',wall:'#3a2a4a',wallHi:'#5a4a6a',wall2:'#1e1428'},
+  top:{...BASE,floor:'#8a6ab8',floor2:'#9070c0',speck:'#ffffff30',wall:'#4a2a7a',wallHi:'#6a4aa0',wall2:'#2a1450'},
+  attic:{...BASE,floor:'#a89070',floor2:'#b09878',speck:'#ffffff40',wall:'#6a5038',wallHi:'#8a7058',wall2:'#3a2818'},
+};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'#', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c=o.gateN?'G':'.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*3+y*7)%23===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+// ---------- WIND-UP TOYS ----------
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const RUN={};
+const K=(x,y)=>x+'_'+y;
+function toysOf(st,r){ if(!st.toys||st.toys.length!==(r.toys128||[]).length) st.toys=(r.toys128||[]).map(t=>({x:t.x,y:t.y,d:t.d||1})); return st.toys; }
+function toyBlocked(r,st,i,tx,ty){ if(tx<=0||tx>=24||ty<=0||ty>=14) return true; if(mcSolidT(tx,ty,true)) return true;
+  return toysOf(st,r).some((t,j)=>j!==i&&t.x===tx&&t.y===ty); }
+function nextStep(r,st,i){ const t=st.toys[i]; for(const turn of [0,1,3,2]){ const d=(t.d+turn)%4, nx=t.x+DIRS[d][0], ny=t.y+DIRS[d][1]; if(!toyBlocked(r,st,i,nx,ny)) return {d,nx,ny}; } return null; }
+function pressAt(r,st,x,y){ if(rawT(r,x,y)!=='+') return; st.sw=st.sw||{}; const k=K(x,y); if(st.sw[k]) return; st.sw[k]=1; MC_RC=null;
+  try{ beep(660,0.06,'square',0.05); setTimeout(()=>beep(880,0.08,'square',0.05),70); }catch(e){}
+  mcToast('* CLICK! A toy button goes down.',1.4); if(r.onSwitch) r.onSwitch(st); mcSave(); }
+const rawT=(r,x,y)=>(y<0||y>=15)?'#':r.map[y][Math.max(0,Math.min(24,x))];
+function swDone(r,st){ const all=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='+') all.push(K(x,y)); })); return all.every(k=>st.sw&&st.sw[k]); }
+function wind(i,d){ const r=mcRoom(), st=mcRS(), toys=toysOf(st,r), t=toys[i], key=MCS.room+'_'+i; if(RUN[key]) return;
+  if(d===undefined){ const dx=t.x*16+8-P.x, dy=t.y*16+12-P.y; d=Math.abs(dx)>=Math.abs(dy)?(dx>0?1:3):(dy>0?2:0); }
+  t.d=d; const s=nextStep(r,st,i); if(!s){ say(['* The toy buzzes, but it is boxed in. It can\'t go anywhere.']); return; }
+  RUN[key]={i,t:0,fuel:(r.toys128[i].fuel||r.fuel||30),to:s}; t.d=s.d;
+  try{ for(let k=0;k<4;k++) setTimeout(()=>beep(300+k*60,0.03,'square',0.03),k*60); }catch(e){} }
+function stepRun(r,st,key,dt){ const R0=RUN[key]; if(!R0) return; const t=st.toys[R0.i]; R0.t+=dt*3.2;
+  while(R0.t>=1&&RUN[key]){ R0.t-=1; t.x=R0.to.nx; t.y=R0.to.ny; t.d=R0.to.d; R0.fuel--; pressAt(r,st,t.x,t.y);
+    const s=R0.fuel>0?nextStep(r,st,R0.i):null; if(!s){ delete RUN[key]; mcSave(); break; } R0.to=s; } }
+function runAllNow(){ const r=mcRoom(), st=mcRS(); for(const k of Object.keys(RUN)) if(k.startsWith(MCS.room+'_')){ let n=0; while(RUN[k]&&n++<500) stepRun(r,st,k,0.4); } }
+function toyTick(dt){ if(!MCS||MCS.ch!==4) return; const r=mcRoom(), st=mcRS(); toysOf(st,r); dt=Math.min(dt||0.016,0.05);
+  for(const k of Object.keys(RUN)) if(k.startsWith(MCS.room+'_')) stepRun(r,st,k,dt); }
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ for(const k of Object.keys(RUN)) delete RUN[k];
+    try{ if(ch===4&&MCS){ const r=MC_CH[4].rooms[room]; if(r&&r.t128g){ const st=mcRS(room,4);
+        if(r.t128g==='e'&&from==='w') st.solved=true; if(r.t128g==='n'&&from==='s'){ st.solved=true; if(r.ladderFlag) mcSet(r.ladderFlag); } } } }catch(e){}
+    return _e.apply(this,arguments); }; }
+// toy drawings (brand new, drawn in code)
+function drawToy(kind,X,Y,d,on){ const bob=on?Math.round(Math.abs(Math.sin(T*14))*2):0, Q=(x,y,w,h,c)=>R(c,X+x,Y+y-bob,w,h), f=(d===3)?-1:1;
+  const key=()=>{ const a=on?T*14:0; Q(-1,-22,2,5,'#1a1a1a'); R('#c8a040',X-5+Math.cos(a)*2,Y-25-bob,10,3); R('#1a1a1a',X-5+Math.cos(a)*2,Y-26-bob,10,1); };
+  if(kind==='mouse'){ Q(-9,-12,18,12,'#1a1a1a'); Q(-8,-11,16,10,'#b0b0c0'); Q(f*4,-14,5,4,'#1a1a1a'); Q(f*4+1,-13,3,2,'#ffb0c0'); Q(f*7,-8,2,2,'#1a1a1a'); Q(-f*10,-5,4,1,'#ffb0c0'); Q(-6,-1,3,2,'#1a1a1a'); Q(3,-1,3,2,'#1a1a1a'); }
+  else if(kind==='soldier'){ Q(-6,-24,12,24,'#1a1a1a'); Q(-5,-23,10,6,'#2a2a6a'); Q(-5,-17,10,5,'#f0c8a0'); Q(-3,-15,2,2,'#1a1a1a'); Q(1,-15,2,2,'#1a1a1a'); Q(-5,-12,10,7,'#d83a3a'); Q(-1,-12,2,7,'#ffd23a'); Q(-5,-5,4,5,'#2a2a6a'); Q(1,-5,4,5,'#2a2a6a'); }
+  else if(kind==='robot'){ Q(-8,-22,16,22,'#1a1a1a'); Q(-7,-21,14,9,'#a0b0c8'); Q(-4,-18,3,3,'#3cf0a0'); Q(1,-18,3,3,'#3cf0a0'); Q(-7,-11,14,8,'#7a8aa8'); Q(-2,-9,4,3,'#ff5a5a'); Q(-6,-3,4,3,'#4a5a78'); Q(2,-3,4,3,'#4a5a78'); Q(-1,-25,2,4,'#1a1a1a'); }
+  else if(kind==='duck'){ Q(-9,-14,18,14,'#1a1a1a'); Q(-8,-13,16,12,'#ffd23a'); Q(f*2,-20,8,8,'#1a1a1a'); Q(f*2+1,-19,6,6,'#ffd23a'); Q(f*7,-16,5,3,'#ff8a2a'); Q(f*4+1,-18,2,2,'#1a1a1a'); Q(-3,-1,6,2,'#ff8a2a'); }
+  else if(kind==='frog'){ Q(-9,-12,18,12,'#1a1a1a'); Q(-8,-11,16,10,'#3cc050'); Q(-7,-15,5,5,'#1a1a1a'); Q(2,-15,5,5,'#1a1a1a'); Q(-6,-14,3,3,'#ffffff'); Q(3,-14,3,3,'#ffffff'); Q(-5,-13,1,1,'#1a1a1a'); Q(4,-13,1,1,'#1a1a1a'); Q(-4,-6,8,1,'#1a6a2a'); }
+  else if(kind==='car'){ Q(-11,-12,22,12,'#1a1a1a'); Q(-10,-11,20,6,'#3c64e0'); Q(-6,-15,12,5,'#1a1a1a'); Q(-5,-14,10,3,'#c8f0ff'); Q(-9,-4,6,4,'#1a1a1a'); Q(3,-4,6,4,'#1a1a1a'); Q(-8,-3,3,2,'#888'); Q(4,-3,3,2,'#888'); }
+  else if(kind==='train'){ Q(-11,-18,22,18,'#1a1a1a'); Q(-10,-11,20,7,'#d83a3a'); Q(f*2-4,-17,8,7,'#3a3a3a'); Q(-f*7-2,-17,4,6,'#3a3a3a'); Q(-9,-4,5,4,'#ffd23a'); Q(4,-4,5,4,'#ffd23a'); if(on) R('#ffffff90',X-f*8-3,Y-26-bob+Math.sin(T*9)*2,5,4); }
+  else if(kind==='ladybug'){ Q(-9,-12,18,12,'#1a1a1a'); Q(-8,-11,16,10,'#e03c3c'); Q(-1,-11,2,10,'#1a1a1a'); Q(-6,-9,3,3,'#1a1a1a'); Q(3,-6,3,3,'#1a1a1a'); Q(f*6,-12,5,6,'#1a1a1a'); }
+  else if(kind==='firefly'){ const gl=0.5+0.5*Math.sin(T*6); R('rgba(255,240,120,'+(0.25+0.25*gl)+')',X-12,Y-22-bob,24,22); Q(-6,-12,12,10,'#1a1a1a'); Q(-5,-11,10,8,'#5a4a3a'); Q(-5,-5,10,3,'#fff07a'); Q(-8,-15,6,4,'#c8f0ff'); Q(2,-15,6,4,'#c8f0ff'); }
+  key(); }
+function toyObj(i){ const o={k:'npc',solid:0,trad:26,toy128:i,
+  get x(){ const r=mcRoom(), st=mcRS(), t=toysOf(st,r)[i]; if(!t) return -99; const R0=RUN[MCS.room+'_'+i]; return (R0?t.x+(R0.to.nx-t.x)*Math.min(1,R0.t):t.x)*16+8; },
+  get y(){ const r=mcRoom(), st=mcRS(), t=toysOf(st,r)[i]; if(!t) return -99; const R0=RUN[MCS.room+'_'+i]; return (R0?t.y+(R0.to.ny-t.y)*Math.min(1,R0.t):t.y)*16+14; },
+  draw:(q,X,Y)=>{ const r=mcRoom(), st=mcRS(), t=toysOf(st,r)[i]; drawToy(r.toys128[i].k,X,Y,t?t.d:1,!!RUN[MCS.room+'_'+i]); },
+  talk:()=>{ const r=mcRoom(); const nm=r.toys128[i].name||'A WIND-UP TOY'; say(['* '+nm+'. A big brass key sticks out of its back.','* You give the key a few good turns... zzzrrrk zzzrrrk...'],()=>wind(i)); }};
+  Object.defineProperty(o,'glow',{get(){ return mcRoom().toys128&&mcRoom().toys128[i]&&mcRoom().toys128[i].glow||0; }}); return o; }
+function toyReset(x,y){ return {k:'sign',x,y,trad:24,draw:(o,X,Y)=>{ R('#000',X-8,Y-18,16,14); R('#ffd23a',X-7,Y-17,14,12); R('#e03c3c',X-4,Y-14,8,6); R('#000',X-1,Y-5,3,6); },
+  talk:()=>{ const r=mcRoom(), st=mcRS(); say(['* A TOY BOX with a sign: "TOYS IN A SILLY SPOT? OPEN ME AND THEY HOP BACK HOME."','* (Buttons already clicked stay clicked.)'],()=>{ for(const k of Object.keys(RUN)) delete RUN[k];
+      st.toys=(r.toys128||[]).map(t=>({x:t.x,y:t.y,d:t.d||1})); st.blocks=[]; r.map.forEach((row,yy)=>[...row].forEach((c,xx)=>{ if(c==='B') st.blocks.push([xx,yy]); })); MC_RC=null; mcSave(); mcToast('* Boing boing! The toys hop back home.',1.6); }); }}; }
+// room canvas: per-shelf colours, toy buttons, train rails
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); if(!(MCS&&MCS.ch===4&&r&&r.pal128)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=ch.pal; if(fresh) ch.pal=r.pal128;
+    let c; try{ c=_rc(); } finally { ch.pal=old; }
+    if(fresh){ const t=c.getContext('2d'), st=mcRS(), Q=(x,y,w,h,col)=>{ t.fillStyle=col; t.fillRect(x,y,w,h); };
+      if(r.rails) for(const [x,y] of r.rails){ const X=x*16,Y=y*16; Q(X,Y,16,16,'#8a6a4a'); for(let k=0;k<4;k++) Q(X+1+k*4,Y+2,2,12,'#5a3a1a'); Q(X,Y+4,16,2,'#c8c8d8'); Q(X,Y+10,16,2,'#c8c8d8'); }
+      for(let y=0;y<15;y++) for(let x=0;x<25;x++) if(r.map[y][x]==='+'){ const X=x*16,Y=y*16, on=st.sw&&st.sw[K(x,y)];
+        Q(X+1,Y+3,14,12,'#1a1a1a'); Q(X+2,Y+4,12,10,'#e0e0e8'); Q(X+4,Y+(on?8:5),8,on?5:7,'#000'); Q(X+5,Y+(on?9:6),6,on?3:5,on?'#40c050':'#e03c3c'); } }
+    return c; }; }
+// ---------- new characters (drawn here in code, all brand new) ----------
+function doll(X,Y,o){ const b=Math.round(Math.sin(T*2.2+X)*1), q=(x,y,w,h,c)=>R(c,X+x,Y+y+b,w,h);
+  if(o.tin){ q(-6,-26,12,26,'#1a1a1a'); q(-5,-25,10,6,o.hat||'#2a2a6a'); q(-5,-19,10,5,'#f0c8a0'); q(-3,-17,2,2,'#1a1a1a'); q(1,-17,2,2,'#1a1a1a'); q(-5,-14,10,8,o.col); q(-5,-6,4,6,'#2a2a6a'); q(1,-6,4,6,'#2a2a6a'); q(-1,-14,2,8,'#ffd23a'); return; }
+  if(o.robot){ q(-8,-22,16,22,'#1a1a1a'); q(-7,-21,14,9,o.col); q(-4,-18,3,3,'#ffe060'); q(1,-18,3,3,'#ffe060'); q(-7,-11,14,8,'#5a6a88'); q(-6,-3,4,3,'#3a4a68'); q(2,-3,4,3,'#3a4a68'); if(o.wrench) q(8,-14,3,9,'#c8c8d8'); return; }
+  if(o.die){ q(-9,-18,18,18,'#1a1a1a'); q(-8,-17,16,16,'#ffffff'); q(-5,-14,3,3,'#e03c3c'); q(2,-7,3,3,'#e03c3c'); q(-2,-11,3,3,'#e03c3c'); q(-6,-1,4,2,'#1a1a1a'); q(2,-1,4,2,'#1a1a1a'); return; }
+  q(-7,-26,14,26,'#1a1a1a'); q(-6,-25,12,10,o.hair||'#a05a2a'); q(-5,-22,10,7,'#f8d8c0'); q(-3,-20,2,2,'#1a1a1a'); q(1,-20,2,2,'#1a1a1a'); q(-2,-17,4,1,'#d05a6a'); q(-6,-15,12,11,o.col); q(-6,-4,4,4,'#f8d8c0'); q(2,-4,4,4,'#f8d8c0');
+  if(o.scope){ q(6,-21,9,3,'#1a1a1a'); q(7,-20,7,1,'#c8a040'); } if(o.brush){ q(6,-14,2,10,'#8a5a30'); q(5,-17,4,4,'#3c64e0'); } if(o.patch){ q(-6,-12,4,4,'#3c64e0'); q(2,-9,3,3,'#e0c040'); } if(o.sad){ q(-3,-20,2,1,'#5ab0ff'); } }
+const who=(x,y,o,lines,extra)=>Object.assign({k:'npc',x,y,solid:10,trad:30,draw:(q,X,Y)=>doll(X,Y,o),talk:()=>say(typeof lines==='function'?lines():lines.slice())},extra||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines.slice())});
+const gold=(x,y,n,label,extra)=>Object.assign({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }},extra||{});
+const heal=(x,y,label,extra)=>Object.assign({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }},extra||{});
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||26,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||6),mc:true},o)});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const deco=(x,y,fn,extra)=>Object.assign({k:'deco',x,y,draw:(o,X,Y)=>fn(X,Y)},extra||{});
+const broken=(x,y,c)=>deco(x,y,(X,Y)=>{ R('#1a1a1a',X-9,Y-6,18,7); R(c,X-8,Y-5,7,5); R(c,X+2,Y-4,6,4); R('#c8c8d8',X-1,Y-8,3,2); R('#1a1a1a',X+1,Y-11,1,4); });
+const lantern=(x,y)=>deco(x,y,(X,Y)=>{ R('#000',X-4,Y-14,8,12); R('#ff9020',X-3,Y-13,6,10); R('#ffe080',X-1,Y-11,2,5+Math.round(Math.sin(T*8+x))); },{glow:40});
+const ladder=(x)=>deco(x,8,(X,Y)=>{ if(!mcRS().solved) return; for(const dx of [-14,10]) R('#8a5a30',X+dx,0,4,40); for(let yy=4;yy<40;yy+=7) R('#c8904a',X-12,yy,24,3); });
+function gateTick(){ const st=mcRS(); if(!st.solved){ const r=mcRoom(); if(r.ladderFlag&&mcFlag(r.ladderFlag)){ st.solved=true; MC_RC=null; } } }
+function puzzleTick(dt){ toyTick(dt); gateTick(); }
+function solveSay(lines){ return (st)=>{ if(swDone(mcRoom(),st)&&!st.solved){ st.solved=true; MC_RC=null; try{ fanfareSmall(); }catch(e){} mcSave(); setTimeout(()=>{ if(!dialog) say(lines); },350); } }; }
+// ---------- keep what must stay ----------
+const ROOM=C.rooms;
+const ALLEY=14, STAIRS=15, DOLLROW=16, DOMINO=17, LOST=18, BOARD=19, EDGE=20, GARAGE=21, MARBLE=22, PAINT=23, PILE=24;
+const ent={w:[16,124],e:[384,124],n:[200,28],s:[200,212]};
+// ---------- THE RUG (floor) ----------
+ROOM[1].e=4;
+// 4 FOOT OF THE SHELF (its saved state is wiped on every load by an old fix, so it holds no puzzle: the ladder is a flag)
+ROOM[4]={name:'FOOT OF THE SHELF',banner:true,enc:false,w:1,e:5,n:ALLEY,pal128:PAL.rug,entry125:ent.w,t128g:'n',ladderFlag:'t128_ladder',tick:puzzleTick,
+  map:M({w:1,e:1,n:1,gateN:1}).pts([[5,2],[6,2],[18,2],[19,2],[3,11],[21,11],[8,12],[16,12]],'T').done(),
+  enter:once('t128_foot',['* A toy shelf so tall you can\'t see the top. Shelf after shelf, all the way up.','* Up there, something goes VROOOM... then CRASH. A little toy falls past and bounces off the rug.']),
+  objs:[ladder(200),
+   who(200,150,{tin:true,col:'#d83a3a'},()=>mcFlag('t128_ladder')?['* SERGEANT SPROCKET: The ladder\'s down! Up you go, knight. One shelf at a time!','* SERGEANT SPROCKET: A-BOMB starts at the top and knocks every toy off, shelf by shelf. Stop him!']:
+     ['* SERGEANT SPROCKET: Ten-HUT! ...Oh. A real knight. At ease.','* SERGEANT SPROCKET: A-BOMB cut our rope ladder so nobody can climb up and stop him.','* SERGEANT SPROCKET: The ladder button is in the WIND-UP WORKSHOP, east of here.','* SERGEANT SPROCKET: Toy buttons are too tiny for boots. Only a WIND-UP TOY can click them.']),
+   sign(232,40,['* "THE BIG SHELF. 4 SHELVES. NO RUNNING. (Wind-up toys may walk.)"']),broken(80,200,'#3c64e0'),broken(320,90,'#e0c040')]};
+// 5 WIND-UP WORKSHOP (tutorial)
+ROOM[5]={name:'WIND-UP WORKSHOP',banner:true,w:4,pal128:PAL.wood,entry125:ent.w,tick:puzzleTick,
+  toys128:[{x:6,y:7,k:'mouse',name:'NIBBLES THE WIND-UP MOUSE'}],
+  map:M({w:1}).rect(3,2,8,3,'T').rect(16,2,21,3,'T').rect(3,11,8,12,'T').pts([[19,11],[20,11]],'T').pts([[16,7]],'+').done(),
+  onSwitch:(st)=>{ if(!mcFlag('t128_ladder')){ mcSet('t128_ladder'); mcSave(); setTimeout(()=>{ if(!dialog) say(['* CLICK! Far away, a rope ladder unrolls down the BIG SHELF. Flap flap flap!','* (Go back west to the FOOT OF THE SHELF and climb!)']); },350); } },
+  enter:once('t128_ws',['* Workbenches covered in tiny gears and springs. It smells like oil and crayons.']),
+  objs:[toyObj(0),toyReset(40,40),
+   who(300,200,{robot:true,col:'#a0b0c8',wrench:true},()=>['* GEARS: Hi! I fix toys. Lately I fix A LOT of toys.','* GEARS: See NIBBLES? Stand right behind a wind-up toy and talk to it. You wind it up.','* GEARS: It walks AWAY from you, straight ahead. If it bumps into something, it turns. Right first, then left.','* GEARS: And it clicks every toy button it walks over. Try the red one!']),
+   sign(200,72,['* "WIND-UP RULES: 1. Wind from behind. 2. It walks away. 3. Bump = turn right (or left). 4. Buttons go CLICK."'])]};
+// ---------- SHELF 1: THE BLOCK SHELF ----------
+ROOM[ALLEY]={name:'BLOCK ALLEY',banner:true,s:4,e:2,w:LOST,pal128:PAL.wood,entry125:ent.s,t128g:'e',keepBlocks:true,tick:puzzleTick,
+  toys128:[{x:12,y:11,k:'soldier',name:'TICK THE TIN SOLDIER',d:0}],
+  map:M({s:1,e:1,w:1,gateE:1}).pts([[12,3]],'T').pts([[4,3],[5,3],[4,10],[19,10],[20,10],[21,2]],'T').pts([[20,4]],'+').done(),
+  onSwitch:solveSay(['* The button clicks and the block gate on the east side slides open!']),
+  enter:once('t128_alley',['* The first shelf! It\'s made of giant wooden blocks.','* A tin soldier stands at attention, a brass key in his back.']),
+  objs:[toyObj(0),toyReset(360,212),sign(150,212,['* "BUTTON IS UP AND OVER. WIND TICK FROM THE RIGHT SIDE... I MEAN, FROM BEHIND." - Gears'])]};
+ROOM[LOST]={name:'LOST AND FOUND',banner:true,e:ALLEY,pal128:PAL.wood,entry125:ent.e,
+  map:M({e:1}).pts([[3,3],[4,3],[3,11],[20,3],[21,3]],'T').done(),
+  objs:[who(200,110,{col:'#e0a0c0',hair:'#e0c040',patch:true},()=>['* MISS BUTTONS: Welcome to the LOST AND FOUND. Everything here fell off a shelf.','* MISS BUTTONS: A-BOMB zooms by, VROOM, and toys go flying. I sew the ones I can.','* MISS BUTTONS: Take something. They\'d want to help.']),
+   heal(90,190,'a jelly-bean sandwich'),gold(310,190,25,'a lost toy coin'),broken(150,200,'#40b050'),broken(260,60,'#e03c3c')]};
+// 2 BLOCK FORT stays (crates), now between BLOCK ALLEY and BRICK STAIRS
+ROOM[2].w=ALLEY; ROOM[2].e=STAIRS;
+ROOM[STAIRS]={name:'BRICK STAIRS',banner:true,w:2,n:DOLLROW,pal128:PAL.wood,entry125:ent.w,t128g:'n',keepBlocks:true,tick:puzzleTick,
+  toys128:[{x:3,y:7,k:'robot',name:'BOLT THE WIND-UP ROBOT'}],
+  map:M({w:1,n:1,gateN:1}).pts([[10,4]],'B').pts([[6,11],[13,11],[6,2],[15,2],[22,3]],'T').pts([[18,11]],'+').done(),
+  onSwitch:solveSay(['* CLICK! A toy ladder drops down to the next shelf. Up north!']),
+  enter:once('t128_stairs',['* Brick stairs go up... but the top is shut. A button sits low on the floor.']),
+  objs:[toyObj(0),toyReset(40,212),sign(56,92,['* "BOLT ONLY TURNS WHEN HE BUMPS INTO SOMETHING. GIVE HIM SOMETHING TO BUMP." - Gears'])]};
+// ---------- SHELF 2: THE DOLL SHELF ----------
+ROOM[DOLLROW]={name:'DOLL ROW',banner:true,enc:true,s:STAIRS,e:7,n:PAINT,pal128:PAL.doll,entry125:ent.s,
+  map:M({s:1,e:1,n:1}).rect(2,2,4,3,'T').rect(20,2,22,3,'T').pts([[2,11],[3,11],[21,11],[22,11]],'T').done(),
+  enter:once('t128_dr',['* The second shelf. Dolls sit in a long row... some are missing. Only empty stands are left.']),
+  objs:[who(110,110,{col:'#5ab0ff',hair:'#ffe060'},()=>['* DOLLY DOT: My sister was right here. Then VROOOM. Then she wasn\'t.','* DOLLY DOT: She\'s in the LOST AND FOUND now, I think. Miss Buttons will sew her.']),
+   who(290,110,{col:'#ffffff',hair:'#3a2a1a',sad:true},()=>['* PORCELAIN PEARL: Shhh. If we sit very still, A-BOMB might not see us.','* PORCELAIN PEARL: ...He always sees us.']),
+   walker(200,200,100,320,'windup',26)]};
+ROOM[PAINT]={name:'PAINT POT CORNER',banner:true,s:DOLLROW,pal128:PAL.doll,entry125:ent.s,
+  map:M({s:1}).pts([[4,3],[8,3],[16,3],[20,3]],'T').done(),
+  objs:[who(200,100,{col:'#f0f0f0',hair:'#e03c3c',brush:true},()=>['* DAUB: I paint the toys back after A-BOMB scuffs them. Pink, mostly. I like pink.','* DAUB: The shelf above is the GAME SHELF. Board games, trains, marbles. Very loud.']),
+   heal(90,190,'a strawberry gumdrop'),gold(310,190,30,'a gold paint pot (it\'s real gold paint!)'),
+   deco(140,60,(X,Y)=>{ R('#1a1a1a',X-7,Y-12,14,12); R('#e03c3c',X-6,Y-11,12,10); }),deco(260,60,(X,Y)=>{ R('#1a1a1a',X-7,Y-12,14,12); R('#3c64e0',X-6,Y-11,12,10); })]};
+// 7 TOYTOWN SQUARE (keeps its folk, save star, decos, sign and the hidden Glubbb) - now the doll shelf's town
+{ const r=ROOM[7]; for(const o of r.objs){ if(o.k==='sign'&&o.x===200&&o.y===40) o.talk=()=>say(['* WEST: DOLL ROW.  NORTH: TEDDY\'S DOLLHOUSE.  EAST: DOMINO DROP (the way up).']); }
+  Object.assign(r,{name:'TOYTOWN SQUARE',banner:true,w:DOLLROW,e:DOMINO,n:8,s:null,pal128:PAL.doll,entry125:ent.w,
+   map:M({w:1,e:1,n:1}).rect(2,1,3,2,'T').rect(21,1,22,2,'T').rect(2,12,3,13,'T').rect(21,12,22,13,'T').done()}); }
+{ const r=ROOM[8]; Object.assign(r,{name:"TEDDY'S DOLLHOUSE",banner:true,s:7,w:null,e:null,n:null,pal128:PAL.doll,entry125:ent.s,
+   map:M({s:1}).pts([[3,3],[21,3],[3,12],[21,12],[8,2],[16,2]],'T').done()}); }
+ROOM[DOMINO]={name:'DOMINO DROP',banner:true,w:7,n:BOARD,pal128:PAL.doll,entry125:ent.w,t128g:'n',tick:puzzleTick,
+  toys128:[{x:4,y:4,k:'duck',name:'QUACKERS THE WIND-UP DUCK'},{x:4,y:10,k:'frog',name:'HOPS THE WIND-UP FROG',d:0}],
+  map:M({w:1,n:1,gateN:1}).pts([[8,8],[10,8],[12,8],[14,8],[16,8],[20,11],[21,11]],'T').pts([[20,4],[15,1]],'+').done(),
+  onSwitch:solveSay(['* CLICK... CLICK! Both buttons are down. Dominoes tip over, clack-clack-clack, into a staircase going up!']),
+  enter:once('t128_dom',['* Two buttons, two wind-up toys. A line of dominoes waits to fall.']),
+  objs:[toyObj(0),toyObj(1),toyReset(360,212),sign(200,212,['* "TWO BUTTONS. TWO TOYS. ORDER MATTERS. (Ducks first. Frogs are patient.)"'])]};
+// ---------- SHELF 3: THE GAME SHELF ----------
+ROOM[BOARD]={name:'BOARD GAME BRIDGE',banner:true,enc:true,s:DOMINO,e:9,n:GARAGE,pal128:PAL.game,entry125:ent.s,
+  map:M({s:1,e:1,n:1}).pts([[4,3],[20,3],[4,11],[20,11],[8,7],[16,7]],'T').done(),
+  enter:once('t128_bg',['* The third shelf: one giant board game. The squares are as big as you.']),
+  objs:[who(120,200,{die:true},()=>['* DICE: Roll me! ...Please don\'t. I get dizzy.','* DICE: A-BOMB used the train track as a racetrack. Now the train won\'t go.','* DICE: There\'s a GARAGE up north with spare toys. The mechanic is very proud of it.']),
+   walker(200,60,100,300,'brick',26)]};
+ROOM[GARAGE]={name:'THE WIND-UP GARAGE',banner:true,s:BOARD,pal128:PAL.game,entry125:ent.s,tick:puzzleTick,
+  toys128:[{x:6,y:7,k:'car',name:'ZOOMER THE WIND-UP CAR'}],
+  map:M({s:1}).pts([[17,7]],'T').pts([[3,2],[4,2],[20,2],[21,2]],'T').pts([[16,11]],'+').done(),
+  onSwitch:(st)=>{ mcSet('t128_garage'); mcSave(); setTimeout(()=>{ if(!dialog) say(['* CLICK! The garage toy chest pops open!']); },350); },
+  objs:[toyObj(0),toyReset(40,212),
+   who(330,90,{robot:true,col:'#ffd23a',wrench:true},()=>mcFlag('t128_garage')?['* PISTON: The chest opened! You\'re a natural. Take what\'s inside.']:['* PISTON: My garage! Best on the shelf. The toy chest only opens for the corner button.','* PISTON: Zoomer drives straight until he bumps into something. Then he turns right.']),
+   gold(280,200,50,'a jar of toy gold coins',{show:()=>mcFlag('t128_garage')}),heal(310,200,'a wind-up cookie',{show:()=>mcFlag('t128_garage')})]};
+{ const rails=[]; const add=(x0,y0,x1,y1)=>{ for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++) for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++) rails.push([x,y]); };
+  add(3,10,8,10); add(8,4,8,10); add(8,4,16,4); add(16,4,16,10); add(16,10,20,10); add(20,6,20,10);
+  const m=M({w:1,e:1,gateE:1}).rect(3,2,21,12,'T'); for(const [x,y] of rails) m.set(x,y,'.'); m.set(20,6,'+');
+  const r=ROOM[9]; Object.assign(r,{name:'TOY TRAIN TRACK',banner:true,enc:false,w:BOARD,e:10,n:null,s:null,pal128:PAL.track,entry125:ent.w,t128g:'e',rails,tick:puzzleTick,
+   toys128:[{x:4,y:10,k:'train',name:'CHUFF THE WIND-UP TRAIN',fuel:50}],map:m.done(),
+   onSwitch:solveSay(['* TOOT TOOT! Chuff reaches the station button. The crossing gate on the east lifts up!']),
+   enter:once('t128_tt',['* A toy train track winds through a hill of blocks. The little train sits at the start, key in its back.']),
+   objs:[toyObj(0),toyReset(24,212),sign(24,140,['* "ALL ABOARD! Wind CHUFF from the back of the train. He follows the track."'])]}); delete r.seq; }
+{ const r=ROOM[10]; Object.assign(r,{name:'CRAYON CANYON',banner:true,enc:true,w:9,e:MARBLE,pal128:PAL.crayon,entry125:ent.w,tick:null,
+   map:M({w:1,e:1}).rect(5,1,5,4,'T').rect(9,10,9,13,'T').rect(13,1,13,5,'T').rect(17,9,17,13,'T').rect(20,1,20,4,'T').done(),
+   objs:[walker(200,200,120,300,'windup',28),walker(120,40,60,180,'brick',24),sign(40,60,['* Scribbled in crayon: "A-BOMB WUZ HERE". Then, smaller: "...nobody plays with me."']),
+     who(330,140,{col:'#40b050',hair:'#3a2a1a'},()=>['* CRAYON KID: I drew a whole canyon! Then A-BOMB drove through it. Vroom, smudge.','* CRAYON KID: He draws sad faces on everything. I think he\'s sad. Is that silly?'])]}); delete r.tick; }
+ROOM[MARBLE]={name:'MARBLE MAZE',banner:true,w:10,e:11,pal128:PAL.game,entry125:ent.w,t128g:'e',keepBlocks:true,tick:puzzleTick,
+  toys128:[{x:4,y:4,k:'ladybug',name:'DOTTY THE WIND-UP LADYBUG'}],
+  map:M({w:1,e:1,gateE:1}).pts([[6,9]],'B').pts([[17,3],[19,11],[3,12],[20,6]],'T').pts([[7,13]],'+').done(),
+  onSwitch:solveSay(['* CLICK! Marbles roll down a chute and knock the east gate open. Plink plink plink!']),
+  enter:once('t128_mm',['* Marbles everywhere. A button hides down in the bottom corner.']),
+  objs:[toyObj(0),toyReset(360,40),sign(56,92,['* "DOTTY GOES STRAIGHT. THE BUTTON IS DOWN AND TO THE LEFT. A BLOCK MIGHT HELP." - Gears'])]};
+{ const r=ROOM[11]; Object.assign(r,{name:'THE DARK TOY CHEST',banner:true,enc:true,dark:true,w:MARBLE,e:null,n:EDGE,pal128:PAL.dark,entry125:ent.w,t128g:'n',keepBlocks:true,tick:puzzleTick,
+   toys128:[{x:3,y:7,k:'firefly',name:'GLIMMER THE WIND-UP FIREFLY',fuel:40,glow:46}],
+   map:M({w:1,n:1,gateN:1}).pts([[23,10]],'B').pts([[6,3],[10,10],[16,3],[18,10],[6,11]],'T').pts([[14,13]],'+').done(),
+   onSwitch:solveSay(['* CLICK! Somewhere in the dark, the lid of the toy chest creaks open above you. The way up!']),
+   enter:once('t128_dc',['* Inside a giant toy chest. It\'s pitch black, except for a little firefly toy that glows.']),
+   objs:[toyObj(0),lantern(40,60),lantern(200,212),toyReset(40,212),sign(56,92,['* "GLIMMER FOLLOWS THE EDGE. SOMETHING IS IN THE WAY ON THE EAST SIDE." - Gears'])]}); }
+// ---------- SHELF 4: THE TOP SHELF ----------
+ROOM[EDGE]={name:'SHELF EDGE',banner:true,s:11,w:6,e:PILE,pal128:PAL.top,entry125:ent.s,
+  map:M({s:1,w:1,e:1}).rect(1,1,23,2,'T').done().map((row,y)=>y===1||y===2?row.replace(/T/g,'~'):row),
+  enter:once('t128_edge',['* The TOP SHELF. Way, way down, the rug looks like a postage stamp.','* Tire tracks run east. VROOM... VROOM...']),
+  objs:[who(300,170,{col:'#ffd23a',hair:'#e03c3c',scope:true},()=>['* LOOKOUT LUCY: I watch A-BOMB with my telescope. He does laps. Then he knocks something off.','* LOOKOUT LUCY: West is the old TOY ATTIC. East is the BROKEN TOY PILE, then JACK\'S STAGE.','* LOOKOUT LUCY: He picks on the toys nobody plays with. He thinks that\'s fair. It isn\'t.']),
+   sign(100,200,['* "TOP SHELF. MIND THE EDGE. (The edge is the blue part. It\'s the sky.)"'])]};
+{ const r=ROOM[6]; Object.assign(r,{name:'TOY ATTIC',banner:true,e:EDGE,s:null,w:null,n:null,pal128:PAL.attic,entry125:ent.e,
+   map:M({e:1}).pts([[3,3],[8,2],[16,2],[3,12],[21,12]],'T').done()}); }
+ROOM[PILE]={name:'BROKEN TOY PILE',banner:true,enc:true,w:EDGE,e:12,pal128:PAL.top,entry125:ent.w,
+  map:M({w:1,e:1}).rect(4,2,6,3,'T').rect(17,10,19,12,'T').pts([[11,2],[12,2],[5,11],[20,3]],'T').done(),
+  enter:once('t128_pile',['* A mountain of broken toys. Wheels, arms, springs... a teddy bear\'s button eye.','* Some of them are still moving. Some of them are crying.']),
+  objs:[broken(140,120,'#e03c3c'),broken(170,180,'#3c64e0'),broken(250,90,'#40b050'),broken(300,150,'#e0c040'),
+   who(200,140,{tin:true,col:'#3c64e0',hat:'#d83a3a'},()=>['* BROKEN TOY SOLDIER: My leg came off. Miss Buttons will fix it. She always does.','* BROKEN TOY SOLDIER: A-BOMB was a birthday present once. The kid opened him, said "a truck", and played with the box.','* BROKEN TOY SOLDIER: He\'s been angry ever since. Past JACK\'S STAGE is the racetrack.']),
+   walker(120,60,60,200,'windup',28),walker(300,200,220,360,'brick',24)]};
+{ const r=ROOM[12]; Object.assign(r,{w:PILE,e:13,pal128:PAL.top,map:M({w:1,e:1,gateE:1}).rect(15,2,22,3,'T').rect(15,11,22,12,'T').pts([[5,3],[5,11]],'T').done()}); }
+{ const r=ROOM[13]; Object.assign(r,{w:12,e:3,pal128:PAL.top,map:M({w:1,e:1}).pts([[3,3],[21,3],[3,11],[21,11],[9,10],[15,10]],'T').done()}); }
+ROOM[3].w=13;
+// story text that pointed at the old route
+for(const o of ROOM[0].objs||[]) if(o.k==='npc'&&o.x===230){ o.talk=()=>say(['* TOY ROBOT: Beep! A real knight! Not plastic!','* TOY ROBOT: A-BOMB is up on the very TOP of the BIG SHELF, knocking the toys off one shelf at a time.','* TOY ROBOT: Go east across the PLAYROOM to the foot of the shelf. Beep boop, good luck!']); }
+// ---------- old saves: reworked rooms start fresh with their new maps ----------
+const REWORK=[4,5,6,7,8,9,10,11,12,13,ALLEY,STAIRS,DOLLROW,DOMINO,LOST,BOARD,EDGE,GARAGE,MARBLE,PAINT,PILE];
+const KEEPGONE=[6,7,8,12,13]; const FRESH=new Set();
+for(const i of REWORK) ROOM[i].v128=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===4){ const room=MC_CH[4].rooms[r];
+      if(room&&room.v128&&!st.v128){ st.v128=1; FRESH.add(r); st.blocks=[]; room.map.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='B') st.blocks.push([x,y]); })); st.sw={}; delete st.toys;
+        if(r!==12){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=!room.map.some(r2=>r2.includes('G')); } } } return st; }; }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===4){ const r=mcRoom();
+      if(FRESH.has(MCS.room)&&r.entry125){ P.x=r.entry125[0]; P.y=r.entry125[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(MCS.room===4&&s&&s.room===4&&!mcFlag('t128_ladder')&&(mcFlag('mb_rattlebox')||mcFlag('boss_abomb'))) mcSet('t128_ladder');
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } } }catch(e){} return r0; }; }
+// anyone already past the rug (old saves, chapter replays) finds the ladder down
+{ const _e2=mcEnterRoom; mcEnterRoom=function(ch,room,from){ try{ if(ch===4&&MCS&&!mcFlag('t128_ladder')&&(mcFlag('boss_abomb')||mcFlag('mb_rattlebox'))) mcSet('t128_ladder'); }catch(e){} return _e2.apply(this,arguments); }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+window.__T128={rooms:ROOM.map(r=>r.name),ALLEY,STAIRS,DOLLROW,DOMINO,LOST,BOARD,EDGE,GARAGE,MARBLE,PAINT,PILE,wind,runAllNow,RUN};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='5b267a4f4bfbc8df';
+const GAME_BUILD='5fd5d9f2e3c64cdf';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
