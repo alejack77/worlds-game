@@ -31494,12 +31494,295 @@ if(window.__CR122&&__CR122.patch) __CR122.patch();
 window.__M131={rooms:ROOM.map(r=>r.name),SQUARE,BRASS,KEYST,DRUML,TERRACE,MEWS,BASS,ECHO,SOUND,ROOF,blockedAt,beatLen,songs,BEAT,get BT(){ return BT; },set BT(v){ BT=v; }};
 })();
 
+// ======================= v132: CHAPTER 9 LIGHT WORLD REWORK - THE FACTORY TOWER =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Light World is no longer the shared template. It is now a FACTORY TOWER: you climb it floor by floor, up to the GLASS THRONE.
+// FLOOR 1 BULB WORKS, FLOOR 2 FILAMENT FLOOR, FLOOR 3 MARKET FLOOR, FLOOR 4 SUNBEAM FLOOR, FLOOR 5 CRYSTAL FLOOR, then the
+// king's top floor (PORTRAIT GALLERY, HOARD HALL, GLASS THRONE). New mechanic: LIGHT BEAMS. BULB CANNONS shoot a beam of light;
+// walk up to a MIRROR and press Z to turn it ( / or \ ). Bounce the beam into the LIGHT CATCHER crystals and the glass doors open.
+// PRISMS split one beam into three. On SUNBEAM BRIDGE the beam builds a glass bridge over the light-well. In the dark
+// BLACKOUT CELLAR the beam glows through the dark. Each floor's big door frees that floor's workers (their bulb heads light up).
+// Rooms keep their numbers (saves never move): 0-14 stay, 15-24 are new. 15 -> 25 rooms. Kept untouched: LIGHT GATE, the
+// GLASS THRONE (THE GLASS KING, his music, his model, the machine that takes you into CHAPTER 10), CHANDELLA, the hidden
+// Glubbbs (CRUMB CUPBOARD + BLACKOUT CELLAR), Lampmaker Luma, Wick, Flicker Flo, save stars. No callbacks.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[9]||MC_CH[9].l132||typeof D98==='undefined') return;
+const C=MC_CH[9]; if(C.rooms.length!==15) return; C.l132=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  works:{...BASE,floor:'#efe6cc',floor2:'#e6dcbe',wall:'#8a7a5a',wallHi:'#fff4d8',wall2:'#4a4030'},
+  dorm:{...BASE,floor:'#e4e6f0',floor2:'#dadcea',wall:'#6a6e8a',wallHi:'#f4f6ff',wall2:'#34384a'},
+  stairs:{...BASE,floor:'#ece6f4',floor2:'#e2dcec',wall:'#7a6a9a',wallHi:'#ffffff',wall2:'#3a2a5a'},
+  fil:{...BASE,floor:'#f0dcc0',floor2:'#e8d2b4',wall:'#9a6a3a',wallHi:'#ffd8a8',wall2:'#5a3a1a'},
+  market:{...BASE,floor:'#f4e8b0',floor2:'#ecdea0',wall:'#a08a3a',wallHi:'#fff0a0',wall2:'#5a4a14'},
+  sun:{...BASE,floor:'#fffbe0',floor2:'#f6f0cc',wall:'#b8a860',wallHi:'#ffffff',wall2:'#6a6030'},
+  cellar:{...BASE,floor:'#3a3640',floor2:'#34303a',wall:'#1a1820',wallHi:'#4a4650',wall2:'#0a080e'},
+  lab:{...BASE,floor:'#e8f0f4',floor2:'#dce8ee',wall:'#6a8a9a',wallHi:'#ffffff',wall2:'#2a4a5a'},
+  crystal:{...BASE,floor:'#dcf4fa',floor2:'#cceef6',wall:'#5a8aa0',wallHi:'#ffffff',wall2:'#203a4a'},
+  crown:{...BASE,floor:'#fff4d0',floor2:'#f8eabc',wall:'#b0903a',wallHi:'#fffbe8',wall2:'#5a4410'},
+  night:{...BASE,floor:'#2a2a4a',floor2:'#30305a',wall:'#14142a',wallHi:'#4a4a7a',wall2:'#08081a'},
+  king:{...BASE,floor:'#f8f0dc',floor2:'#f0e6cc',wall:'#9a8a5a',wallHi:'#fff8e0',wall2:'#4a3e20'},
+};
+const PROP={
+  belt:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y+3,16,11); t.fillStyle='#5a5a6a'; t.fillRect(X,Y+4,16,9); t.fillStyle='#8a8a9a'; for(let k=0;k<4;k++) t.fillRect(X+1+k*4,Y+5,2,7); t.fillStyle='#fffff6'; t.fillRect(X+5,Y+1,6,5); t.fillStyle='#ffaa32'; t.fillRect(X+7,Y+5,2,2); },
+  bed:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y+2,16,13); t.fillStyle='#8a6a4a'; t.fillRect(X+1,Y+3,14,11); t.fillStyle='#c8d0f0'; t.fillRect(X+2,Y+4,12,8); t.fillStyle='#ffffff'; t.fillRect(X+2,Y+4,5,3); },
+  stair:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y,16,16); for(let k=0;k<4;k++){ t.fillStyle=k%2?'#c8bce0':'#e8e0f8'; t.fillRect(X+1,Y+1+k*4,14,3); } },
+  coil:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+2,Y+1,12,15); t.fillStyle='#c87a3a'; t.fillRect(X+3,Y+2,10,13); t.fillStyle='#ffb070'; for(let k=0;k<4;k++) t.fillRect(X+3,Y+3+k*3,10,1); },
+  crate:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y+1,14,15); t.fillStyle='#d8b880'; t.fillRect(X+2,Y+2,12,13); t.fillStyle='#a8844a'; t.fillRect(X+2,Y+8,12,1); t.fillRect(X+7,Y+2,1,13); },
+  stall:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y,16,16); t.fillStyle=v<0.5?'#e05a3a':'#ffd23a'; t.fillRect(X+1,Y+1,14,5); t.fillStyle='#ffffff'; t.fillRect(X+4,Y+1,3,5); t.fillRect(X+10,Y+1,3,5); t.fillStyle='#a8845a'; t.fillRect(X+1,Y+6,14,9); },
+  house:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y,14,16); t.fillStyle='#fff0c0'; t.fillRect(X+2,Y+1,12,15); t.fillStyle=v<0.5?'#ffd23a':'#4a4a5a'; t.fillRect(X+4,Y+4,3,3); t.fillRect(X+9,Y+4,3,3); t.fillStyle='#000'; t.fillRect(X+6,Y+10,4,6); },
+  window:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y,14,16); t.fillStyle='#bfe8ff'; t.fillRect(X+2,Y+1,12,14); t.fillStyle='#ffffff'; t.fillRect(X+3,Y+2,3,6); t.fillStyle='#000'; t.fillRect(X+7,Y+1,1,14); t.fillRect(X+2,Y+8,12,1); },
+  pillar:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+3,Y,10,16); t.fillStyle='#4a4650'; t.fillRect(X+4,Y+1,8,14); t.fillStyle='#5a5660'; t.fillRect(X+5,Y+1,2,14); },
+  bench:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X,Y+3,16,12); t.fillStyle='#c8d8e0'; t.fillRect(X+1,Y+4,14,4); t.fillStyle='#6a8a9a'; t.fillRect(X+1,Y+8,14,6); t.fillStyle=v<0.5?'#6af0ff':'#ffd23a'; t.fillRect(X+4,Y+1,3,4); },
+  crystal:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+3,Y+1,10,15); t.fillStyle='#9ae0f4'; t.fillRect(X+4,Y+2,8,13); t.fillStyle='#ffffff'; t.fillRect(X+5,Y+3,2,8); t.fillStyle='#5aaac8'; t.fillRect(X+9,Y+6,2,8); },
+  pile:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y+4,14,12); t.fillStyle='#ffd23a'; t.fillRect(X+2,Y+5,12,10); t.fillStyle='#e05a3a'; t.fillRect(X+3,Y+8,4,3); t.fillStyle='#5ac0ff'; t.fillRect(X+9,Y+6,4,4); },
+  frame:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+1,Y+1,14,14); t.fillStyle='#ffd23a'; t.fillRect(X+2,Y+2,12,12); t.fillStyle='#cdeefa'; t.fillRect(X+4,Y+4,8,8); },
+  scope:(t,X,Y,v)=>{ t.fillStyle='#000'; t.fillRect(X+2,Y+2,12,14); t.fillStyle='#5a5a8a'; t.fillRect(X+3,Y+3,10,4); t.fillStyle='#ffd23a'; t.fillRect(X+11,Y+3,2,4); t.fillStyle='#3a3a5a'; t.fillRect(X+6,Y+7,4,8); },
+};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'#', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c=o.gateN?'G':'.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*5+y*7)%31===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,(typeof c==='function')?c(x,y):c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+const px=x=>x*16+8, py=y=>y*16+12;
+const ROOM=C.rooms;
+const ent={w:[16,124],e:[384,124],n:[200,28],s:[200,212]};
+const DORM_K=5, GLASS=15, FIL=16, MILL=17, SPIRAL=18, SUNNY=19, LAB=20, CSTAIR=21, CROWN=22, STORE=23, OBS=24;
+// ---------- LIGHT BEAMS ----------
+// def: em:[[x,y,dir]], mir:[[id,x,y,start,fixed]], rec:[[id,x,y,grp]], pr:[[x,y]].  mirror 0 = "/", 1 = "\".
+const DIR={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};
+const mirState=(r,ri)=>{ const st=mcRS(ri,9); if(!st.mir132) st.mir132={}; const b=r.beam132; for(const m of b.mir) if(st.mir132[m[0]]===undefined) st.mir132[m[0]]=m[3]; return st.mir132; };
+function trace(r,mir){ const b=r.beam132, at={}; for(const m of b.mir) at[m[1]+','+m[2]]={t:'m',id:m[0]}; for(const q of b.rec) at[q[1]+','+q[2]]={t:'r',id:q[0]}; for(const p of (b.pr||[])) at[p[0]+','+p[1]]={t:'p'}; for(const e of b.em) at[e[0]+','+e[1]]={t:'e'};
+  const segs=[], lit=new Set(), seen=new Set(); const q=b.em.map(e=>[e[0],e[1],DIR[e[2]][0],DIR[e[2]][1]]);
+  while(q.length){ const [sx,sy,dx,dy]=q.shift(); const k0=sx+','+sy+','+dx+','+dy; if(seen.has(k0)) continue; seen.add(k0); let x=sx,y=sy, end=null;
+    for(let n=0;n<60;n++){ x+=dx; y+=dy; if(x<0||x>24||y<0||y>14){ end=[x-dx*0.5,y-dy*0.5]; break; } const c=r.map[y][x];
+      if(c==='#'||c==='T'||c==='G'||c==='B'){ end=[x-dx*0.5,y-dy*0.5]; break; }
+      const o=at[x+','+y]; if(!o) continue;
+      end=[x,y]; if(o.t==='r') lit.add(o.id);
+      else if(o.t==='m'){ const s=mir[o.id]; const nd=s===0?[-dy,-dx]:[dy,dx]; q.push([x,y,nd[0],nd[1]]); }
+      else if(o.t==='p'){ q.push([x,y,dx,dy]); q.push([x,y,dy,-dx]); q.push([x,y,-dy,dx]); }
+      break; }
+    if(!end) end=[x,y]; segs.push([sx,sy,end[0],end[1]]); }
+  return {segs,lit}; }
+const mainRec=r=>r.beam132.rec.filter(q=>q[3]!=='side');
+const sideRec=r=>r.beam132.rec.filter(q=>q[3]==='side');
+function beamTick(dt){ if(!MCS||MCS.ch!==9) return; const r=mcRoom(); if(!r||!r.beam132) return; const st=mcRS(); const res=trace(r,mirState(r,MCS.room)); r._res=res;
+  if(!st.solved&&mainRec(r).length&&mainRec(r).every(q=>res.lit.has(q[0]))){ st.solved=true; MC_RC=null; try{ fanfareSmall(); }catch(e){} let fl=null;
+    if(r.floor132){ mcSet('l132_f'+r.floor132); fl=['* FLOOR '+r.floor132+' lights up! All over the floor, the tired workers put down their bulbs... and their bulb heads glow bright again.']; }
+    mcSave(); if(!dialog) say([r.solveMsg132||'* CLICK! The light catcher fills with light and the glass door slides open!'].concat(fl||[])); }
+  const sr=sideRec(r); if(sr.length&&r.sideFlag132&&!mcFlag(r.sideFlag132)&&sr.every(q=>res.lit.has(q[0]))){ mcSet(r.sideFlag132); try{ fanfareSmall(); }catch(e){} if(r.sideFn132) r.sideFn132(); mcSave(); } }
+function drawBeams(r,a){ const res=r._res||trace(r,mirState(r,MCS.room)); const p=0.6+0.4*Math.sin(T*9);
+  for(const [x0,y0,x1,y1] of res.segs){ const X0=x0*16+8, Y0=y0*16+4, X1=x1*16+8, Y1=y1*16+4, x=Math.min(X0,X1), y=Math.min(Y0,Y1), w=Math.abs(X1-X0), h=Math.abs(Y1-Y0);
+    g.globalAlpha=a*0.35*p; R('#fff3a0',x-4,y-4,w+8,h+8); g.globalAlpha=a; R('#ffe86a',x-2,y-2,w+4,h+4); R('#ffffff',x-1,y-1,w+2,h+2); g.globalAlpha=1;
+    for(let k=0;k<3;k++){ const f=((T*1.6+k/3)%1); R('#ffffff',X0+(X1-X0)*f-1,Y0+(Y1-Y0)*f-1,3,3); } } }
+function drawFloorTiles(r){ for(let y=0;y<15;y++) for(let x=0;x<25;x++){ const c=r.map[y][x]; const X=x*16, Y=y*16;
+    if(c==='v'||(c==='q'&&!mcRS().solved)){ R('#fffbe0',X,Y,16,16); R('#ffe9a0',X+1,Y+1,14,14); R('#ffd860',X+3,Y+3,10,10); R('#fff8d0',X+2+((T*8+y*3)|0)%10,Y+6,3,1); }
+    else if(c==='q'){ R('#000',X,Y,16,16); R('#cdeefa',X+1,Y+1,14,14); R('#ffffff',X+2,Y+2,4,2); R('#9ad0e8',X+1,Y+13,14,2); } } }
+const beamLayer={k:'deco',x:0,y:-200,draw:()=>{ const r=mcRoom(); if(!r) return; if(r.lay132) drawFloorTiles(r); if(r.beam132&&!r.dark) drawBeams(r,1); }};
+{ const _s=mcSolidT; mcSolidT=function(tx,ty,forBlock){ try{ if(MCS&&MCS.ch===9){ const r=mcRoom(); if(r&&r.lay132&&ty>=0&&ty<15&&tx>=0&&tx<25){ const c=r.map[ty][tx];
+        if(c==='v') return true; if(c==='q') return window.__L132_STATIC?false:!mcRS().solved; } } }catch(e){} return _s.apply(this,arguments); }; }
+// ---------- beam objects ----------
+function cannon(x,y,d){ return {k:'npc',x:px(x),y:py(y),solid:9,trad:22,glow:34,b132:'em',draw:(o,X,Y)=>{ R('#000',X-8,Y-15,16,15); R('#8a8a9a',X-7,Y-14,14,13); R('#fffff6',X-5,Y-12,10,9); R('#ffaa32',X-1,Y-9,2,3);
+      const [dx,dy]=DIR[d]; R('#000',X-3+dx*8,Y-10+dy*8,6,6); R('#ffe86a',X-2+dx*8,Y-9+dy*8,4,4); },
+    talk:()=>say(['* A BULB CANNON. It shoots a beam of light that never turns off.','* Mirrors can bounce the beam. Light catchers drink it up.'])}; }
+function mirror(id,x,y,fixed){ return {k:'npc',x:px(x),y:py(y),solid:9,trad:22,glow:30,b132:'m',mid:id,fixed:!!fixed,draw:(o,X,Y)=>{ const s=mcRoom().beam132?mirState(mcRoom(),MCS.room)[id]:0;
+      R('#000',X-7,Y-3,14,4); R(fixed?'#6a6a7a':'#a8845a',X-6,Y-2,12,2); if(fixed){ R('#3a3a4a',X-5,Y-3,2,2); R('#3a3a4a',X+3,Y-3,2,2); }
+      for(let k=-6;k<=6;k++){ const yy=Y-10+(s===0?-k:k); R('#000',X+k-1,yy-2,3,4); R('#cdeefa',X+k,yy-1,1,2); } R('#ffffff',X-1,Y-11,2,2); },
+    talk:(o)=>{ if(fixed){ say(['* This mirror is bolted to the floor. It will not turn.']); return; } const st=mirState(mcRoom(),MCS.room); st[id]=st[id]?0:1; try{ beep(st[id]?990:740,0.04,'triangle',0.05); }catch(e){} mcSave(); }}; }
+function catcher(id,x,y){ return {k:'npc',x:px(x),y:py(y),solid:9,trad:22,glow:30,b132:'r',rid:id,draw:(o,X,Y)=>{ const r=mcRoom(), lit=!!(r._res&&r._res.lit.has(id)); const p=0.5+0.5*Math.sin(T*6);
+      R('#000',X-7,Y-5,14,6); R('#8a8270',X-6,Y-4,12,4); R('#000',X-5,Y-16,10,12); R(lit?'#fff6a0':'#7a9aa8',X-4,Y-15,8,10); R(lit?'#ffffff':'#a8c8d4',X-3,Y-14,2,5);
+      if(lit){ g.globalAlpha=0.35*p; R('#fff3a0',X-10,Y-20,20,18); g.globalAlpha=1; } },
+    talk:()=>{ const r=mcRoom(), lit=!!(r._res&&r._res.lit.has(id)); say(lit?['* The LIGHT CATCHER is full of light. It hums happily.']:['* A LIGHT CATCHER crystal. It is empty and grey.','* (Bounce a beam into it.)']); }}; }
+function prism(x,y){ return {k:'npc',x:px(x),y:py(y),solid:9,trad:22,glow:30,b132:'p',draw:(o,X,Y)=>{ g.fillStyle='#000'; g.beginPath(); g.moveTo(X,Y-17); g.lineTo(X+9,Y); g.lineTo(X-9,Y); g.fill();
+      g.fillStyle='#e8f8ff'; g.beginPath(); g.moveTo(X,Y-14); g.lineTo(X+6,Y-2); g.lineTo(X-6,Y-2); g.fill(); for(const [c,dx] of [['#ff5a5a',-3],['#ffd23a',0],['#5ac0ff',3]]) R(c,X+dx,Y-6,1,3); },
+    talk:()=>say(['* A PRISM. One beam goes in... three beams come out: straight, left and right.'])}; }
+function beamRoom(o,def){ o.beam132=def; o.tick=beamTick; const objs=[];
+  for(const e of def.em) objs.push(cannon(e[0],e[1],e[2])); for(const m of def.mir) objs.push(mirror(m[0],m[1],m[2],m[4])); for(const q of def.rec) objs.push(catcher(q[0],q[1],q[2])); for(const p of (def.pr||[])) objs.push(prism(p[0],p[1]));
+  o.objs=(o.objs||[]).concat([beamLayer],objs); return o; }
+// room canvas palettes/props
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); if(!(MCS&&MCS.ch===9&&r&&r.pal132)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=ch.pal, oldP=ch.prop;
+    if(fresh){ ch.pal=r.pal132; if(r.prop132) ch.prop=r.prop132; }
+    let c; try{ c=_rc(); } finally { ch.pal=old; ch.prop=oldP; } return c; }; }
+// HUD: the tower (5 floors light up) + beams that cut through the dark
+const floors=()=>[1,2,3,4,5].map(i=>mcFlag('l132_f'+i)||mcFlag('light_free'));
+{ const _ov=C.overlay; C.overlay=function(r){ if(_ov) _ov(r); try{ if(MCS&&MCS.ch===9){ if(r&&r.beam132&&r.dark) drawBeams(r,0.9);
+      if(r&&(r.v132||r.hud132)){ const f=floors(); R('rgba(0,0,0,.45)',374,14,22,48); R('#000',377,16,16,44); f.forEach((on,i)=>{ const Y=52-i*8; R(on?'#fff6a0':'#5a5660',379,Y,12,6); if(on) R('#ffffff',380,Y+1,3,2); });
+        R('#000',381,10,8,6); R('#cdeefa',382,11,6,4); } } }catch(e){} }; }
+// ---------- characters (brand new, drawn in code) ----------
+const grid=(X,Y,rows,pal,s)=>{ s=s||2; const h=rows.length, w=rows[0].length, x0=Math.round(X-w*s/2), y0=Math.round(Y-h*s);
+  for(let r=0;r<h;r++) for(let c=0;c<w;c++){ const ch=rows[r][c]; if(ch==='.') continue; g.fillStyle=ch==='#'?'#08060e':pal[ch]; g.fillRect(x0+c*s,y0+r*s,s,s); } };
+const ART={
+  fuse:["..########..",".#yyyyyyyy#.","..#wwwwww#..","..#w#ww#w#..","..#wwwwww#..","..#ww##ww#..","...#wwww#...","..#oooooo#..",".#soooooos#.","..#oooooo#..","..#k#..#k#..","..##....##.."],
+  mira:["...######...","..#cccccc#..",".#cwcccccc#.",".#cccccc#c#.",".#cc#cc#cc#.",".#cccccccc#.","..#cccccc#..","...#pppp#...","..#pppppp#..",".#sppppps#..","..#k#..#k#..","..##....##.."],
+  prisma:[".....##.....","....#ww#....","...#wwww#...","...#w#w#w#..","..#wwwwww#..","..#rryybb#..",".##########.","...#llll#...","..#llllll#..","..#llllll#..","..#k#..#k#..","..##....##.."],
+  lenny:["..########..",".#gggggggg#.","#gg#gg#ggg#.","#g#ww#ww#g#.","#g#wk#wk#g#.","#gg#gg#ggg#.",".#gggggggg#.","..#nnnnnn#..",".#snnnnnns#.","..#nnnnnn#..","..#k#..#k#..","..##....##.."],
+  stella:[".....y......","....yyy.....","..yyyyyyy...","...yyyyy....","...yy.yy....","..#ssss#....","..#s#s#s#...","..#ssss#....","..#vvvv#....",".#svvvvs#...","..#k##k#....","..##..##...."],
+  jim:["...####.....","..#dddd#....",".#dddddd#...",".#d#dd#d#...",".#dddddd#...","..#dddd#....","...#ss#.....","..#nnnn#....",".#snnnns#...","..#nnnn#....","..#k##k#....","..##..##...."],
+};
+const APAL={y:'#ffd23a',w:'#fffbe8',o:'#e08a3a',s:'#a8a8b8',k:'#20141c',c:'#cdeefa',p:'#7a6ad8',r:'#ff5a5a',b:'#5ac0ff',l:'#f4f0ff',g:'#ffe9a0',n:'#3a6a8a',v:'#4a3a8a',d:'#9a9470'};
+const art=(a,s)=>(o,X,Y)=>{ const pal=a==='jim'?Object.assign({},APAL,{d:(Math.floor(T*2)%5)?'#9a9470':'#fff6a0'}):APAL; grid(X,Y+Math.round(Math.sin(T*2.4+X)*1),ART[a],pal,s||2.4); };
+const who=(x,y,a,lines,extra)=>Object.assign({k:'npc',x,y,solid:10,trad:32,draw:art(a),talk:()=>say(typeof lines==='function'?lines():lines.slice())},extra||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines.slice())});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }});
+const save=(x,y,lines)=>D98.save(x,y,lines);
+const chest=(x,y,item,lines)=>(typeof LNG_chest==='function')?LNG_chest(x,y,item,lines):heal(x,y,'a snack');
+const freeF=n=>mcFlag('l132_f'+n)||mcFlag('light_free');
+function worker(x,y,n,lines,after){ return {k:'npc',x,y,solid:10,trad:28,draw:(q,X,Y)=>{ const f=freeF(n); sprite('mc_npc3',(f?6:4)+Math.floor(T*(f?3:1.5)+x)%2,1,X,Y,0.9); },talk:()=>say(freeF(n)?after.slice():lines.slice())}; }
+const lp=(i,x,y,lines,o)=>mcLP(i,x,y,lines,o||{});
+// =============================== FLOOR 1: BULB WORKS ===============================
+ROOM[1]=beamRoom({name:'BULB FACTORY',banner:true,w:0,e:DORM_K,n:GLASS,enc:true,pal132:PAL.works,prop132:PROP.belt,entry125:ent.w,floor132:1,t132g:'n',v132:true,
+  map:M({w:1,e:1,n:1,gateN:1}).rect(4,5,9,5,'T').rect(15,5,20,5,'T').rect(3,10,9,10,'T').rect(15,10,21,10,'T').done(),
+  enter:once('l132_fac',['* The BULB FACTORY. Bulbs roll by on belts, all day and all night.','* This is the bottom of a huge glass tower. The GLASS KING lives at the very top.','* The door upstairs is a glass door with a grey crystal next to it...']),
+  objs:[worker(px(11),py(8),1,['* WORKER: A visitor? Shh. Keep walking. Keep making bulbs.','* WORKER: See the BULB CANNON on the wall? It shoots light. The king uses it to lock the stairs.','* WORKER: Walk up to the MIRROR and press Z. It turns. Bounce the light UP into the crystal by the stairs!'],['* WORKER: The stairs are open! FLOOR 1 is free! I can see my own light again!']),
+   worker(px(21),py(8),1,['* WORKER: The tower has five floors. Every floor has a glass door.','* WORKER: Every door wants light. The king keeps it all for himself.'],['* WORKER: Look at us glow! Go on up, knight. The other floors need you too.']),
+   lp(5,px(6),py(12),['* A workbench covered in half-made white bulbs. The tools are worn out.']),lp(1,px(18),py(12),['* A crate of finished bulbs. It says: "FOR THE KING. 1,000,000 MORE NEEDED."']),
+   sign(px(4),py(8),['* FACTORY RULES: 1. Make bulbs. 2. Make MORE bulbs. 3. No food. No water. No stopping. - THE GLASS KING','* Under it, scratched in tiny letters: "turn the mirror. light goes up."'])]},
+ {em:[[2,3,'E']],mir:[['a',16,3,1]],rec:[['r',16,1]]});
+{ const r=ROOM[DORM_K]; Object.assign(r,{w:1,e:6,n:7,pal132:PAL.dorm,prop132:PROP.bed,v132:true,entry125:ent.w,
+   map:M({w:1,e:1,n:1}).rect(16,2,21,3,'T').rect(16,11,21,12,'T').rect(2,11,6,12,'T').done()}); }
+ROOM[6]=beamRoom({name:'EMPTY CISTERN',banner:true,w:DORM_K,e:null,pal132:PAL.dorm,prop132:PROP.bed,v132:true,entry125:ent.w,sideFlag132:'l132_cis',
+  sideFn132:()=>{ P.hp=P.max; say(['* The beam hits the old valve crystal. GLUG... GLUG... GLUG...','* The EMPTY CISTERN fills up with clear, cold water! Workers come running with cups.','* (You drink some too. HP fully restored!)']); },
+  map:M({w:1}).pts([[18,3],[20,3],[18,11],[20,11],[6,11]],'T').done(),
+  enter:once('l132_cis_in',['* The EMPTY CISTERN. A big white bowl of dust. A valve crystal sits above it.']),
+  objs:[lp(2,px(12),py(9),()=>mcFlag('l132_cis')||mcFlag('light_free')?['* The cistern is full! Water spills over the rim, bright as a bulb.']:['* The cistern is a white bowl of dust.','* A faded sign: "LIGHT THE VALVE CRYSTAL. WATER FOR EVERYONE."'],{solid:22,trad:40}),
+   mcLPerson(px(6),py(8),['* WORKER: I remember when this was full. We splashed each other after every shift.','* WORKER: The valve opens with light. But the king turned the mirrors the wrong way.'],['* WORKER: Water! Real water! I think I am crying.'])]},
+ {em:[[2,12,'N']],mir:[['a',2,2,1],['b',12,2,0]],rec:[['v',12,6,'side']]});
+ROOM[6].objs[0].talk=()=>say(mcFlag('l132_cis')||mcFlag('light_free')?['* The cistern is full! Water spills over the rim, bright as a bulb.']:['* The cistern is a white bowl of dust.','* A faded sign: "LIGHT THE VALVE CRYSTAL. WATER FOR EVERYONE."']);
+{ const r=ROOM[7]; Object.assign(r,{s:DORM_K,pal132:PAL.dorm,prop132:PROP.crate,v132:true,entry125:ent.s,
+   map:M({s:1}).rect(2,2,4,4,'T').rect(9,2,15,2,'T').rect(22,9,23,12,'T').pts([[16,6],[4,10]],'T').done()}); }
+// =============================== FLOOR 2: FILAMENT FLOOR ===============================
+ROOM[GLASS]={name:'GLASS STAIRS',banner:true,s:1,n:FIL,pal132:PAL.stairs,prop132:PROP.stair,v132:true,entry125:ent.s,
+  map:M({s:1,n:1}).rect(4,3,8,4,'T').rect(16,3,20,4,'T').rect(4,10,8,11,'T').rect(16,10,20,11,'T').done(),
+  enter:once('l132_glass',['* GLASS STAIRS. You can see the whole factory through the steps. Up you go!']),
+  objs:[save(px(6),py(7),['* A star sparkles on the glass stairs.','* The climb fills you with courage.']),
+   who(px(18),py(7),'fuse',()=>freeF(2)?['* FOREMAN FUSE: FLOOR 2 is free too! My fuse has never been so bright!']:['* FOREMAN FUSE: Hard hat on! I am FOREMAN FUSE. I run the FILAMENT FLOOR upstairs.','* FOREMAN FUSE: The king locked our big MIRROR MILL door. It needs TWO beams at once.','* FOREMAN FUSE: Tip: when a beam goes the wrong way, follow it with your eyes. Then turn the mirror it hits.'])]};
+ROOM[FIL]=beamRoom({name:'FILAMENT LINE',banner:true,s:GLASS,e:MILL,w:STORE,pal132:PAL.fil,prop132:PROP.coil,entry125:ent.s,t132g:'e',v132:true,
+  map:M({s:1,e:1,w:1,gateE:1}).rect(5,4,19,4,'T').rect(6,12,10,12,'T').rect(14,12,18,12,'T').done(),
+  enter:once('l132_fil',['* The FILAMENT LINE. Thin glowing wires get wound into coils here.','* Two mirrors this time. The light catcher is up by the far door.']),
+  objs:[worker(px(13),py(8),2,['* WORKER: Wind, wind, wind. If the coil is not perfect, the king throws it away.','* WORKER: The beam starts at the top left. It goes DOWN first.'],['* WORKER: No more winding! I am going to make one tiny coil... just for fun.']),
+   sign(px(4),py(8),['* "WEST: BULB STOREROOM.  EAST: THE MIRROR MILL."'])]},
+ {em:[[2,2,'S']],mir:[['a',2,10,0],['b',22,10,1]],rec:[['r',22,3]]});
+ROOM[STORE]={name:'BULB STOREROOM',banner:true,e:FIL,pal132:PAL.fil,prop132:PROP.crate,v132:true,entry125:ent.e,
+  map:M({e:1}).rect(3,2,8,3,'T').rect(3,11,8,12,'T').rect(12,4,13,5,'T').rect(12,9,13,10,'T').done(),
+  objs:[chest(px(5),py(7),'pie',['* A box marked "BROKEN BULBS". Under them: a BERRY PIE someone hid from the king.']),
+   heal(px(17),py(3),'a warm filament bun'),gold(px(17),py(11),30,'30 G in a bulb box'),
+   worker(px(10),py(7),2,['* WORKER: I come in here to hide for five minutes. Don\'t tell.','* WORKER: Five minutes is all I get in a whole day.'],['* WORKER: I can stay as long as I want now. I think I will take a nap.'])]};
+ROOM[MILL]=beamRoom({name:'MIRROR MILL',banner:true,w:FIL,n:SPIRAL,pal132:PAL.fil,prop132:PROP.coil,entry125:ent.w,t132g:'n',floor132:2,v132:true,
+  map:M({w:1,n:1,gateN:1}).rect(11,7,13,9,'T').rect(3,5,5,6,'T').rect(17,7,19,8,'T').done(),
+  enter:once('l132_mill',['* The MIRROR MILL. Two bulb cannons. Two light catchers. Three mirrors.','* Both catchers must be full at the same time to open the stairs.']),
+  objs:[who(px(16),py(12),'mira',()=>freeF(2)?['* MIRA: My mirrors are for US now! Look how they shine!']:['* MIRA: Hi! I am MIRA. I polish every mirror in the tower.','* MIRA: The left cannon needs to go down, then right. The right cannon needs to go up, then left.','* MIRA: ...I am not allowed to turn them. If the king sees me helping, no supper. But YOU can!'])]},
+ {em:[[2,2,'E'],[22,13,'N']],mir:[['a',8,2,0],['b',8,11,0],['c',22,4,0]],rec:[['r1',20,11],['r2',14,4]]});
+// =============================== FLOOR 3: MARKET FLOOR ===============================
+ROOM[SPIRAL]={name:'SPIRAL STAIRS',banner:true,s:MILL,n:2,pal132:PAL.stairs,prop132:PROP.stair,v132:true,entry125:ent.s,
+  map:M({s:1,n:1}).pts([[4,2],[5,3],[6,4],[7,5],[20,2],[19,3],[18,4],[17,5],[4,12],[5,11],[6,10],[20,12],[19,11],[18,10]],'T').done(),
+  objs:[save(px(12),py(8),['* Round and round the stairs go. A star waits in the middle.','* You feel dizzy... and brave.']),
+   worker(px(9),py(7),3,['* WORKER: Upstairs is the market floor. The stalls are empty. He took ALL the food.'],['* WORKER: The market has food again! Somebody saved me an apple!'])]};
+{ const r=ROOM[2]; Object.assign(r,{s:SPIRAL,e:8,w:null,pal132:PAL.market,prop132:PROP.stall,entry125:ent.s,t132g:'e',v132:true,
+   map:M({s:1,e:1,gateE:1}).rect(13,11,14,12,'T').pts([[21,4],[4,4],[22,12]],'T').done(),
+   enter:once('l132_mkt',['* The DRY MARKET. Empty stalls everywhere. The glass door east is locked with light.','* One mirror is bolted down. The others turn.'])});
+  r.objs=[]; beamRoom(r,{em:[[2,13,'N']],mir:[['a',2,3,1],['f',10,3,1,true],['b',10,9,0],['c',19,9,1]],rec:[['r',19,2]]});
+  r.objs.unshift(lp(2,px(12),py(7),()=>mcFlag('light_free')?['* The fountain is flowing again! Splish splash!']:['* The fountain is bone dry. A note says: "THIS WATER NOW BELONGS TO THE KING."'],{solid:22,trad:40}),
+   lp(3,px(5),py(6),()=>mcFlag('light_free')?['* The food stall is full of fruit and bread again!']:['* An empty food stall. Not one crumb. The sign says "NO FOOD - THE KING TOOK IT."']),
+   lp(3,px(15),py(6),()=>mcFlag('light_free')?['* Fresh food! The light people are sharing it with everyone.']:['* Another empty stall. The shelves are covered in dust.']),
+   mcLPerson(px(7),py(11),['* LIGHT CHILD: Mom says the fountain used to sing. Now it is quiet.','* LIGHT CHILD: The beam goes UP from the bottom corner. Then it needs to turn RIGHT!'],['* LIGHT CHILD: The fountain SINGS again! Splash!']),
+   mcLPerson(px(21),py(12),['* OLD LIGHT PERSON: Once, this market was full. Bread, fruit, soup...','* OLD LIGHT PERSON: Then he wanted ALL the food. ALL the water. ALL of it.'],['* LIGHT PERSON: The king is gone! Our lights are bright again!'])); }
+{ const r=ROOM[8]; Object.assign(r,{w:2,n:9,e:10,pal132:PAL.market,prop132:PROP.house,v132:true,entry125:ent.w,
+   map:M({w:1,e:1,n:1}).rect(2,2,4,3,'T').rect(20,2,22,3,'T').rect(13,11,14,12,'T').rect(21,11,22,12,'T').done()});
+  for(const o of r.objs){ if(o.k==='npc'&&o.x===300&&o.y===92) o.talk=()=>say(freeF(3)?['* WICK: You did it! My hair is still on fire. But now it is HAPPY fire!']:['* WICK: Hi! I am WICK! My hair is on fire but it is fine. It is always like that.','* WICK: East is THE PRISM ROOM. A prism splits one beam into THREE.','* WICK: Three catchers, three beams. Turn the mirrors so every beam goes UP!']);
+    if(o.k==='sign'&&o.x===200&&o.y===40) o.talk=()=>say(['* NORTH: LAMPMAKER\'S HOME.  EAST: THE PRISM ROOM.  (The stairs to FLOOR 4 are past the prisms.)']); } }
+{ const r=ROOM[9]; Object.assign(r,{s:8,pal132:PAL.market,prop132:PROP.house,v132:true,entry125:ent.s,
+   map:M({s:1}).rect(2,2,4,2,'T').rect(20,2,22,2,'T').rect(9,9,10,9,'T').pts([[2,6],[2,7],[22,6],[22,7]],'T').done()}); }
+ROOM[10]=beamRoom({name:'THE PRISM ROOM',banner:true,w:8,n:SUNNY,e:null,pal132:PAL.market,prop132:PROP.crystal,entry125:ent.w,t132g:'n',floor132:3,v132:true,
+  map:M({w:1,n:1,gateN:1}).pts([[8,4],[16,4],[8,10],[16,10],[21,12],[3,12]],'T').done(),
+  enter:once('l132_prism',['* THE PRISM ROOM. A crystal prism sits in the middle. Three light catchers wait by the stairs.']),
+  objs:[who(px(3),py(4),'prisma',()=>freeF(3)?['* PRISMA: Red, yellow, blue! Everybody gets a colour now!']:['* PRISMA: Hello! I am PRISMA. My head splits light into colours.','* PRISMA: First get the beam INTO the prism. Then catch the left and right beams with the side mirrors.']),
+   sign(px(1),py(5),['* "THE PRISM SHARES ITS LIGHT. EVERYONE GETS SOME."','* (The king scratched out "SHARES" and wrote "KEEPS".)'])]},
+ {em:[[2,11,'E']],mir:[['a',12,11,1],['b',5,7,0],['c',19,7,1]],rec:[['r1',12,2],['r2',5,2],['r3',19,2]],pr:[[12,7]]});
+// =============================== FLOOR 4: SUNBEAM FLOOR ===============================
+ROOM[SUNNY]={name:'SUNNY STAIRS',banner:true,s:10,n:11,pal132:PAL.sun,prop132:PROP.window,v132:true,entry125:ent.s,
+  map:M({s:1,n:1}).pts([[4,3],[8,5],[4,9],[8,11],[20,3],[16,5],[20,9],[16,11]],'T').done(),
+  objs:[save(px(12),py(7),['* Sunlight pours in through tall windows. A star glows in it.','* Halfway up the tower. You feel strong.']),
+   worker(px(18),py(7),4,['* WORKER: Up here the sun comes in. The king sells the sunshine too, if he can catch it.'],['* WORKER: I am just going to stand in the sun for a while. For free!'])]};
+ROOM[11]=beamRoom({name:'SUNBEAM BRIDGE',banner:true,s:SUNNY,e:12,w:null,n:null,pal132:PAL.sun,prop132:PROP.window,entry125:ent.s,t132g:'e',lay132:true,v132:true,
+  solveMsg132:'* The beam crosses the light-well and fills the catcher... a glass bridge grows across the gap!',
+  map:M({s:1,e:1}).rect(15,1,19,13,'v').rect(15,6,19,8,'q').pts([[4,5],[4,9],[12,5]],'T').done(),
+  enter:once('l132_bridge',['* SUNBEAM BRIDGE. A deep light-well cuts the room in half. It glows too bright to look into.','* The light catcher is on the OTHER side. Light can fly over the gap... you can\'t.']),
+  objs:[sign(px(13),py(10),['* "THE BRIDGE IS MADE OF LIGHT. NO LIGHT, NO BRIDGE."'])]},
+ {em:[[2,2,'E']],mir:[['a',9,2,0],['b',9,10,0]],rec:[['r',22,10]]});
+{ const r=ROOM[12]; Object.assign(r,{w:11,e:LAB,pal132:PAL.cellar,prop132:PROP.pillar,entry125:ent.w,t132g:'e',v132:true,
+   map:M({w:1,e:1,gateE:1}).rect(6,4,7,5,'T').rect(16,5,17,6,'T').pts([[19,3],[7,11],[15,8]],'T').done(),
+   enter:once('l132_cellar',['* BLACKOUT CELLAR. Pitch dark. But a beam of light can still cut through it...'])});
+  beamRoom(r,{em:[[2,12,'N']],mir:[['a',2,2,1],['b',11,2,0],['c',11,10,0]],rec:[['r',22,10]]});
+  r.objs.push(who(px(9),py(7),'jim',()=>freeF(4)?['* DIM JIM: I am not dim anymore! Call me BRIGHT JIM!']:['* DIM JIM: ...oh. Hi. I am DIM JIM. The king put me down here because I flicker.','* DIM JIM: Follow the beam with your eyes. Up, then right, then down, then right again.'],{glow:30})); }
+ROOM[LAB]=beamRoom({name:'LENS LAB',banner:true,w:12,n:13,pal132:PAL.lab,prop132:PROP.bench,entry125:ent.w,t132g:'n',floor132:4,v132:true,
+  map:M({w:1,n:1,gateN:1}).rect(9,4,12,5,'T').rect(17,5,19,6,'T').pts([[3,9],[10,11]],'T').done(),
+  enter:once('l132_lab',['* The LENS LAB. Two cannons, four mirrors, two catchers. The king\'s hardest lock.']),
+  objs:[who(px(4),py(12),'lenny',()=>freeF(4)?['* LENNY LENS: FLOOR 4 is FREE! I can see everything clearly now. Mostly happy faces!']:['* LENNY LENS: Greetings! I am LENNY LENS. I see EVERYTHING. Mostly glare.','* LENNY LENS: Each cannon has its own two mirrors. Fix one beam, then the other.','* LENNY LENS: Upstairs is CHANDELLA, the king\'s chandelier. She is very fancy and a little rude.'])]},
+ {em:[[2,2,'E'],[22,13,'N']],mir:[['a',6,2,0],['b',6,12,0],['c',22,9,0],['d',15,9,0]],rec:[['r1',20,12],['r2',15,2]]});
+// =============================== FLOOR 5: CRYSTAL FLOOR ===============================
+{ const r=ROOM[13]; Object.assign(r,{s:LAB,e:CSTAIR,w:null,pal132:PAL.crystal,prop132:PROP.crystal,v132:true,entry125:ent.s,hud132:true,
+   map:M({s:1,e:1,gateE:1}).pts([[5,3],[5,11],[19,3],[19,11],[9,3],[15,3]],'T').done()}); }
+ROOM[CSTAIR]={name:'CRYSTAL STAIRS',banner:true,w:13,n:CROWN,pal132:PAL.crystal,prop132:PROP.crystal,v132:true,entry125:ent.w,
+  map:M({w:1,n:1}).pts([[4,3],[7,2],[17,2],[20,3],[4,11],[20,11],[8,12],[16,12]],'T').rect(16,6,18,8,'T').done(),
+  objs:[save(px(9),py(7),['* The stairs are made of pure crystal. A star shines inside one step.','* The top of the tower is close. You are filled with determination... to finish the climb.']),
+   worker(px(14),py(10),5,['* WORKER: The LENS CROWN is the king\'s last lock. Past it is his gallery.','* WORKER: He made it with a prism AND four mirrors. He thinks nobody is clever enough.'],['* WORKER: Clever knight! Every floor is lit. The whole tower is glowing!'])]};
+ROOM[CROWN]=beamRoom({name:'THE LENS CROWN',banner:true,s:CSTAIR,e:14,n:OBS,pal132:PAL.crown,prop132:PROP.crystal,entry125:ent.s,t132g:'e',floor132:5,v132:true,
+  solveMsg132:'* All three catchers blaze with light! The crown-shaped door to the king\'s floor swings open!',
+  map:M({s:1,e:1,n:1,gateE:1}).pts([[10,8],[14,8],[4,12],[19,13]],'T').done(),
+  enter:once('l132_crown',['* THE LENS CROWN. The last lock of the tower. One cannon. One prism. Four mirrors. Three catchers.','* (North, a little door leads up to the roof.)']),
+  objs:[sign(px(12),py(3),['* "ONLY THE KING MAY PASS." Someone added: "...or anyone who can share the light around."'])]},
+ {em:[[1,10,'E']],mir:[['a',7,10,1],['b',16,5,0],['c',16,11,0],['d',21,11,1]],rec:[['r1',7,2],['r2',2,5],['r3',21,3]],pr:[[7,5]]});
+ROOM[OBS]={name:'THE OBSERVATORY',banner:true,s:CROWN,pal132:PAL.night,prop132:PROP.scope,v132:true,entry125:ent.s,
+  map:M({s:1}).rect(11,3,13,4,'T').pts([[4,4],[20,4],[4,10],[20,10]],'T').done(),
+  enter:once('l132_obs',['* THE OBSERVATORY. The roof of the tower. It is night up here, and the stars are bright.']),
+  objs:[who(px(8),py(7),'stella',['* STARGAZER STELLA: Shh... look up. Stars! Real light that nobody owns.','* STARGAZER STELLA: The king tried to put a price on them. They did not listen.','* STARGAZER STELLA: Take this. I found it up here. Stars bring good luck.']),
+   gold(px(18),py(7),60,'a star-shaped coin worth 60 G'),heal(px(12),py(11),'a moon cookie')]};
+// =============================== THE KING'S FLOOR ===============================
+{ const r=ROOM[14]; Object.assign(r,{w:CROWN,e:3,pal132:PAL.king,prop132:PROP.frame,v132:true,hud132:true,entry125:ent.w,
+   map:M({w:1,e:1}).pts([[3,2],[9,2],[15,2],[21,2],[3,12],[21,12],[9,12],[15,12]],'T').done()}); }
+{ const r=ROOM[3]; Object.assign(r,{w:14,pal132:PAL.king,prop132:PROP.pile,v132:true,hud132:true,entry125:ent.w,
+   map:M({w:1,e:1}).pts([[8,5],[8,9],[16,5],[16,9],[2,2],[22,2],[2,12],[22,12]],'T').done()}); }
+// entering a gated room from its far side always opens it (never trapped)
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const prev=MCS?MCS.room:null, prevCh=MCS?MCS.ch:null;
+    try{ if(ch===9&&MCS&&prevCh===9){ const r=MC_CH[9].rooms[room]; if(r&&r.t132g&&prev===r[r.t132g]) mcRS(room,9).solved=true; } }catch(e){}
+    return _e.apply(this,arguments); }; }
+// ---------- old saves ----------
+const REWORK=[1,2,3,5,6,7,8,9,10,11,12,13,14,GLASS,FIL,MILL,SPIRAL,SUNNY,LAB,CSTAIR,CROWN,STORE,OBS];
+const KEEPGONE=[3,5,7,8,9,12,13,14]; const FRESH=new Set();
+const FLOOR_OF={0:1,1:1,5:1,6:1,7:1,[GLASS]:2,[FIL]:2,[STORE]:2,[MILL]:2,[SPIRAL]:3,2:3,8:3,9:3,10:3,[SUNNY]:4,11:4,12:4,[LAB]:4,13:5,[CSTAIR]:5,[CROWN]:5,[OBS]:5,14:6,3:6,4:6};
+const FLOOR_DOOR={1:1,2:MILL,3:10,4:LAB,5:CROWN};
+for(const i of REWORK) ROOM[i].v132=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===9){ const room=MC_CH[9].rooms[r];
+      if(room&&room.v132&&!st.v132){ st.v132=1; FRESH.add(r); st.blocks=[]; room.map.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='B') st.blocks.push([x,y]); })); delete st.seq; delete st.pathDone; delete st.lev;
+        if(r!==13){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=!room.map.some(r2=>/[Gq]/.test(r2)); } } } return st; }; }
+function oldProgress(){ if(!MCS||MCS.flags.l132_init) return; MCS.flags.l132_init=1;
+  let f=MCS.ch===9?(FLOOR_OF[MCS.room]||1):1; if(mcFlag('boss_glassking')||mcFlag('light_free')) f=6; else if(mcFlag('mb_chandella')) f=Math.max(f,5);
+  for(let i=1;i<f&&i<=5;i++){ mcSet('l132_f'+i); mcRS(FLOOR_DOOR[i],9).solved=true; }
+  if(f>=5) mcRS(13,9).solved=mcRS(13,9).solved||mcFlag('mb_chandella'); }
+{ const _c=mcContinue; mcContinue=function(s){ FRESH.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===9){ const r=mcRoom(); oldProgress();
+      if(FRESH.has(MCS.room)&&r.entry125){ P.x=r.entry125[0]; P.y=r.entry125[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } } }catch(e){} return r0; }; }
+{ const _e2=mcEnterRoom; mcEnterRoom=function(ch,room,from){ try{ if(ch===9&&MCS) oldProgress(); }catch(e){} return _e2.apply(this,arguments); }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+window.__L132={rooms:ROOM.map(r=>r.name),GLASS,FIL,MILL,SPIRAL,SUNNY,LAB,CSTAIR,CROWN,STORE,OBS,trace,mirState,floors,FLOOR_DOOR};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='b04df75780ae2283';
+const GAME_BUILD='891759b191a342c7';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
