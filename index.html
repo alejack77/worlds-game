@@ -29937,7 +29937,7 @@ CR.done=[
 ];
 CR.boss=[null,['claytron','boss_claytron'],['galamety','gala_escaped'],['coldshark','boss_coldshark'],['abomb','boss_abomb'],['gameeater','boss_gameeater'],
   ['distking','boss_distking'],['crazyaxe','boss_crazyaxe'],['giantphone','boss_giantphone'],['glassking','boss_glassking'],['unknown10','boss_unknown']];
-CR.mini=[[],['kilnkeeper'],['todust','kingsnapper'],['bigpuff','abomination'],['rattlebox'],['clawmaster'],['mirrormaw'],['grumbletotem'],['drumbo'],['chandella'],['scribble10','warden10','abomecho10']];
+CR.mini=[[],['kilnkeeper'],['kingsnapper'],['bigpuff','abomination'],['rattlebox'],['clawmaster'],['mirrormaw'],['grumbletotem'],['drumbo'],['chandella'],['scribble10','warden10','abomecho10']];
 CR.shard=[null,'shard','shard','shard','shardBl','shardM','shardK','shardB','shardW','shardG','u10shB'];
 function done(c){ try{ return !!(MCS&&CR.done[c]&&CR.done[c]()); }catch(e){ return false; } }
 function title(c){ return (MC_CH[c]&&MC_CH[c].title)||'?????'; }
@@ -33070,12 +33070,98 @@ try{ for(const k of [MC_SAVE_KEY(1),MC_SAVE_KEY(0)]){ const raw=localStorage.get
 window.__C137={rooms:ROOM.map(r=>r.name),NEW:Object.keys(NEW).map(Number),DUCKS,MAIL,ducks,mailDone,CUT};
 })();
 
+// ======================= MINI-BOSS SPARES (Alejandro: "the mini bosses are extremely easy to spare") =======================
+// BEFORE: a mini boss had no SPARE_NEED, so canSpare() fell back to "any 2 ACTs (Medium) then Spare" - no order, no hints, no mercy turns.
+// NOW: every mini boss has its OWN short recipe in the same system the real bosses use (ordered ACT steps, then mercy turns, FIGHT hits
+// shake its trust). The recipe is hinted in the boss's own flavor line (shown under "What will you do?" every turn), CHECK explains it,
+// and a SPARE meter under its HP bar fills slowly. Wrong ACTs and early Spare only cost a turn - no penalty, so a player who reads can always do it.
+// Main bosses (SPARE_NEED in the template), Glubbb lines and the gore-free rule are untouched. ??? ABOMINATION (ch10) already had its own recipe.
+const MINI_SPARE={
+ // id:{steps:[[ACT name, times, flavor hint (shown in the menu), explicit hint (CHECK / wrong ACT)]], mercy:N}
+ kilnkeeper:{mercy:2,steps:[
+   ['Feed clay',2,'* Its belly rumbles. The fire is hungry and wants something to BAKE.','It is hungry. Feed it clay.'],
+   ['Fan it',1,'* It is too hot to hold still. A cool breeze would help.','It is boiling over. Fan it.'],
+   ['Say thanks',2,'* It is calm now. It keeps glancing at the town it baked for.','It baked the whole town. Say thanks.']]},
+ kingsnapper:{mercy:2,steps:[
+   ['Compliment claws',1,'* It holds one big claw up high. It wants you to LOOK at it.','Show it you like its claws. Compliment them.'],
+   ['Clack back',2,'* It clacks: CLACK CLACK! It is waiting for an answer in crab.','It speaks crab. Clack back.'],
+   ['Build sandcastle',1,'* The waves go quiet. It stares at the empty sand.','It is calm. Build a sandcastle together.']]},
+ bigpuff:{mercy:2,steps:[
+   ['Funny face',2,'* It is puffed up so tight it can barely breathe. It needs a LAUGH to let the air out.','It is too puffed up. Make a funny face.'],
+   ['Hold breath',1,'* It is giggling. It looks like it wants a game: who can hold their breath longest?','It wants a game. Hold your breath.'],
+   ['Pat spines',1,'* Its spines are drooping. They look pat-able... carefully.','Its spines are soft now. Pat them, carefully.']]},
+ rattlebox:{mercy:2,steps:[   // a music-box rhythm: crank - clap - crank - peekaboo
+   ['Turn crank',1,'* The music box is silent. Its crank is stuck at the start of the song.','The song has not started. Turn the crank.'],
+   ['Clap',1,'* The tune plays. It is waiting for the clap in the song!','Clap to the music.'],
+   ['Turn crank',1,'* The song winds down. The crank needs another turn.','The song wound down. Turn the crank again.'],
+   ['Peekaboo',1,'* The lid wiggles. A real jack-in-the-box wants a SURPRISE.','Surprise it. Peekaboo!']]},
+ clawmaster:{mercy:2,steps:[
+   ['Insert coin',1,'* INSERT COIN... The screen blinks. It will not play without a coin.','It will not play without a coin. Insert coin.'],
+   ['Cheer for prizes',2,'* The plush toys press their faces against the glass. They want a CHEER.','The toys want a cheer. Cheer for prizes.'],
+   ['Let it win',1,'* The claw trembles over you. It has never won. Not once.','It never wins. Let it win.']]},
+ mirrormaw:{mercy:2,steps:[
+   ['Polish the glass',1,'* The glass is smudged. It cannot see anything clearly.','Its glass is smudged. Polish it.'],
+   ['Make a funny face',2,'* Your reflection copies you, three seconds late. It wants to PLAY.','It copies you. Make a funny face.'],
+   ['Show it itself',1,'* It keeps staring at YOUR reflection... not its own.','It has never seen itself. Show it itself.']]},
+ grumbletotem:{mercy:2,steps:[   // eagle -> bear and frog -> everyone sleeps
+   ['Water the sprouts',1,'* The eagle head glares. The leaves on its head are dry and droopy.','The eagle is grumpy and thirsty. Water the sprouts.'],
+   ['Tell a joke',2,'* The bear grumbles. The frog is awake and bored. Someone needs to cheer them up.','The bear and frog are bored. Tell a joke.'],
+   ['Sing a lullaby',1,'* All three heads are yawning at the same time.','Everyone is sleepy. Sing a lullaby.']]},
+ drumbo:{mercy:2,steps:[   // LOUD - soft - LOUD - lullaby
+   ['Keep the beat',1,'* DRUMBO drums LOUD: BOOM BOOM! Keep up with the beat!','It is playing LOUD. Keep the beat.'],
+   ['Play quietly',1,'* It stops and listens. Now answer it SOFTLY.','It is listening. Play quietly.'],
+   ['Keep the beat',1,'* LOUD again! BOOM BOOM BOOM! Keep up!','It is LOUD again. Keep the beat.'],
+   ['Hum a lullaby',1,'* Its sticks tremble. It is tired of being loud.','It is tired. Hum a lullaby.']]},
+ chandella:{mercy:2,steps:[
+   ['Dust it',2,'* Its crystals are dull and dusty. It cannot sparkle like this.','Its crystals are dusty. Dust it.'],
+   ['Compliment',1,'* It tilts its crown. It is clearly fishing for a compliment.','It wants to hear it is pretty. Compliment it.'],
+   ['Light a candle',1,'* One candle on its crown has gone out. It keeps looking at it.','One candle is out. Light a candle.']]},
+ scribble10:{mercy:2,steps:[
+   ['Hand it the eraser',1,'* It keeps tripping over something it dropped. A little pink eraser.','It dropped its eraser. Hand it back.'],
+   ['Finish its drawing',2,'* Half of its body is only an outline. It needs a few more lines.','Part of it is undrawn. Finish its drawing.'],
+   ['Say it looks great',1,'* It hides behind its pencil lines, waiting to hear what you think.','It is shy about how it looks. Say it looks great.']]},
+ warden10:{mercy:2,steps:[
+   ['Fix the antennae',1,'* Its rabbit ears are bent. The picture is all static.','The picture is all static. Fix the antennae.'],
+   ['Change the channel',2,'* The screen is stuck on one grey picture. Click... click...','It is stuck on one picture. Change the channel.'],
+   ['Watch with it',2,'* Its screen is calm. It keeps glancing at you, like it wants company.','It wants company. Watch with it.']]},
+};
+// difficulty: Easy = each step once, Spare as soon as the last step is done (still ordered + hinted); Medium = as written;
+// Hard = as written + 1 more mercy turn; Extreme = every repeatable step +1 and +2 mercy turns.
+function miniNeed(id){ const m=MINI_SPARE[id]; const d=DIFF;
+  const steps=m.steps.map(s=>[s[0], d==='easy'?1:(d==='extreme'?s[1]+1:s[1])]);
+  const mercy=d==='easy'?0:m.mercy+(d==='hard'?1:d==='extreme'?2:0);
+  return {steps,mercy,hint:m.steps.map(s=>s[3]),flav:m.steps.map(s=>s[2]),mini:true}; }
+{ const _spNeed=spNeed;
+  spNeed=function(b){ const id=b&&b.cfg&&b.cfg.id; if(!id||!MINI_SPARE[id]) return _spNeed.apply(this,arguments);
+    if(b.spd&&b.spd.d===DIFF) return b.spd.nd; const nd=miniNeed(id); b.spd={d:DIFF,nd}; return nd; }; }
+// total spare "pips" = every ACT needed + every mercy turn (+1 final Spare)
+function miniFrac(b){ const nd=spNeed(b), s=spSt(b); let done=0, tot=0; nd.steps.forEach((st,i)=>{ tot+=st[1]; done+=(i<s.i?st[1]:(i===s.i?s.n:0)); });
+  tot+=nd.mercy; if(s.i>=nd.steps.length) done+=Math.min(s.m,nd.mercy); return tot?Math.min(1,done/tot):1; }
+function miniMenuText(b){ const nd=spNeed(b); if(!nd||!nd.mini) return null; const s=spSt(b);
+  if(s.i<nd.steps.length) return nd.flav[s.i];
+  if(canSpare()) return `* ${b.cfg.name} has calmed down. It can be SPARED.`;
+  return `* ${b.cfg.name} is almost calm. Keep choosing SPARE.`; }
+// the flavor-line hint also rides at the end of every enemy turn text (taunt lines replace the old flavor lines for mini bosses)
+{ const _et=enemyTurn;
+  enemyTurn=function(){ _et.apply(this,arguments); const b=B; if(!b||b.phase!=='text'||b.next!=='dodge') return; const t=miniMenuText(b); if(t&&!canSpare()) b.msg.push(t); }; }
+// meter + hint overlay on top of the normal battle drawing
+{ const _db=drawBattle;
+  drawBattle=function(){ const r=_db.apply(this,arguments); const b=B; if(!b||!b.cfg||!MINI_SPARE[b.cfg.id]||state!=='battle') return r;
+    const nd=spNeed(b); if(!nd) return r; const big=b.cfg.fw===128, nx=big?62:200, ny=big?30:4, w=100, f=miniFrac(b), can=canSpare();
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(nx-56,ny+25,112,11);
+    g.fillStyle='#4a3c00'; g.fillRect(nx-50,ny+20,w,4); g.fillStyle=can?'#ffff40':'#e8c838'; g.fillRect(nx-50,ny+20,Math.round(w*f),4);
+    txt(can?'SPARE: READY':'SPARE '+Math.round(f*100)+'%',nx,ny+26,can?'#ff0':'#f0d860',8,'center');
+    if(b.phase==='menu'){ const bx=b.box.map(Math.round), t=miniMenuText(b); if(t){ g.fillStyle='#000'; g.fillRect(bx[0]+4,bx[1]+22,bx[2]-8,bx[3]-26);
+        wrap(t,bx[2]-20,10).slice(0,3).forEach((l,i)=>txt(l,bx[0]+10,bx[1]+24+i*12,can?'#ff0':'#ccc')); } }
+    return r; }; }
+window.__MINI_SPARE={MINI_SPARE,miniNeed,miniFrac,miniMenuText};
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='12f38e4d42ac86e8';
+const GAME_BUILD='ee2c8cd62e5bb03f';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
