@@ -30271,12 +30271,261 @@ if(window.__CR122&&__CR122.patch) __CR122.patch();
 window.__W124={rooms:ROOM.map(r=>r.name),DAMH,PINES,OWL,CANYON,DAM,MUSH,CAMP,TRACK,NURSERY};
 })();
 
+// ======================= v126: CHAPTER 1 CLAY WORLD REWORK - THE SQUISHED TOWN (file clay125.js; v125 is KILLER BEAT) =======================
+// Alejandro: "all the chapters have the same rooms ... make each chapter look different" + "make them even longer, like Deltarune long".
+// Clay World is no longer the shared template. It is now a TOWN HUB (CLAY TOWN + TOWN SQUARE) with FOUR SPOKES:
+// the KILN QUARTER, the GARDEN, the QUARRY and the MUSEUM. Claytron is squishing the townsfolk into one big blob;
+// each spoke ends with a squished villager you POP back into shape. Four rescued = the BIG SQUISH GATE opens.
+// New mechanic: SQUISH. Walk into a soft clay mound: into a hole it squishes flat and fills it; into a ledge it makes a ramp.
+// Rooms keep their numbers (saves never move): 0-14 stay, reworked in place where needed; 15-24 are new. 15 -> 25 rooms.
+// Kept: LANDING PIT, SQUISHY FIELDS, KILN CAVE (pads), DOH BRIDGE (crates), CLAYTRON'S PIT, KILN KEEPER, CLAYTRON,
+// the town folk + save stars, both hidden Glubbbs (FORGOTTEN KILN + CLAY TOWN). New characters are drawn here in code.
+// No callbacks to other chapters. Say "dough", never the brand name.
+(function(){ if(typeof MC_CH==='undefined'||!MC_CH[1]||MC_CH[1].c125||typeof D98==='undefined') return;
+const C=MC_CH[1]; if(C.rooms.length!==15) return; C.c125=true;
+const R=(c,x,y,w,h)=>{ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),w,h); };
+const BASE=C.pal;
+const PAL={
+  town:{...BASE,floor:'#c89a68',floor2:'#d0a270'},
+  lane:{...BASE,floor:'#c49060',floor2:'#cc9868',water:'#2a160c',waterHi:'#4a2a18'},
+  kiln:{...BASE,floor:'#a8644a',floor2:'#b06c50',speck:'#7a3a2a',wall:'#5a2a1a',wallHi:'#8a4028',wall2:'#3a180c',water:'#2a160c',waterHi:'#4a2a18'},
+  garden:{...BASE,floor:'#9aa860',floor2:'#a2b068',speck:'#e878b0',wall:'#5a6a30',wallHi:'#7a8a40',wall2:'#3a4a1a',water:'#2a160c',waterHi:'#4a2a18'},
+  pond:{...BASE,floor:'#9aa860',floor2:'#a2b068',speck:'#e878b0',wall:'#5a6a30',wallHi:'#7a8a40',wall2:'#3a4a1a'},
+  quarry:{...BASE,floor:'#a89880',floor2:'#b0a088',speck:'#7a6a58',wall:'#6a5a48',wallHi:'#8a7a68',wall2:'#4a3a2a',water:'#2a160c',waterHi:'#4a2a18'},
+  museum:{...BASE,floor:'#e0d0b0',floor2:'#e8d8b8',speck:'#c0a880',wall:'#a08060',wallHi:'#c8a880',wall2:'#6a5038',water:'#2a160c',waterHi:'#4a2a18'},
+  dark:{...BASE,floor:'#7a6a58',floor2:'#80705c',speck:'#5a4a3a',wall:'#4a3a2a',wallHi:'#6a5a48',wall2:'#2a2018'},
+  oven:{...BASE,floor:'#b0705a',floor2:'#b87860',speck:'#8a4a3a',wall:'#6a3020',wallHi:'#9a4a30',wall2:'#401a10'},
+};
+// ---------- map builder ----------
+function M(o){ o=o||{}; const w=o.wall||'#', rows=[];
+  for(let y=0;y<15;y++){ let r=''; for(let x=0;x<25;x++){ let c='.';
+      if(y===0||y===14||x===0||x===24) c=w;
+      if(x===0&&o.w&&y>=6&&y<=8) c='.'; if(x===24&&o.e&&y>=6&&y<=8) c=o.gateE?'G':'.';
+      if(y===0&&o.n&&x>=11&&x<=13) c='.'; if(y===14&&o.s&&x>=11&&x<=13) c='.';
+      if(c==='.'&&((x*5+y*13)%19===0)) c=','; r+=c; } rows.push(r.split('')); }
+  const api={ set(x,y,c){ if(x>=0&&x<25&&y>=0&&y<15) rows[y][x]=c; return api; },
+    rect(x0,y0,x1,y1,c){ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) api.set(x,y,c); return api; },
+    pts(list,c){ for(const [x,y] of list) api.set(x,y,c); return api; },
+    done(){ return rows.map(r=>r.join('')); } };
+  return api; }
+// ---------- SQUISH ----------
+const K=(x,y)=>x+'_'+y;
+const rawT=(r,x,y)=>(y<0||y>=15)?'#':r.map[y][Math.max(0,Math.min(24,x))];
+{ const _t=mcTile; mcTile=function(tx,ty){ const c=_t(tx,ty); if((c==='~'||c==='^')&&MCS){ const r=mcRoom(); if(r&&r.squish){ const st=mcRS(); const k=K(Math.max(0,Math.min(24,tx)),ty);
+        if(c==='~'&&st.fill&&st.fill[k]) return '_'; if(c==='^'&&st.ramp&&st.ramp[k]) return '/'; } } return c; }; }
+{ const _s=mcSolidT; mcSolidT=function(tx,ty,fb){ const r=mcRoom(); if(r&&r.squish&&!r.side&&mcTile(tx,ty)==='^') return true; return _s(tx,ty,fb); }; }
+function sqFx(big){ try{ beep(big?150:200,0.08,'sine',0.07); setTimeout(()=>beep(big?90:130,0.14,'triangle',0.06),70); }catch(e){} }
+{ const _p=mcPush; mcPush=function(b,sx,sy){ const r=mcRoom(); if(!(r&&r.squish)) return _p(b,sx,sy); const st=mcRS(); if(MCS.pushCD>0) return;
+    const i=st.blocks.findIndex(q=>q[0]===b[0]&&q[1]===b[1]); if(i<0) return; const nx=b[0]+sx, ny=b[1]+sy, c=mcTile(nx,ny);
+    st.fill=st.fill||{}; st.ramp=st.ramp||{};
+    if(c==='~'){ for(let k=1;k<=2;k++) for(let p=-1;p<=1;p++){ const tx=b[0]+sx*k+(sx?0:p), ty=b[1]+sy*k+(sx?p:0); if(rawT(r,tx,ty)==='~') st.fill[K(tx,ty)]=1; }
+      st.blocks.splice(i,1); MCS.pushCD=0.3; MC_RC=null; sqFx(true); mcToast('* SQUISH! The clay fills the hole.',1.4); if(r.onSquish) r.onSquish(st); mcSave(); return; }
+    if(c==='^'){ for(let p=-1;p<=1;p++){ const tx=nx+(sx?0:p), ty=ny+(sx?p:0); if(rawT(r,tx,ty)==='^') st.ramp[K(tx,ty)]=1; }
+      st.blocks.splice(i,1); MCS.pushCD=0.3; MC_RC=null; sqFx(true); mcToast('* SQUISH! The clay makes a ramp.',1.4); if(r.onSquish) r.onSquish(st); mcSave(); return; }
+    if(nx<=0||nx>=24||ny<=0||ny>=14) return; if(mcSolidT(nx,ny,true)) return;
+    st.blocks[i]=[nx,ny]; MCS.pushCD=0.2; sqFx(false); }; }
+function moundsFromMap(r,st){ st.blocks=[]; r.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==='B') st.blocks.push([x,y]); })); }
+// room canvas: per-room colours, holes, filled holes, ledges and ramps
+{ const _rc=mcRoomCanvas; mcRoomCanvas=function(){ const r=mcRoom(), ch=mcCh(); if(!(MCS&&MCS.ch===1&&r&&r.pal125)) return _rc();
+    const fresh=!(MC_RC&&MC_RC.key===MCS.ch+'_'+MCS.room+'_'+(mcRS().solved?1:0)); const old=ch.pal; if(fresh) ch.pal=r.pal125;
+    let c; try{ c=_rc(); } finally { ch.pal=old; }
+    if(fresh&&r.squish){ const t=c.getContext('2d'), st=mcRS(), Q=(x,y,w,h,col)=>{ t.fillStyle=col; t.fillRect(x,y,w,h); };
+      for(let y=0;y<15;y++) for(let x=0;x<25;x++){ const c0=r.map[y][x], X=x*16, Y=y*16, k=K(x,y);
+        if(c0==='~'){ if(st.fill&&st.fill[k]){ Q(X,Y,16,16,'#d8a070'); Q(X+1,Y+1,14,14,'#e4b080'); Q(X+4,Y+5,8,1,'#c08a58'); Q(X+3,Y+8,10,1,'#c08a58'); Q(X+5,Y+11,6,1,'#c08a58'); }
+          else { Q(X,Y,16,16,'#1a0e08'); Q(X,Y,16,3,'#3a2214'); Q(X+3,Y+8,3,2,'#24140c'); Q(X+10,Y+12,3,2,'#24140c'); } }
+        if(c0==='^'){ if(st.ramp&&st.ramp[k]){ Q(X,Y,16,16,'#d09868'); for(let s=0;s<4;s++) Q(X,Y+2+s*4,16,2,'#b07848'); }
+          else { Q(X,Y,16,16,'#7a4a28'); Q(X,Y,16,4,'#b07848'); Q(X,Y+12,16,4,'#4a2a14'); Q(X+3,Y+6,4,2,'#5a3418'); Q(X+10,Y+8,3,2,'#5a3418'); } } } }
+    return c; }; }
+// soft clay mounds look soft and squishy in squish rooms
+{ const _bl=C.block; C.block=function(X,Y){ const r=mcRoom(); if(r&&r.squish){ const w=Math.round(Math.sin(T*3+X*0.1)*1);
+      R('#2a1408',X,Y-3+w,16,18-w); R('#e0905a',X+1,Y-2+w,14,16-w); R('#f8b880',X+3,Y-1+w,8,3); R('#b06a3a',X+1,Y+11,14,3); R('#c87848',X+5,Y+4+w,2,2); R('#c87848',X+9,Y+5+w,2,2); R('#c87848',X+7,Y+8,2,2); return; }
+    if(_bl) return _bl(X,Y); R('#000',X,Y-4,16,20); R(C.pal.block||'#8a6a4a',X+1,Y-3,14,18); R(C.pal.blockHi||'#b08a62',X+1,Y-3,14,4); }; }
+function resetSign(x,y){ return {k:'sign',x,y,trad:24,draw:(o,X,Y)=>{ R('#000',X-8,Y-16,16,12); R('#f0c060',X-7,Y-15,14,10); R('#c08040',X-5,Y-12,10,2); R('#c08040',X-5,Y-8,7,2); R('#000',X-1,Y-5,3,6); R('#ff78c8',X-2,Y-22+Math.round(Math.sin(T*4)),4,4); },
+  talk:()=>{ const r=mcRoom(), st=mcRS(); say(['* A RE-SQUISH SIGN: "Clay in a silly spot? Tap here and the mounds roll back."','* (Holes you already filled stay filled.)'],()=>{ moundsFromMap(r,st); MC_RC=null; mcSave(); mcToast('* Plop plop! Fresh clay mounds roll back.',1.6); }); }}; }
+// ---------- new characters (drawn here in code, all brand new) ----------
+function folk(X,Y,col,hi,hat,s){ s=s||1; const b=Math.round(Math.sin(T*2.4+X)*1), q=(x,y,w,h,c)=>R(c,X+x*s,Y+(y+b)*s,w*s,h*s);
+  q(-7,-18,14,18,'#1a0e08'); q(-6,-17,12,16,col); q(-5,-16,4,3,hi); q(-4,-11,2,2,'#1a0e08'); q(2,-11,2,2,'#1a0e08'); q(-2,-7,4,1,'#1a0e08'); q(-6,-1,4,2,'#1a0e08'); q(2,-1,4,2,'#1a0e08');
+  if(hat==='apron'){ q(-4,-6,8,6,'#f4f0d8'); q(-1,-5,2,2,'#c08a58'); }
+  if(hat==='leaf'){ q(-1,-23,2,5,'#2a6a2a'); q(1,-24,5,3,'#58c050'); q(-6,-23,5,3,'#58c050'); }
+  if(hat==='hardhat'){ q(-7,-21,14,5,'#1a0e08'); q(-6,-20,12,3,'#ffb020'); q(-8,-17,16,1,'#1a0e08'); }
+  if(hat==='glasses'){ q(-6,-12,5,4,'#1a0e08'); q(1,-12,5,4,'#1a0e08'); q(-5,-11,3,2,'#c8f0ff'); q(2,-11,3,2,'#c8f0ff'); q(-1,-11,2,1,'#1a0e08'); }
+  if(hat==='cap'){ q(-6,-21,12,4,'#1a0e08'); q(-5,-20,10,2,'#4a8ae8'); q(4,-18,6,2,'#1a0e08'); q(-1,-6,2,4,'#ffe060'); }
+  if(hat==='flower'){ q(-1,-22,2,4,'#2a6a2a'); q(-3,-26,6,4,'#ff78c8'); q(-1,-25,2,2,'#ffe060'); }
+  if(hat==='lamp'){ q(-6,-21,12,4,'#4a4a4a'); q(-2,-23,4,3,'#ffe060'); }
+  if(hat==='guard'){ q(-6,-24,12,7,'#1a0e08'); q(-5,-23,10,5,'#5a3aa0'); q(-1,-22,2,2,'#ffe060'); }
+  if(hat==='bow'){ q(-5,-20,4,3,'#ff5a8a'); q(1,-20,4,3,'#ff5a8a'); q(-1,-19,2,2,'#c03a6a'); } }
+function blob(X,Y,col,hi){ const w=Math.sin(T*3)*1.5; R('#1a0e08',X-15-w,Y-9,30+w*2,10); R(col,X-14-w,Y-8,28+w*2,8); R(hi,X-10,Y-8,10,2);
+  const bl=(Math.floor(T*1.3)%4===0)?1:2; R('#1a0e08',X-6,Y-6,2,bl); R('#1a0e08',X+3,Y-6,2,bl); R('#1a0e08',X-1,Y-3,3,1); }
+const who=(x,y,col,hi,hat,lines,o)=>Object.assign({k:'npc',x,y,solid:10,trad:30,draw:(q,X,Y)=>folk(X,Y,col,hi,hat),talk:()=>say(typeof lines==='function'?lines():lines.slice())},o||{});
+const sign=(x,y,lines)=>({k:'sign',x,y,talk:()=>say(typeof lines==='function'?lines():lines.slice())});
+const gold=(x,y,n,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.gold+=n; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'!','* (+'+n+' G)']); mcSave(); }});
+const heal=(x,y,label)=>({k:'item',x,y,icon:'seed',touch:(o)=>{ mcRS().gone[mcRoom().objs.indexOf(o)]=true; P.hp=P.max; try{ fanfareSmall(); }catch(e){} say(['* You found '+label+'. You eat it on the spot.','* (HP fully restored!)']); mcSave(); }});
+const walker=(x,y,x0,x1,en,sp)=>({k:'walker',x,y,x0,x1,sp:sp||26,en,s:0.5,touch:(o)=>mcFight({...pickEnemy([en],C.lv||3),mc:true,bg:'clay'},o)});
+const once=(f,lines)=>D98.once(f,()=>say(lines));
+const deco=(x,y,fn,extra)=>Object.assign({k:'deco',x,y,draw:(o,X,Y)=>fn(X,Y)},extra||{});
+const statue=(x,y,col)=>({k:'npc',x,y,solid:9,trad:26,draw:(o,X,Y)=>{ R('#1a0e08',X-10,Y-6,20,7); R('#c8b898',X-9,Y-5,18,5); R('#1a0e08',X-7,Y-26,14,21); R(col,X-6,Y-25,12,19); R('#ffffff40',X-5,Y-24,4,8); R('#1a0e08',X-3,Y-20,2,2); R('#1a0e08',X+1,Y-20,2,2); },
+  talk:()=>say(['* A clay statue on a little stand. The plaque says "PLEASE DO NOT SQUISH THE ART."'])});
+const showcase=(x,y,col)=>deco(x,y,(X,Y)=>{ R('#1a0e08',X-9,Y-22,18,22); R('#c8f0ff60',X-8,Y-21,16,14); R(col,X-4,Y-15+Math.round(Math.sin(T*2+x)),8,6); R('#6a5038',X-8,Y-7,16,6); },{glow:34});
+const house=(x,y,col,roof)=>({k:'deco',x,y,solid:20,draw:(o,X,Y)=>{ R('#1a0e08',X-20,Y-26,40,27); R(col,X-19,Y-25,38,25); R('#1a0e08',X-23,Y-36,46,12); R(roof,X-22,Y-35,44,10); R('#1a0e08',X-4,Y-14,8,14); R('#6a3a1a',X-3,Y-13,6,13); R('#1a0e08',X-15,Y-20,7,6); R('#ffe080',X-14,Y-19,5,4); }});
+// rescues: a squished villager -> POP -> they walk back to the town square
+const RES=[['c125_r1','POTTER PIP','#e85a5a','#ffa0a0','apron'],['c125_r2','GARDENER GLOB','#58c050','#b0f0a0','leaf'],['c125_r3','DIGGER DOT','#f0d040','#fff0a0','hardhat'],['c125_r4','CURATOR CLAYDIA','#4a8ae8','#a0c8ff','glasses']];
+const POP={
+ c125_r1:['* POTTER PIP: ...pfff! POP! I\'m round again!','* POTTER PIP: CLAYTRON squished me flat and left me in the cold kiln to "save for later".','* POTTER PIP: He\'s squishing the whole town into ONE BIG BLOB. He says a blob can never walk away from him.','* POTTER PIP: I\'ll go wait in the TOWN SQUARE. Thank you, thank you!'],
+ c125_r2:['* GARDENER GLOB: Mmmf... POP! Oh! My leaf hat!','* GARDENER GLOB: I was planting clay tulips when a big hand came down. SQUISH.','* GARDENER GLOB: I\'ll be in the TOWN SQUARE. The tulips can wait!'],
+ c125_r3:['* DIGGER DOT: POP! Hard hats are NOT squish-proof. Good to know.','* DIGGER DOT: CLAYTRON came to the quarry for more clay. He wants to get even BIGGER.','* DIGGER DOT: See you at the TOWN SQUARE, hero!'],
+ c125_r4:['* CURATOR CLAYDIA: POP! ...Was I on display? How embarrassing.','* CURATOR CLAYDIA: CLAYTRON wanted the museum\'s oldest clay. I said no. He said "SQUISH".','* CURATOR CLAYDIA: I\'ll meet everyone in the TOWN SQUARE. Thank you, dear.'],
+};
+function rescued(){ return RES.filter(r=>mcFlag(r[0])).length; }
+function squished(x,y,i){ const [f,nm,col,hi]=RES[i]; return {k:'npc',x,y,solid:12,trad:30,show:()=>!mcFlag(f),draw:(o,X,Y)=>blob(X,Y,col,hi),
+  talk:()=>say(['* A squished clay villager, flat as a pancake. Two little eyes blink at you.','* You gently squish the sides in... and pull up... and...'],()=>{ mcSet(f); P.hp=P.max; try{ fanfareSmall(); }catch(e){} mcSave();
+    say(POP[f].concat(['* ('+nm+' is back in shape! Rescued: '+rescued()+'/4)'])); })}; }
+function rescuedNpc(x,y,i,lines){ const [f,nm,col,hi,hat]=RES[i]; return Object.assign(who(x,y,col,hi,hat,lines),{show:()=>mcFlag(f)}); }
+// ---------- keep what must stay ----------
+const ROOM=C.rooms;
+const TOWN=8, SQUARE=15, LANE=16, KSTREET=17, TOPIARY=18, POND=19, GREEN=20, QROAD=21, DIG=22, SCULPT=23, HALL=24;
+const ent={w:[16,124],e:[384,124],n:[200,28],s:[200,212]};
+// ---------- 1 SQUISHY FIELDS -> SQUISH LANE ----------
+ROOM[1].e=LANE;
+// ---------- 16 SQUISH LANE (squish tutorial) ----------
+ROOM[LANE]={name:'SQUISH LANE',banner:true,w:1,e:TOWN,squish:true,pal125:PAL.lane,entry125:ent.w,
+  map:M({w:1,e:1}).rect(12,1,13,13,'~').pts([[8,7],[8,3],[8,11]],'B').pts([[3,2],[4,2],[20,2],[21,2],[18,12],[21,12],[3,12]],'T').done(),
+  enter:once('c125_lane',['* The road just... stops. A big crack splits the lane in two.','* Soft clay mounds wobble nearby, like they want to help.']),
+  objs:[who(88,60,'#ff78c8','#ffc0e0','cap',()=>['* SQUISH SCOUT: Halt! Squish Scout here. The road to CLAY TOWN is cracked.','* SQUISH SCOUT: See those soft mounds? Walk into one and it slides.','* SQUISH SCOUT: Slide it into the crack and it goes SQUISH. It fills the hole!','* SQUISH SCOUT: Into a cliff, it squishes into a ramp. Clay is the best.','* SQUISH SCOUT: Messed up? Tap a RE-SQUISH SIGN and the mounds come back.']),
+   resetSign(40,212),sign(330,60,['* "CLAY TOWN, THIS WAY. MIND THE CRACK."'])]};
+// ---------- 8 CLAY TOWN (hub, west half): keeps the town folk, save star, sign and the hidden Glubbb ----------
+{ const r=ROOM[TOWN];
+  for(const o of r.objs){ if(o.k==='sign'&&o.x===200&&o.y===40) o.talk=()=>say(['* NORTH: KILN QUARTER.  SOUTH: THE GARDEN.','* EAST: TOWN SQUARE (the QUARRY and the MUSEUM are that way).']);
+    if(o.k==='npc'&&o.x===300&&o.y===80) o.talk=()=>say(mcFlag('boss_claytron')?['* CLAY BAKER: Everyone\'s round again! I\'m baking a cake the size of a house.']:['* CLAY BAKER: CLAYTRON keeps taking people. Squish, and they\'re gone.','* CLAY BAKER: Pip went to the KILN QUARTER. Glob went to the GARDEN.','* CLAY BAKER: Dot works at the QUARRY, and Claydia runs the MUSEUM. Nobody came back...']); }
+  Object.assign(r,{name:'CLAY TOWN',banner:true,w:LANE,e:SQUARE,n:KSTREET,s:5,pal125:PAL.town,
+   map:M({w:1,e:1,n:1,s:1}).rect(2,1,3,2,'T').rect(7,1,8,2,'T').rect(16,1,17,2,'T').rect(21,1,22,2,'T').rect(2,12,3,13,'T').rect(21,12,22,13,'T').pts([[8,11],[19,9]],'T').done(),
+   enter:D98.once('d98_1_town',()=>say(['* A whole town made of clay! Little round houses wobble in the wind.','* But the streets are almost empty. A few flat, squished shapes lie on the ground.']))});
+  r.objs=r.objs.concat([who(330,170,'#c070e0','#e8b0ff','bow',()=>mcFlag('boss_claytron')?['* CLAY GRANNY: My grandson came back round and bouncy. Thank you, dear.']:['* CLAY GRANNY: My grandson got squished into the BIG BLOB.','* CLAY GRANNY: Get the four helpers back first. Then the gate in the TOWN SQUARE will open.'])]); }
+// ---------- 15 TOWN SQUARE (hub, east half) + THE BIG SQUISH GATE ----------
+function gateOpen(){ return rescued()>=4||mcFlag('c125_past')||mcFlag('boss_claytron')||mcFlag('mb_kilnkeeper'); }
+ROOM[SQUARE]={name:'TOWN SQUARE',banner:true,w:TOWN,n:QROAD,s:11,e:3,pal125:PAL.town,entry125:ent.w,
+  map:M({w:1,e:1,n:1,s:1,gateE:1}).rect(11,6,13,8,'~').pts([[4,3],[4,11],[20,3],[20,11],[8,2],[16,2]],'T').done(),
+  enter:()=>{ const st=mcRS(); if(gateOpen()&&!st.solved){ st.solved=true; MC_RC=null; } if(!mcFlag('c125_square')){ mcSet('c125_square'); say(['* The TOWN SQUARE. A pink glaze fountain bubbles in the middle.','* On the east side stands a huge clay gate, squished shut. Four empty spots wait on the notice board.']); } },
+  tick:()=>{ const st=mcRS(); if(gateOpen()&&!st.solved){ st.solved=true; MC_RC=null; mcSave(); if(!mcFlag('c125_gate')){ mcSet('c125_gate'); say(['* Pip, Glob, Dot and Claydia push on the BIG SQUISH GATE together...','* SQUEEEESH! It un-squishes and swings open!','* (East: the DOH BRIDGE, and the way to CLAYTRON\'S PIT.)']); } } },
+  objs:[sign(150,40,()=>['* NOTICE BOARD: "MISSING (squished):"','* '+RES.map(r=>(mcFlag(r[0])?'[FOUND] ':'[ ? ] ')+r[1]).join('  '),'* "KILN QUARTER: north of town. GARDEN: south of town. QUARRY: north of here. MUSEUM: south of here."']),
+   sign(360,72,()=>gateOpen()?['* THE BIG SQUISH GATE. It\'s open now. It looks a little proud.']:['* THE BIG SQUISH GATE. It\'s squished shut so hard it is shaped like a frown.','* It will take FOUR helpers to un-squish it. ('+rescued()+'/4 rescued)']),
+   rescuedNpc(90,90,0,['* POTTER PIP: I\'m going to make CLAYTRON a cup. A nice one. Maybe he just needs a cup.']),
+   rescuedNpc(310,96,1,['* GARDENER GLOB: The fountain is glaze, not water. Don\'t drink it. I did once. Shiny tongue for a week.']),
+   rescuedNpc(90,186,2,['* DIGGER DOT: Clay is soft, but rock is softer if you ask it nicely. That\'s a quarry joke.']),
+   rescuedNpc(310,186,3,['* CURATOR CLAYDIA: The museum says CLAYTRON was built to bake cups. Small. Helpful. Then the shiny thing fell.']),
+   who(130,214,'#b07040','#d69860','bow',()=>gateOpen()?['* LITTLE LUMP: The gate opened! Go get the BIG BLOB back!']:['* LITTLE LUMP: Mama is inside the BIG BLOB. She said "be brave". I am being brave. Very brave.'])]};
+// ---------- KILN QUARTER spoke (north of town) ----------
+ROOM[KSTREET]={name:'KILN STREET',banner:true,s:TOWN,w:2,e:9,squish:true,pal125:PAL.kiln,entry125:ent.s,
+  map:M({s:1,w:1,e:1}).rect(1,9,23,9,'^').pts([[12,11],[6,11],[18,11]],'B').rect(3,2,4,3,'T').rect(16,2,17,3,'T').pts([[4,12],[20,12],[9,2],[21,3]],'T').done(),
+  enter:once('c125_kst',['* Hot air puffs out of little clay chimneys. The street is up on a big step.','* (Squish a mound into the step to make a ramp.)']),
+  objs:[resetSign(40,212),sign(150,200,['* "KILN STREET. WEST: KILN CAVE.  EAST: POTTER\'S HOUSE."']),
+   who(200,60,'#ff9a3a','#ffd08a','cap',()=>['* KILN KID: Pip went into the KILN CAVE to get the old kiln working again.','* KILN KID: Then CLAYTRON stomped in after her. Stomp stomp stomp.','* KILN KID: The cave door only opens to the KILN SONG. Red, yellow, blue, green!'])]};
+// 9 POTTER'S HOUSE (keeps the old potter + both chests; now off KILN STREET)
+{ const r=ROOM[9]; Object.assign(r,{name:"POTTER'S HOUSE",banner:true,w:KSTREET,s:null,e:null,n:null,pal125:PAL.oven,entry125:ent.w,
+   map:M({w:1}).pts([[3,3],[21,3],[3,12],[21,12],[8,2],[16,2]],'T').done()});
+  r.objs=r.objs.concat([deco(260,120,(X,Y)=>{ R('#1a0e08',X-10,Y-10,20,10); R('#6a4a2a',X-9,Y-9,18,8); const a=T*4; R('#c08a58',X-5+Math.cos(a)*3,Y-16,10,8); R('#e0a878',X-3+Math.cos(a)*3,Y-15,4,2); })]); }
+// 2 KILN CAVE: the original pad room, mirrored (door now on the west, toward the FORGOTTEN KILN)
+{ const r=ROOM[2]; r.map=r.map.map(row=>row.split('').reverse().join('')); r.e=KSTREET; r.w=7; r.entry125=ent.e;
+  for(const o of r.objs||[]) if(o.k==='sign') o.x=400-o.x; }
+// 7 FORGOTTEN KILN (spoke end; hidden Glubbb stays; POTTER PIP squished here)
+{ const r=ROOM[7]; for(const o of r.objs){ if(o.k==='npc'&&o.x===160&&o.y===120){ o.x=200; o.y=60; } }
+  Object.assign(r,{name:'FORGOTTEN KILN',banner:true,e:2,w:null,s:null,n:null,squish:true,pal125:PAL.kiln,entry125:ent.e,
+   map:M({e:1}).rect(15,1,16,13,'~').rect(8,1,9,13,'~').pts([[20,7],[20,11],[18,2]],'B').pts([[2,2],[2,12],[5,1],[12,13]],'T').done(),
+   enter:once('c125_fk',['* A cold, cracked kiln. Two big cracks split the floor.','* Something flat and pink is lying on the far side...'])});
+  r.objs=r.objs.concat([squished(72,124,0),resetSign(376,212),sign(360,60,['* Scratched in the floor: "Mound 1: straight in. Mound 2: up, then in."'])]); }
+// ---------- GARDEN spoke (south of town) ----------
+{ const r=ROOM[5]; Object.assign(r,{name:'CLAY GARDEN',banner:true,enc:true,n:TOWN,e:TOPIARY,w:null,s:null,pal125:PAL.garden,entry125:ent.n,
+   map:M({n:1,e:1}).rect(3,3,6,4,'T').rect(17,3,20,4,'T').rect(3,10,6,11,'T').rect(17,10,20,11,'T').done(),
+   objs:[sign(200,80,['* Clay flowers in every colour. They squish if you look at them too hard.','* EAST: the TOPIARY MAZE.']),
+     who(300,140,'#ff9ad0','#ffd0e8','flower',()=>['* SPRIG: Glob was teaching me to grow clay tulips. Then SQUISH.','* SPRIG: The big hand went east, into the maze. Glob\'s GREENHOUSE is past the pond.']),
+     walker(200,200,120,330,'clayblob',30),walker(200,40,120,300,'dohworm',24)]}); }
+ROOM[TOPIARY]={name:'TOPIARY MAZE',banner:true,enc:true,w:5,s:POND,squish:true,pal125:PAL.garden,entry125:ent.w,
+  map:M({w:1,s:1}).rect(1,4,19,4,'T').rect(1,10,19,10,'T').rect(20,10,23,10,'~').pts([[21,5]],'B').pts([[8,6],[8,8],[14,7]],'T').done(),
+  enter:once('c125_top',['* Clay bushes trimmed into shapes: a duck, a teapot, a very surprised cat.','* The only way south is a muddy hole in the corner.']),
+  objs:[sign(56,92,['* "TO GET DOWN, PUSH THE MOUND DOWN." (It is signed: a very surprised cat.)']),resetSign(40,150),
+   gold(40,40,20,'a clay coin under a hedge duck'),walker(250,190,140,330,'clayblob',28)]};
+ROOM[POND]={name:'GLAZE POND',banner:true,enc:true,n:TOPIARY,e:GREEN,pal125:PAL.pond,entry125:ent.n,
+  map:M({n:1,e:1}).rect(5,4,19,10,'~').pts([[2,2],[22,2],[2,12],[22,12]],'T').done(),
+  objs:[heal(56,200,'a sweet dough bun'),walker(200,40,80,320,'dohworm',24),
+   deco(140,140,(X,Y)=>{ R('#2a6a2a',X-6,Y-4,12,6); R('#58c050',X-5,Y-3,10,4); }),deco(250,90,(X,Y)=>{ R('#2a6a2a',X-6,Y-4,12,6); R('#58c050',X-5,Y-3,10,4); }),
+   sign(330,40,['* "GLAZE POND. Shiny. Sticky. Not for swimming."'])]};
+ROOM[GREEN]={name:'GREENHOUSE',banner:true,w:POND,squish:true,pal125:PAL.garden,entry125:ent.w,
+  map:M({w:1}).rect(14,3,20,3,'^').rect(14,11,20,11,'^').rect(14,3,14,11,'^').rect(20,3,20,11,'^').rect(10,1,11,13,'~').pts([[6,7],[6,11],[3,3]],'B').pts([[22,2],[22,12],[2,13]],'T').done(),
+  enter:once('c125_gh',['* Warm and bright. Clay plants in clay pots, all in rows.','* Up on the big raised flower bed, something green is squished flat.']),
+  objs:[squished(280,124,1),resetSign(40,40),sign(150,200,['* "FLOWER BED IS UP. HOLE IS DOWN. YOU WILL NEED TWO MOUNDS." - Glob']),
+   deco(330,60,(X,Y)=>{ R('#1a0e08',X-6,Y-12,12,12); R('#c06a3a',X-5,Y-11,10,10); R('#58c050',X-3,Y-18,6,7); R('#ff78c8',X-1,Y-21,3,3); })]};
+// ---------- QUARRY spoke (north of the square) ----------
+ROOM[QROAD]={name:'QUARRY ROAD',banner:true,enc:true,s:SQUARE,n:10,pal125:PAL.quarry,entry125:ent.s,
+  map:M({s:1,n:1}).rect(3,3,5,4,'T').rect(18,9,20,10,'T').pts([[8,10],[16,4],[20,3],[4,11],[7,6],[17,6]],'T').done(),
+  enter:once('c125_qr',['* The road climbs between big piles of grey clay.','* Somewhere up north, something goes CLONK... CLONK...']),
+  objs:[who(330,200,'#9a9aa8','#d0d0dc','lamp',()=>['* PEBBLE: Hard hat zone! ...Oh, you don\'t have a hat. Just walk carefully.','* PEBBLE: Dot went up the CLAY CLIFFS to the DIG PIT. Then CLAYTRON followed her.','* PEBBLE: The cliffs are steep. Squish clay into them to make ramps.']),
+   walker(200,60,100,300,'stampimp',26),walker(130,180,60,170,'clayblob',28),sign(250,40,['* "QUARRY ROAD. FALLING CLAY ZONE. (It falls very softly.)"'])]};
+{ const r=ROOM[10]; Object.assign(r,{name:'CLAY CLIFFS',banner:true,enc:false,s:QROAD,w:6,e:DIG,n:null,squish:true,pal125:PAL.quarry,entry125:ent.s,tick:null,
+   map:M({s:1,w:1,e:1}).rect(1,10,23,10,'^').rect(1,5,23,5,'^').rect(16,6,16,9,'^').pts([[12,12],[8,8],[6,7]],'B').pts([[3,12],[20,12],[21,2],[3,2]],'T').done(),
+   enter:once('c125_cl',['* Clay cliffs, step after step. A miner\'s shack sits on the west ledge.']),
+   objs:[resetSign(40,212),sign(300,200,['* "THREE MOUNDS. THREE CLIFFS. Up, right, and (if you like shiny things) up again."']),gold(120,40,30,'a shiny quartz pebble')]}); delete r.tick; }
+{ const r=ROOM[6]; Object.assign(r,{name:"MINER'S SHACK",banner:true,e:10,w:null,n:null,s:null,solvedMsg:null,pal125:PAL.quarry,entry125:ent.e,
+   map:M({e:1}).pts([[3,3],[21,3],[3,12],[21,12],[7,2],[17,2]],'T').done(),
+   objs:[who(200,100,'#8a8a96','#c0c0cc','lamp',()=>['* OLD MINER MICA: Come in, come in. Mind the dust.','* OLD MINER MICA: I\'ve dug clay for sixty years. Never seen anything squish like CLAYTRON.','* OLD MINER MICA: He only squishes because he\'s scared to be alone. Big ones always are.']),
+     heal(90,190,'a warm miner\'s pie'),gold(310,190,25,'a jar of old clay coins'),sign(200,40,['* A drawing of a small clay helper holding a cup. Under it: "OUR LITTLE BAKER".'])]}); }
+ROOM[DIG]={name:'THE DIG PIT',banner:true,w:10,squish:true,pal125:PAL.quarry,entry125:ent.w,
+  map:M({w:1}).rect(8,1,9,13,'~').rect(10,10,23,11,'~').pts([[5,7],[5,11],[13,4]],'B').pts([[20,3],[21,3],[18,7],[2,2]],'T').done(),
+  enter:once('c125_dig',['* A deep dig pit. Holes everywhere.','* At the very bottom, a yellow hard hat sticks out of a flat yellow puddle.']),
+  objs:[squished(280,204,2),resetSign(40,92),sign(330,90,['* "DOT\'S DIG. If you can read this, you are standing too close to the hole."'])]};
+// ---------- MUSEUM spoke (south of the square) ----------
+{ const r=ROOM[11]; Object.assign(r,{name:'MUSEUM STEPS',banner:true,n:SQUARE,s:12,w:null,e:null,pal125:PAL.museum,entry125:ent.n,
+   map:M({n:1,s:1}).pts([[4,3],[4,6],[4,9],[4,12],[20,3],[20,6],[20,9],[20,12]],'T').done(),
+   objs:[statue(120,90,'#e85a5a'),statue(280,90,'#4a8ae8'),
+     who(200,170,'#7a5ac0','#b8a0f0','guard',()=>['* GUARD LUMPY: Welcome to the CLAY MUSEUM. No touching. No squishing. No licking.','* GUARD LUMPY: CLAYTRON came in through the back. The lights went out. I hid behind a vase.','* GUARD LUMPY: Claydia is still in there somewhere. The STATUE HALL is past the dark exhibit.']),
+     sign(330,200,['* "CLAY MUSEUM. Open every day. Closed when squished."'])]}); delete r.tick; }
+{ const r=ROOM[12]; Object.assign(r,{name:'THE DARK EXHIBIT',banner:true,enc:true,dark:true,n:11,e:SCULPT,w:null,s:null,pal125:PAL.dark,entry125:ent.n,
+   map:M({n:1,e:1}).rect(4,4,5,5,'T').rect(19,4,20,5,'T').rect(4,10,5,11,'T').rect(19,10,20,11,'T').rect(11,10,13,11,'T').done(),
+   objs:[showcase(72,60,'#ff78c8'),showcase(328,60,'#f0d040'),showcase(72,156,'#58c050'),showcase(328,156,'#4a8ae8'),showcase(200,156,'#e85a5a'),
+     walker(200,60,120,280,'kilnspark',30),walker(300,200,240,360,'glazepot',22),
+     (typeof LNG_chest==='function')?LNG_chest(200,212,'tea',['* You found a LEAF TEA in the gift shop bin.']):heal(200,212,'a gift shop cookie'),
+     sign(150,108,['* A glowing case: "THE FIRST POT EVER MADE. (It leaks.)"'])]}); }
+ROOM[SCULPT]={name:'SCULPTURE GARDEN',banner:true,w:12,e:HALL,squish:true,pal125:PAL.museum,entry125:ent.w,
+  map:M({w:1,e:1}).pts([[12,6],[12,7],[12,8]],'T').rect(16,1,16,13,'^').rect(19,1,20,13,'~').pts([[6,10],[18,4],[6,3]],'B').done(),
+  enter:once('c125_sg',['* Clay sculptures stand in a garden: a horse, a hand, a pot that looks like a face.','* A cliff and a crack cut the garden off from the STATUE HALL.']),
+  objs:[statue(200,92,'#58c050'),resetSign(40,212),sign(56,92,['* "SCULPTURE GARDEN. Ramps first. Cracks second. Art always."'])]};
+ROOM[HALL]={name:'STATUE HALL',banner:true,w:SCULPT,pal125:PAL.museum,entry125:ent.w,
+  map:M({w:1}).pts([[6,2],[12,2],[18,2],[6,12],[18,12]],'T').done(),
+  enter:once('c125_sh',['* A tall hall full of clay statues. One stand at the end is empty... except for a flat blue puddle.']),
+  objs:[squished(330,124,3),
+   sign(96,72,['* PLAQUE: "LONG AGO, THE CLAY UNIVERSE WAS ONE BIG SOFT LUMP."','* "Then the first potter squished it into hills, rivers, and little round houses."']),
+   sign(200,72,['* PLAQUE: "THE GREAT KILN"','* "Clay folk are baked just a little, so they stay soft enough to hug."']),
+   sign(304,72,['* PLAQUE: "THE LITTLE BAKER"','* "A small helper made to bake cups for the town. He waved at everyone. Not everyone waved back."']),
+   statue(96,200,'#f0d040'),statue(304,200,'#e878b0')]};
+// ---------- final path: SQUARE gate -> DOH BRIDGE -> KEEPER'S DOOR -> CLAY SHRINE -> CLAYTRON'S PIT ----------
+ROOM[3].w=SQUARE; ROOM[3].e=13;
+{ const r=ROOM[13]; Object.assign(r,{w:3,e:14,pal125:PAL.oven,map:M({w:1,e:1,gateE:1}).rect(8,1,9,3,'T').rect(15,1,16,3,'T').rect(8,11,9,13,'T').rect(15,11,16,13,'T').pts([[4,4],[4,10]],'T').done()}); }
+{ const r=ROOM[14]; Object.assign(r,{w:13,e:4,pal125:PAL.oven,map:M({w:1,e:1}).pts([[3,3],[21,3],[3,11],[21,11],[9,10],[15,10]],'T').done()});
+  r.objs=r.objs.concat([{k:'npc',x:330,y:204,solid:16,trad:34,hide:()=>mcFlag('boss_claytron'),draw:(o,X,Y)=>{ const w=Math.sin(T*2)*2; R('#1a0e08',X-26-w,Y-24,52+w*2,25); R('#b07040',X-25-w,Y-23,50+w*2,23);
+      const cs=['#e85a5a','#58c050','#f0d040','#4a8ae8','#e878b0','#ff9a3a']; for(let i=0;i<6;i++){ const ex=X-20+i*8, ey=Y-18+((i*7)%3)*5; R(cs[i],ex-1,ey-1,6,5); R('#1a0e08',ex+1,ey+1,1,Math.floor(T*2+i)%5?2:1); R('#1a0e08',ex+3,ey+1,1,Math.floor(T*2+i)%5?2:1); } },
+    talk:()=>say(['* THE BIG BLOB. Lots of squished townsfolk, all mushed together.','* Many tiny voices: "help... it\'s squishy in here... someone has my elbow..."','* CLAYTRON is just ahead. Only he can un-squish this many.'])}]); }
+// ---------- story text that pointed at the old route ----------
+for(const o of ROOM[0].objs||[]) if(o.k==='npc'&&o.x===230) { const t0=o.talk; o.talk=()=>mcFlag('boss_claytron')?t0():say(['* CLAY VILLAGER: A visitor! Not made of clay! Wow!','* CLAY VILLAGER: Watch out for CLAYTRON. He found a shiny PINK SHARD and got HUGE.','* CLAY VILLAGER: He\'s squishing everybody into one big blob! Please, go help CLAY TOWN. It\'s just east.']); }
+// ---------- old saves: reworked rooms start fresh with their new maps ----------
+const REWORK=[5,6,7,10,11,12,13,14,LANE,SQUARE,KSTREET,TOPIARY,POND,GREEN,QROAD,DIG,SCULPT,HALL];
+const KEEPGONE=[7,13,14]; const FRESH125=new Set(); // kept objects stay first in their lists, so "already taken" stays right
+for(const i of REWORK) ROOM[i].v125=true;
+{ const _rs=mcRS; mcRS=function(r,c){ if(r===undefined) r=MCS.room; if(c===undefined) c=MCS.ch; const st=_rs(r,c); if(c===1){ const room=MC_CH[1].rooms[r];
+      if(room&&room.v125&&!st.v125){ st.v125=1; FRESH125.add(c+'_'+r); moundsFromMap(room,st); st.fill={}; st.ramp={};
+        if(r!==13){ if(!KEEPGONE.includes(r)) st.gone={}; st.away={}; st.solved=!room.map.some(r2=>r2.includes('G')); } } } return st; }; }
+{ const _e=mcEnterRoom; mcEnterRoom=function(ch,room,from){ const r0=_e.apply(this,arguments); try{ if(ch===1&&[3,13,14,4].includes(room)) mcSet('c125_past'); }catch(e){} return r0; }; }
+// saves inside a reworked room go to that room's entrance (never stuck behind an unfilled hole or in a new wall)
+{ const _c=mcContinue; mcContinue=function(s){ FRESH125.clear(); const r0=_c.apply(this,arguments); try{ if(MCS&&MCS.ch===1){ const r=mcRoom(), st=mcRS();
+      if(FRESH125.has('1_'+MCS.room)&&r.entry125){ P.x=r.entry125[0]; P.y=r.entry125[1]; MCS.ex=P.x; MCS.ey=P.y; }
+      if(mcBlocked(P.x,P.y)){ let best=null,bd=1e9; for(let ty=1;ty<14;ty++) for(let tx=0;tx<25;tx++){ const x=tx*16+8,y=ty*16+12; if(!mcBlocked(x,y)){ const d=Math.hypot(x-P.x,y-P.y); if(d<bd){bd=d;best=[x,y];} } } if(best){ P.x=best[0]; P.y=best[1]; MCS.ex=P.x; MCS.ey=P.y; } } } }catch(e){} return r0; }; }
+if(window.__CR122&&__CR122.patch) __CR122.patch();
+window.__C125={rooms:ROOM.map(r=>r.name),TOWN,SQUARE,LANE,KSTREET,TOPIARY,POND,GREEN,QROAD,DIG,SCULPT,HALL,RES:RES.map(r=>r[0]),gateOpen,rescued};
+})();
+
 window.__G={encounter:(id,lv)=>{ ENC={t:0.05,cfg:pickEnemy(owPool(),lv||1,id)}; },setEnc:v=>{ENC_ON=v;},get ENC(){return ENC},get encSteps(){return encSteps},setSteps:v=>{encSteps=v;encGrace=0;},DUNS,dunDone,leavesGot,BOSSES,ULT_LEAFY,TIERS,
   enterDun:i=>{ LEAFY.questGiven=true; enterDungeon(i); dialog=null; },solve:()=>{ const st=RS(); st.blocks=st.plates.map(p=>p.slice()); st.solved=true; RCACHE=null; },
   giveLeaves:n=>{ for(let i=0;i<8;i++){ leavesGot[i]=i<n; dunDone[i]=i<n; if(i<n&&!P.keys.includes('leaf'+i)) P.keys.push('leaf'+i); } stones=n; dun1Done=n>0; LEAFY.questGiven=true; },DR:()=>DR(),bossBattle:c=>startBattle(c,{boss:true}),areaNpcs:()=>areaNpcs(),gbGapCheck:n=>gbGapCheck(n),gbVolley:(k,p)=>gbVolley(k,p,[140,104,120,86]),startReveal:()=>startReveal(),get REV(){return REV},BIG_PAPER,FINAL_A,get bpBeaten(){return bpBeaten},get glubbbossBeaten(){return glubbbossBeaten},setGboss:v=>{glubbbossBeaten=v},get leafyToFactory(){return leafyToFactory},setLTF:v=>{leafyToFactory=v},get PEND_SAY(){return PEND_SAY},saveGame:()=>saveGame(),readSlot:i=>readSlot(i),get SLOT(){return SLOT},get FS(){return FS},get PLAYT(){return PLAYT},snapState:()=>snapState(),openFiles:()=>openFiles(),RARE_P,setRare:p=>{RARE_P_OVR=p},LEAFY,invGroups:()=>invGroups(),setArea:k=>setArea(k),goArea:(k,sd)=>goArea(k,sd),get curA(){return curA},AREAS,AREA_NPCS,get hasFrostDrawing(){return hasFrostDrawing},blocked:(x,y)=>blocked(x,y),TP_SEEN,TP_PADS,PUZ,AREA_NAMES,openTP:()=>openTP(),teleportTo:k=>teleportTo(k),get slide(){return D&&D.slide},dunWave:(p,l)=>dunWave(p,l),tryPush:(bx,by,dx,dy)=>{ D.push=1; tryPush([bx,by],dx,dy,0); },AREAS,get MW(){return MW},get cam(){return cam},get AREA_BANNER(){return AREA_BANNER},exitDun:()=>exitDungeon(),ulFight:()=>{ startBattle(ULT_LEAFY,null); },get ulCP(){return ulCP},giveMap:()=>{ hasGlubbbMap=true; if(!P.keys.includes('gmap')) P.keys.push('gmap'); },giveFrost:()=>{ hasFrostDrawing=true; if(!P.keys.includes('fdraw')) P.keys.push('fdraw'); },get CP(){return CP},setCPraw:c=>{CP=c;},DUN_CPS,SHOP_DEFS,CHARMS,GLUBBB_ITEMS,hasAllGlubbb:()=>hasAllGlubbb(),get CUR_SHOP(){return CUR_SHOP},respawnCP:()=>respawnCP(),die:()=>{ state='gameover'; T=0; },get WS(){return WS},unlockMC,mcUnlocked,get FIN(){return FIN},betrayal,get endLeaf(){return endLeaf},
   get hasGlubbbMap(){return hasGlubbbMap},GLUBBB,get MENU(){return MENU},SHOP,SHOPKEEP,FLOWER,ITEMS,testAttack:(id,atk)=>{ const cfg=id==='ultleafy'?ULT_LEAFY:id==='bigpaper'?BIG_PAPER:BOSSES[id]||MC_BOSS[id]||ENEMIES.find(e=>e.id===id); startBattle(cfg,null); startDodge(); B.atk=atk; B.box=B.target.slice(); return !!PATTERNS[atk]; },get D(){return D},get stones(){return stones},get dun1Done(){return dun1Done},ENT,enterRoom:(i,f)=>enterRoom(i,f),get endKind(){return endKind},get state(){return state},P,get B(){return B},get enemies(){return enemies},LEAFY,get dialog(){return dialog}};
 
-const GAME_BUILD='eca7ba18c1b1bc1a';
+const GAME_BUILD='5b267a4f4bfbc8df';
 function updSaveAll(){ try{ if(typeof MCS!=='undefined'&&MCS&&typeof mcSave==='function') mcSave(); }catch(e){}
   try{ if(typeof saveGame==='function'&&typeof state==='string'&&state!=='mc'&&state!=='mcmenu') saveGame(); }catch(e){} }
 function updSafe(){ try{ const s=typeof state==='string'?state:''; return !s||s==='title'||s==='worlds'||s==='files'||s==='download'||s==='mcmenu'; }catch(e){ return true; } }
